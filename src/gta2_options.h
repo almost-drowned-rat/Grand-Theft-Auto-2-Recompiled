@@ -74,6 +74,7 @@ enum {
     OPT_SPRINT_BAR,        /* OFF / ON: draw the sprint stamina bar on foot (gta2_state.c) */
     OPT_SPRINT_BAR_X,      /* 0% .. 100% in 2.5% steps: the bar's middle, left .. right (default 52.5%) */
     OPT_SPRINT_BAR_Y,      /* 0% .. 100%: the bar's top, top .. bottom (default 10%) */
+    OPT_MOVEMENT,          /* CLASSIC / MODERN: how CONTROLLER CUSTOM walks (maintainer 2026-11-28, issue #12) */
     OPT_COUNT
 };
 
@@ -85,10 +86,15 @@ int         opt_get(int id);
 int         opt_is_numeric(int id);           /* choice = a number (DAY / NIGHT's seconds) */
 
 /* OPT_CONTROL_SCHEME values (CLASSIC / MODERN / CUSTOM). PR #7's ANALOGUE scheme (maverick-hunter) is split into the
- * switches above (maintainer 2026-11-28): each scheme keeps its own buttons. */
+ * switches above (maintainer 2026-11-28): each scheme keeps its own buttons.
+ * Issue #12 (maintainer 2026-11-28): CLASSIC and MODERN are fixed layouts; CUSTOM is the player's own mapping by function
+ * (ON FOOT / IN A CAR / CAMERA, the MODERN functions, PROFILE 1-3) and walks as MOVEMENT says (CLASSIC / MODERN).
+ *   SCHEME_SLOTS()      the buttons work by function (MODERN's fixed layout or CUSTOM's own)
+ *   SCHEME_MODERNISH()  the modern walking: the stick walks where it points, the right stick aims */
 enum { SCHEME_CLASSIC, SCHEME_MODERN, SCHEME_CUSTOM };
 #define SCHEME_IS(v) (opt_get(OPT_CONTROL_SCHEME) == (v))
-#define SCHEME_MODERNISH() SCHEME_IS(SCHEME_MODERN)
+#define SCHEME_SLOTS() (SCHEME_IS(SCHEME_MODERN) || SCHEME_IS(SCHEME_CUSTOM))
+#define SCHEME_MODERNISH() (SCHEME_IS(SCHEME_MODERN) || (SCHEME_IS(SCHEME_CUSTOM) && opt_get(OPT_MOVEMENT)))
 int         opt_default(int id);
 void        opt_set(int id, int c);           /* store + apply */
 int         opt_visible(int id);              /* 0: hidden on this platform */

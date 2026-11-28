@@ -43,6 +43,7 @@ static const char *const v_kscheme[] = { "classic", "modern", "mouse", "custom" 
 static const char *const l_kscheme[] = { "CLASSIC", "MODERN", "KEYBOARD + MOUSE", "CUSTOM" };
 static const char *const v_scheme[] = { "classic", "modern", "custom" };   /* PR #7's ANALOGUE: the switches below */
 static const char *const l_scheme[] = { "CLASSIC", "MODERN", "CUSTOM" };
+static const char *const v_movement[] = { "classic", "modern" };   /* CUSTOM's MOVEMENT (labels: l_scheme's first two) */
 /* ANALOGUE SETTINGS (the page under CONTROLS): the car steering of the ANALOGUE scheme (gta2_feel.c turns the index into the number) */
 static const char *const v_spreset[] = { "smooth", "snappy", "heavy", "custom" };
 static const char *const l_spreset[] = { "SMOOTH", "SNAPPY", "HEAVY", "CUSTOM" };
@@ -240,6 +241,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_PERF_SPEED]     = { "GAME SPEED", NULL, 2, v_onoff, l_onoff, 0, apply_perf },
     [OPT_RADIO_HALF_RATE] = { "RADIO RATE FIX", "radio_half_rate", 2, v_onoff, l_onoff, 1, apply_radio },
     [OPT_CONTROL_SCHEME] = { "CONTROLLER", "control_scheme", 3, v_scheme, l_scheme, 0, apply_nothing },
+    [OPT_MOVEMENT]       = { "MOVEMENT", "custom_movement", 2, v_movement, l_scheme, 1, apply_nothing },   /* CUSTOM only */
     [OPT_RUMBLE]         = { "RUMBLE", "rumble", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_KEY_SCHEME]     = { "KEYBOARD", "keyboard_scheme", 4, v_kscheme, l_kscheme, 0, apply_keys },
     [OPT_PEDESTRIANS]    = { "PEDESTRIANS", "pedestrians", 4, v_factor, l_factor, 0, apply_peds },
@@ -330,6 +332,31 @@ void opt_load_all(void)
     for (int id = 0; id < OPT_COUNT; id++)
         if (g_def[id].key)
             g_val[id] = find_choice(id, wr_settings_get(g_def[id].key, NULL));
+    /* issue #12 (once, while custom_movement is not in the file yet): CONTROLLER CUSTOM of before walked the classic way
+     * (its old FORWARD / BACKWARD list is gone); a MODERN with buttons of the player's own (mbind_<n>, any profile)
+     * becomes CUSTOM with the modern walking - MODERN is a fixed layout now */
+    if (!wr_settings_get("custom_movement", NULL)) {
+        if (g_val[OPT_CONTROL_SCHEME] == SCHEME_CUSTOM)
+            g_val[OPT_MOVEMENT] = 0;
+        else if (g_val[OPT_CONTROL_SCHEME] == SCHEME_MODERN) {
+            int own = 0;
+            for (int pr = 1; pr <= 3 && !own; pr++)
+                for (int i = 0; i < 40 && !own; i++) {
+                    char k[24];
+                    if (pr == 1)
+                        snprintf(k, sizeof k, "mbind_%d", i);
+                    else
+                        snprintf(k, sizeof k, "p%d_mbind_%d", pr, i);
+                    own = wr_settings_get(k, NULL) != NULL;
+                }
+            if (own) {
+                g_val[OPT_CONTROL_SCHEME] = SCHEME_CUSTOM;
+                g_val[OPT_MOVEMENT] = 1;
+                wr_settings_set("control_scheme", v_scheme[SCHEME_CUSTOM]);
+            }
+        }
+        wr_settings_set("custom_movement", v_movement[g_val[OPT_MOVEMENT]]);
+    }
     /* DAY / NIGHT: the DAY LENGTH of before (24 / 48 / 96) becomes PRESET 1 / 2 / 3; a preset sets the four lengths */
     if (!wr_settings_get("day_preset", NULL)) {
         const char *old = wr_settings_get("day_length", NULL);

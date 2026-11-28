@@ -534,6 +534,8 @@ static void build_mapping_page(void)
 {
     int n = 0;
     l_mapping[n++] = (mline){ "DEVICE", L_DEVICE, 0 };
+    if (!g_map_keyboard)   /* CUSTOM's walking, above the profile (maintainer 2026-11-28, issue #12) */
+        l_mapping[n++] = (mline){ NULL, L_OPT, OPT_MOVEMENT };
     l_mapping[n++] = (mline){ "PROFILE", L_PROFILE, 0 };   /* STOCK, 1..3: a whole mapping each (maintainer 2026-11-27) */
     l_mapping[n++] = (mline){ "", L_HEAD, 0 };
     /* combinations (v0.9.1, maintainer 2026-11-28): the main menu's RECOMP OPTIONS shows the NEW FEATURE! pop-up once
@@ -634,7 +636,7 @@ static void open_vpage(int vp)
 {
     controls_sync();
     if (vp == VP_MAPPING)
-        build_mapping_page();   /* its controller lines follow CONTROLLER (MODERN or CUSTOM) */
+        build_mapping_page();   /* CUSTOM's functions by situation (issue #12) */
     g_cur_of[g_vp] = g_cur;
     g_vp = vp;
     g_cur = 0;
@@ -846,6 +848,8 @@ static void change(X86Ctx *ctx, const mline *l, int d)
         opt_set(l->arg, (opt_get(l->arg) + d + n) % n);
         if (l->arg == OPT_CONTROL_SCHEME)
             controls_sync();
+        if (l->arg == OPT_MOVEMENT && opt_get(OPT_CONTROL_SCHEME) != SCHEME_CUSTOM)
+            opt_set(OPT_CONTROL_SCHEME, SCHEME_CUSTOM), controls_sync();   /* CUSTOM's own: it switches to CUSTOM */
         if (l->arg == OPT_SPRINT_BAR_X || l->arg == OPT_SPRINT_BAR_Y)
             g_bar_preview_ms = wr_time_ms();   /* the sample bar at the new place (sprint_bar_preview) */
         break;
@@ -948,9 +952,11 @@ static int poll_wait(X86Ctx *ctx)
         c = b;
     }
     if (c >= 0) {
-        /* MODERN keeps MODERN (its own button layout, issue #3); CLASSIC becomes CUSTOM as before */
-        if (gta2_bind_set_pad(g_wait, c) && opt_get(OPT_CONTROL_SCHEME) == SCHEME_CLASSIC)
-            opt_set(OPT_CONTROL_SCHEME, SCHEME_CUSTOM), controls_sync();
+        /* a binding is CUSTOM's (issue #12): CLASSIC / MODERN switch to it (gta2_bind_set_pad), with the walking
+         * of the scheme it came from */
+        int was = opt_get(OPT_CONTROL_SCHEME);
+        if (gta2_bind_set_pad(g_wait, c) && was != SCHEME_CUSTOM)
+            controls_sync();
         g_wait = -1;
         g_wait_first = -1;
         g_wait_hold = 1;   /* the menu ignores keys until everything is released */
