@@ -67,7 +67,7 @@ enum {
     OPT_STEER_PRESET,      /* SMOOTH / SNAPPY / HEAVY / CUSTOM: sets the three numbers below; changing one of them makes it match or CUSTOM */
     OPT_STEER_DEAD,        /* ANALOGUE car steering: stick dead zone 0.04 .. 0.20 (default 0.10) */
     OPT_STEER_CURVE,       /* curve 1.0 .. 3.0, higher = finer around the middle (default 1.6) */
-    OPT_STEER_HOLD,        /* smoothing: ticks one steering pulse is held, 1 .. 4 (default 2) */
+    OPT_STEER_HOLD,        /* smoothing: ticks the steering push takes to follow the stick, 1 .. 4 (default 2) */
     OPT_ENDLESS_SPRINT,    /* OFF / ON cheat: the sprint never runs out (gta2_state.c) */
     /* ENHANCEMENTS > SPRINT page (maintainer 2026-11-28: as the minimap - SPRINT, PRESET, SPRINT BAR, its position) */
     OPT_SPRINT_PRESET,     /* PRESET 1 / PRESET 2: the stamina sprint's numbers (1 the maintainer's, 2 PR #7's) */
