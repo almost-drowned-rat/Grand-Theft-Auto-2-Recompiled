@@ -135,6 +135,14 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
 - [x] CUSTOM MAPPING: button combinations on the controller (hold one, press another; the first one's own function
       on a tap, or held alone for 0.2 s); a NEW FEATURE! pop-up the first time CUSTOM MAPPING is opened (settings.ini news_combos)
 
+## v0.9.2 (maintainer 2026-11-28)
+- [x] Rumble for grenades and molotovs (their blast 69790 bytes, the debris tail 105522), a floor so far blasts are felt
+- [x] DAY / NIGHT CUSTOM: lengths in minutes and seconds (OK: minutes, then seconds), 0 = that phase for good (only
+      one; the others OFF), OFF = skipped, the third OFF makes the last one 0, Y = OFF; the page shows a day's length
+- [x] Issue #12: CLASSIC / MODERN fixed layouts, CUSTOM = own mapping by function + MOVEMENT (CLASSIC / MODERN)
+- [x] Issue #12: analogue brake, reverse and wheel angle through the car physics (maverick-hunter's analog-physics-v2)
+- [x] Fall watch: `fall:` lines in the log when the player drops a block on foot (falling under the street: known issue)
+
 ## Planned — Mod support with code (maintainer 2026-11-28)
 - [ ] Mods that bring their own code: a plugin interface (C) for mods/<name>/ (mod.ini + plugin.dll / .so), the game
       loads them and lists them with their options under RECOMP OPTIONS > MODS - so features such as the analogue
