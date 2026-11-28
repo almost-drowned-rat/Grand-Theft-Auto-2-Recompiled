@@ -47,7 +47,8 @@ enum {
     OPT_BLIP_POLICE,       /* OFF / ON: police / law cars (maintainer 2026-11-27) */
     OPT_DAY_NIGHT,         /* OFF / ON: the DAY / NIGHT cycle (gta2_daynight.c) */
     /* ENHANCEMENTS > DAY / NIGHT page (maintainer 2026-11-28): PRESET 1 / 2 / 3 = 24 / 48 / 96 real minutes a day,
-     * CUSTOM = the four phases' own lengths; the four are numeric: choice = seconds (0 = the phase is skipped) */
+     * CUSTOM = the four phases' own lengths; the four are numeric: choice 0 = OFF (skipped), 1 = 0 s (that phase for
+     * good, the others OFF), k = k-1 s (settings day_len / sunset_len / night_len / sunrise_len: off / 0 / <s>) */
     OPT_DAY_PRESET,
     OPT_DAY_SECS, OPT_SUNSET_SECS, OPT_NIGHT_SECS, OPT_SUNRISE_SECS,
     OPT_SAVE_ANYWHERE,     /* OFF / ON: SAVE GAME in the pause menu, LOAD GAME in the main menu (issue #6) */

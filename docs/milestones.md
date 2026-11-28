@@ -49,7 +49,7 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
 - [x] Per-tick animations / HUD stay per tick; FRAME RATE line in the PERFORMANCE sub-menu
 
 ## M4c — Rumble + custom soundtracks (DONE 2026-11-26)
-- [x] Controller rumble: explosions make the controller rumble (their sounds: 61182 / 127022 bytes, strength by volume; CONTROLS: RUMBLE; maintainer: "funktioniert alles", 2026-11-26)
+- [x] Controller rumble: explosions make the controller rumble (their sounds: 61182 / 127022 bytes, grenade + molotov 69790, every blast's debris tail 105522 (2026-11-28); strength 0.35 + 0.65 x volume; CONTROLS: RUMBLE; maintainer: "funktioniert alles", 2026-11-26)
 - [x] Custom soundtracks: radio station MIXTAPE after the last station (own albums from media/, plays on like a radio
       station, silent in the pause), SOUND > CUSTOM SOUNDTRACK: SOURCE (ALL ALBUMS / album) + PLAYBACK MODE (PLAY IN
       ORDER / SHUFFLE); station info label for every station (6 Funami FM / 7 Lithium FM heard; 8..11 order still
