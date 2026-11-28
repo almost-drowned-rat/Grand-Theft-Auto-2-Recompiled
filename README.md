@@ -122,7 +122,9 @@ never committed.
 ## Contributors
 
 - [maverick-hunter](https://github.com/maverick-hunter) - ANALOGUE CONTROLS (analogue steering and pedals, turret aim,
-  camera pan, stamina sprint; pull request #7), and the shader report that found the Windows crash (issue #4)
+  camera pan, stamina sprint; pull request #7), the analogue brake, reverse and wheel angle through the car physics
+  (issue #12, from his analog-physics-v2 branch), the idea of the CUSTOM mapping by function with its own MOVEMENT
+  (issue #12), and the shader report that found the Windows crash (issue #4)
 
 ## Thanks
 
