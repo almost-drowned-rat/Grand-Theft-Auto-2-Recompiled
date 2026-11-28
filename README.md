@@ -86,6 +86,13 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   they are). Pick the language in the game's options.
 - Crash-safe saves, a detailed log in `data/gta2.log` (the previous run in `gta2.previous.log`)
 
+## Known issues
+
+- **Falling under the street:** now and then the player drops below the street. Down there you can turn but not walk;
+  jumping still moves you. It has been seen on every system, but the trigger is not known yet and it could not be
+  reproduced on purpose. If it happens to you, please open an issue and attach `data/gta2.log` (it logs the moment of
+  the drop as `fall:` lines). Any hint on how to make it happen again is very welcome.
+
 ## Supported version
 
 | Release | File | `gta2.exe` SHA-1 |
