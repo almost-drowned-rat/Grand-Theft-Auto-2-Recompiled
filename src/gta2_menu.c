@@ -1559,6 +1559,17 @@ void gta2_pause_draw(X86Ctx *ctx)
         if (h2)
             put_text(ctx, h2, x0, y0 + 8 * 24, P_FONT, 0x4000);
     }
+    if (g_vp == VP_PAUSE && gta2_saveany_refusal() == GTA2_SAVE_BLOCKED_AIR) {
+        /* SAVE GAME says BLOCKED; why, under the lines - too wide for the value (maintainer 12-01, issue #16) */
+        static const char *const why[2] = { "SAVING BLOCKED, BECAUSE", "IN NON PLAYABLE AREA" };
+        for (int k = 0; k < 2; k++) {
+            uint32_t hs = 0x4000;
+            int tw = text_w(ctx, why[k], P_FONT, hs);
+            if (tw > pw && tw > 0)
+                hs = (uint32_t)((uint64_t)hs * (uint32_t)pw / (uint32_t)tw);
+            put_text(ctx, why[k], x0, y0 + (pg->n + k) * 24 + 8, P_FONT, hs);
+        }
+    }
     if (g_vp == VP_LANG)
     {
         put_text(ctx, "THE NEW LANGUAGE", x0, y0 + 3 * 24, P_FONT, 0x4000);
