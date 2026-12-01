@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define FN_SAVE_GAME   0x0047EF40u   /* thiscall script [0x6644BC], (const char *path), ret 4 */
@@ -71,7 +72,35 @@ static int g_sink_pending;   /* +1 sink, -1 back: done at the next frame in play
 static int32_t g_sink_from_z;
 static int g_sink_done;
 
+static int32_t g_abs_z;      /* g_sink_pending 2: put the player on this z (blocks * 0x4000) */
 void gta2_surface_debug(int dir) { g_sink_pending = dir; }
+
+/* dev only (debug_surface = 1): <WR_ROOT>/data/debug_z.txt with a block level (e.g. "0") puts the player on foot
+ * on that level at the next frame in play; the file is removed once read (polled every 30 frames) */
+static void debug_z_file(void)
+{
+    static int tick, on = -1;
+    if (on < 0)
+        on = wr_settings_get_int("debug_surface", 0) != 0;
+    if (!on || ++tick < 30)
+        return;
+    tick = 0;
+    const char *r = getenv("WR_ROOT");
+    char p[1100];
+    snprintf(p, sizeof p, "%s/data/debug_z.txt", r && *r ? r : ".");
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return;
+    double lv = 0;
+    int ok = fscanf(f, "%lf", &lv) == 1;
+    fclose(f);
+    remove(p);
+    if (ok && lv >= 0 && lv <= 8) {
+        g_abs_z = (int32_t)(lv * 0x4000);
+        g_sink_pending = 2;
+        wr_log("surface debug: debug_z.txt asks for level %.2f", lv);
+    }
+}
 
 static uint32_t ped_sprite(uint32_t ped)
 {
@@ -107,6 +136,7 @@ static void surface_watch(uint32_t ped)
 
 void gta2_surface_debug_step(X86Ctx *ctx)
 {
+    debug_z_file();
     if (!g_sink_pending)
         return;
     int dir = g_sink_pending;
@@ -118,7 +148,11 @@ void gta2_surface_debug_step(X86Ctx *ctx)
     }
     int32_t x = (int32_t)wr_rd32(spr + 0x14), y = (int32_t)wr_rd32(spr + 0x18), z = (int32_t)wr_rd32(spr + 0x1C);
     int32_t nz;
-    if (dir > 0) {
+    if (dir == 2) {
+        g_sink_from_z = z;   /* BACK UP returns from here */
+        g_sink_done = 1;
+        nz = g_abs_z;
+    } else if (dir > 0) {
         g_sink_from_z = z;
         g_sink_done = 1;
         nz = z - 0x4000;   /* one block down */
@@ -131,7 +165,7 @@ void gta2_surface_debug_step(X86Ctx *ctx)
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
     ctx->r_ecx = ecx;
-    wr_log("surface debug: %s - z %.2f -> %.2f at %.2f,%.2f (surface %u, state %u/%u)", dir > 0 ? "SINK" : "BACK",
+    wr_log("surface debug: %s - z %.2f -> %.2f at %.2f,%.2f (surface %u, state %u/%u)", dir == 2 ? "LEVEL" : dir > 0 ? "SINK" : "BACK",
            z / 16384.0, nz / 16384.0, x / 16384.0, y / 16384.0, wr_rd32(ped + 0x254), wr_rd32(ped + 0x278),
            wr_rd32(ped + 0x27C));
 }
