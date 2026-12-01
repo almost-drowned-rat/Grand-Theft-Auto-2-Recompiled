@@ -698,6 +698,8 @@ void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
     gta2_fixed_camera_apply();      /* FIXED CAMERA: the fixed height of the player's cameras */
     gta2_saveany_frame(gta2_pause_open());   /* SAVE ANYWHERE: the height-still counter */
     gta2_saveany_game_running(ctx);          /* ... and the save name after a LOAD GAME */
+    if (!gta2_pause_open())
+        gta2_surface_debug_step(ctx);        /* settings.ini debug_surface: SINK / BACK from CHEATS (issue #16) */
     gbh_daynight_world_end();       /* DAY / NIGHT: the world is drawn - the HUD's sprites carry the same light flag */
     gta2_radar_draw(ctx);   /* MINIMAP: over the world, under all of the game's HUD (texts, bars, panels); reads the
                              * HUD (ecx) for the subtitle */

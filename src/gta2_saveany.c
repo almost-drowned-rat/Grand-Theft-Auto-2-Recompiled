@@ -59,6 +59,83 @@ static void slot_path(char *out, size_t n) { snprintf(out, n, "player\\anyslot%u
 static uint32_t g_zlast;
 static int g_zstable;
 
+/* ---- SURFACE WATCH + debug sink (GTA 2 issue #16; maintainer 2026-12-01) -----------------------------------------
+ * The ground type under the player, ped+0x254 (0 air, 1 road, 2 pavement, 3 field, 4 water ...): in the reporter's log
+ * every line after loading the save made while stuck under the city said surface 0, normal play surface 1. To learn
+ * whether "standing still on air" means "under the city", each change of the value while the player stands on foot
+ * goes into the log (max 60 lines a run). settings.ini debug_surface = 1 adds two CHEATS lines that put the player one
+ * block below where he stands and back, to check the log and how the game behaves there. */
+#define FN_SPRITE_SETPOS 0x00420600u   /* thiscall sprite, (x, y, z) Q14, ret 0xC (sub_00433880 calls it) */
+
+static int g_sink_pending;   /* +1 sink, -1 back: done at the next frame in play */
+static int32_t g_sink_from_z;
+static int g_sink_done;
+
+void gta2_surface_debug(int dir) { g_sink_pending = dir; }
+
+static uint32_t ped_sprite(uint32_t ped)
+{
+    uint32_t obj = wr_rd32(ped + 0x168);
+    if (!obj || wr_rd32(ped + 0x16C) || !wr_mem_valid(obj, 0x84))
+        return 0;
+    uint32_t spr = wr_rd32(obj + 0x80);
+    return spr && wr_mem_valid(spr, 0x20) ? spr : 0;
+}
+
+static void surface_watch(uint32_t ped)
+{
+    static uint32_t last = 0xFFFFFFFFu, last_ped;
+    static int logged;
+    if (!ped || !wr_mem_valid(ped, 0x2A0) || !ped_sprite(ped)) {
+        last = 0xFFFFFFFFu;
+        return;
+    }
+    uint32_t s = wr_rd32(ped + 0x254);
+    if (ped != last_ped) {
+        last_ped = ped;
+        last = s;
+    } else if (s != last) {
+        if (logged < 60) {
+            logged++;
+            wr_log("surface: %u -> %u at %.2f,%.2f,%.2f state %u/%u still %d frames", last, s,
+                   (int32_t)wr_rd32(ped + 0x1AC) / 16384.0, (int32_t)wr_rd32(ped + 0x1B0) / 16384.0,
+                   (int32_t)wr_rd32(ped + 0x1B4) / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), g_zstable);
+        }
+        last = s;
+    }
+}
+
+void gta2_surface_debug_step(X86Ctx *ctx)
+{
+    if (!g_sink_pending)
+        return;
+    int dir = g_sink_pending;
+    g_sink_pending = 0;
+    uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
+    if (!spr) {
+        wr_log("surface debug: not on foot - nothing done");
+        return;
+    }
+    int32_t x = (int32_t)wr_rd32(spr + 0x14), y = (int32_t)wr_rd32(spr + 0x18), z = (int32_t)wr_rd32(spr + 0x1C);
+    int32_t nz;
+    if (dir > 0) {
+        g_sink_from_z = z;
+        g_sink_done = 1;
+        nz = z - 0x4000;   /* one block down */
+    } else {
+        nz = g_sink_done ? g_sink_from_z : z + 0x4000;   /* back where it was sunk from, else one block up */
+        g_sink_done = 0;
+    }
+    uint32_t a[3] = { (uint32_t)x, (uint32_t)y, (uint32_t)nz };
+    uint32_t ecx = ctx->r_ecx;
+    ctx->r_ecx = spr;
+    wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
+    ctx->r_ecx = ecx;
+    wr_log("surface debug: %s - z %.2f -> %.2f at %.2f,%.2f (surface %u, state %u/%u)", dir > 0 ? "SINK" : "BACK",
+           z / 16384.0, nz / 16384.0, x / 16384.0, y / 16384.0, wr_rd32(ped + 0x254), wr_rd32(ped + 0x278),
+           wr_rd32(ped + 0x27C));
+}
+
 void gta2_saveany_frame(int paused)
 {
     if (paused)
@@ -67,6 +144,7 @@ void gta2_saveany_frame(int paused)
     uint32_t z = ped && wr_mem_valid(ped, 0x2A0) ? wr_rd32(ped + 0x1B4) : 0;
     g_zstable = ped && z == g_zlast ? (g_zstable < 1000 ? g_zstable + 1 : g_zstable) : 0;
     g_zlast = z;
+    surface_watch(ped);
 }
 
 /* NULL = a save is allowed now, else why not: a short English value for the pause line (it is right-aligned on the
