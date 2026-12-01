@@ -689,6 +689,38 @@ void sub_004A16B0(RECOMP_PARAMS)   /* the wheel angle phys+0x78 from the directi
     ctx->r_eax = eax;
 }
 
+/* ---- issue #15: a ped's sprite with neither car nor body (thiscall ped, plain ret) ------------------------------
+ * sub_00434B80 returns the car's sprite (ped+0x16C -> +0x50) or the body's (ped+0x168 -> +0x80). A mission script
+ * (sub_0047A620, "is this ped in that area", 0x47A6ED / 0x47A6F9) asked for a ped that had neither - just died,
+ * removed or getting in / out - and the game read guest 0x80 (play log of #15, v0.9.2, on a job). 0 is no answer:
+ * the caller hands the sprite on to sub_0045BB50 -> sub_0041F180 (reads sprite+0x1C). So a blank sprite instead, at
+ * 0,0,0, outside any area: the script's test says "not there" and goes on. Logged (a few times) with the caller. */
+extern void sub_00434B80_gen(RECOMP_PARAMS);
+void sub_00434B80(RECOMP_PARAMS)
+{
+    uint32_t ped = ctx->r_ecx;
+    if (ped && !wr_rd32(ped + 0x16C) && !wr_rd32(ped + 0x168)) {
+        static uint32_t blank;
+        static int logged;
+        if (!blank) {
+            blank = wr_galloc(0x100);   /* position 0,0,0 */
+            for (uint32_t i = 0; blank && i < 0x100; i += 4)
+                wr_wr32(blank + i, 0);
+        }
+        if (blank) {
+            if (logged < 5) {
+                logged++;
+                wr_log("ped sprite: ped %08X has no car and no body (caller %08X) - blank sprite (issue #15)", ped,
+                       wr_rd32(ctx->r_esp));
+            }
+            ctx->r_eax = blank;
+            ctx->r_esp += 4;   /* ret */
+            return;
+        }
+    }
+    sub_00434B80_gen(ctx, base);
+}
+
 /* ---- the pause menu over the HUD ---------------------------------------------------------- */
 extern void sub_004CA440_gen(RECOMP_PARAMS);
 void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
