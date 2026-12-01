@@ -56,13 +56,14 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   the game's own arrows off / on / near the target, and a map of the whole district with a legend in the pause menu
 - **Manual camera** (off by default): a steady camera - one fixed height on foot and in a car (the far view of a fast
   car), no automatic zoom, the car kept in the middle of the screen - zoomed step by step with a button of your choice
-  (LT in the modern layout)
+  (LT in the modern layout), from 0.6X (close, about the game's own view on foot) through 0.8X and 1.0X out to 2.0X
 - **Day / night cycle** (off by default): day, sunset, night and sunrise over the game's own lighting - the street
   lamps light the city at night, the cars' headlights come on at dusk and go off in the day (sirens and brake lights
   stay), a lamp broken in a crash stays dark; a full day takes 24, 48 or 96 minutes, or set each phase's length
   to the second yourself (a phase at 0:00 is skipped - e.g. only daylight)
-- **Save anywhere** (off by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car or in
-  water) and LOAD GAME in the main menu bring you back exactly where you saved; the church saves work as before
+- **Save anywhere** (off by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
+  water or off the street) and LOAD GAME in the main menu bring you back exactly where you saved; the church saves
+  work as before
 - **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions), a classic and a modern pad layout plus your
   own mapping (the modern layout keeps its right-stick aiming, on foot and in a car mapped apart), three mapping
   profiles beside the stock one, keyboard only or keyboard + mouse, and a keyboard mapping of your own in the same
@@ -88,10 +89,10 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 
 ## Known issues
 
-- **Falling under the street:** now and then the player drops below the street. Down there you can turn but not walk;
-  jumping still moves you. It has been seen on every system, but the trigger is not known yet and it could not be
-  reproduced on purpose. If it happens to you, please open an issue and attach `data/gta2.log` (it logs the moment of
-  the drop as `fall:` lines). Any hint on how to make it happen again is very welcome.
+- **Falling under the street:** now and then the player drops below the street. Since 0.9.3 the game brings you back
+  to the last safe spot on its own, and a SAVE ANYWHERE save can no longer put you there (loading one did, at ramps -
+  fixed). Other triggers are not known yet. If it happens to you, please open an issue and attach `data/gta2.log`
+  (it logs the moment of the drop as `fall:` lines). Any hint on how to make it happen again is very welcome.
 
 ## Supported version
 
