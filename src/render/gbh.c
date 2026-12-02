@@ -97,13 +97,16 @@ static int g_split;                 /* dev GTA2_LIGHTING=3: split screen, ORIGIN
 static uint64_t g_fit_frame;   /* (defined below) */
 static int fit_solve(void);
 void gta2_carfire_draw(void);   /* gta2_carfire.c */
+void gta2_fx_draw(void);        /* gta2_fx.c */
 
 void gbh_daynight_world_end(void)
 {
     g_dn = 0;
-    /* ENHANCED LIGHTING: the car fires' smoke over the world, under the glow (gta2_carfire.c) */
-    if (gbh_lighting_enhanced() && g_fit_frame == g_gfx.frames && fit_solve())
+    /* ENHANCED LIGHTING: the car fires' smoke, embers and sparks over the world, under the glow */
+    if (gbh_lighting_enhanced() && g_fit_frame == g_gfx.frames && fit_solve()) {
         gta2_carfire_draw();
+        gta2_fx_draw();   /* embers and sparks over the smoke */
+    }
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
     if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
@@ -1260,11 +1263,74 @@ void gbh_puff(float x, float y, float z, float size, float rot, uint32_t rgba)
     emit(t->set, BLEND_ALPHA, gv, 6);
 }
 
+/* a glowing streak (the port's sparks and embers, gta2_fx.c): a soft line from map point a to b, width in game screen
+ * pixels, added (ONE, ONE) in colour rgba (RGBA bytes; alpha unused) - bright enough, it blooms */
+static wr_vk_texture *g_streak;
+
+void gbh_streak(float ax, float ay, float az, float bx, float by, float bz, float width, uint32_t rgba)
+{
+    if (!pipes_init() || g_fit_ok <= 0)
+        return;
+    if (!g_streak) {
+        enum { S = 16 };
+        uint32_t img[S * S];
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++) {
+                float u = ((float)x + 0.5f) / S * 2 - 1, v = ((float)y + 0.5f) / S * 2 - 1;
+                float a = expf(-u * u * 3.5f) * (1.0f - v * v * v * v);   /* soft across, rounded ends */
+                img[y * S + x] = (uint32_t)(a * 255.0f) << 24 | 0xFFFFFFu;
+            }
+        g_streak = wr_vk_texture_create(S, S, img, g_gfx.linear);
+        if (!g_streak)
+            return;
+    }
+    gvert pa, pb;
+    memset(&pa, 0, sizeof pa);
+    memset(&pb, 0, sizeof pb);
+    if (!map_to_screen(ax, ay, az, &pa) || !map_to_screen(bx, by, bz, &pb))
+        return;
+    float dx = pb.x - pa.x, dy = pb.y - pa.y, l = sqrtf(dx * dx + dy * dy);
+    float h = width * 0.5f;
+    if (l < 1e-3f) {
+        dx = 1;
+        dy = 0;
+        l = 1;
+    }
+    dx /= l;
+    dy /= l;
+    /* the caps reach half a width past the ends */
+    float ex = dx * h, ey = dy * h, nx = -dy * h, ny = dx * h;
+    gvert q[4];
+    const float u[4] = { 0, 1, 1, 0 }, v[4] = { 0, 0, 1, 1 };
+    for (int i = 0; i < 4; i++) {
+        q[i] = i < 2 ? pa : pb;
+        float sgn = (i == 0 || i == 3) ? 1.0f : -1.0f, end = i < 2 ? -1.0f : 1.0f;
+        q[i].x += nx * sgn + ex * end;
+        q[i].y += ny * sgn + ey * end;
+        q[i].u = u[i];
+        q[i].v = v[i];
+        q[i].rgba = rgba | 0xFF000000u;
+        q[i].base = 0x40000000u;   /* gbh.frag: unlit, the colour x the texel's alpha */
+        q[i].amb = 0;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+    }
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(g_streak->set, BLEND_ADD, gv, 6);
+}
+
+/* a small short light from the port's effects (a burst of sparks): lit in the next world draw, as the game's glows */
+void gbh_fx_light(float x, float y, float z, float r, float g, float b, float rad)
+{
+    glow_push(x, y, z, r, g, b, rad, 0.1f, 2);
+}
+
 void gta2_bloodtracks_tile(uint64_t frame, int bx, int by, float z);   /* gta2_bloodtracks.c */
 void gta2_bloodtracks_pool(float x, float y, float z);
 void gta2_carfire_note(float x, float y, float z, int big);      /* gta2_carfire.c */
 int gta2_carfire_on_car(float x, float y, float z);
 void gta2_carfire_draw(void);
+void gta2_fx_spark_src(float x, float y, float z);   /* gta2_fx.c */
+void gta2_fx_draw(void);
 
 void gta2_lights_world(void);   /* gta2_lights.c: headlights, brake lights */
 
@@ -1742,6 +1808,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         float cr = (float)(c >> 16 & 255), cg = (float)(c >> 8 & 255), cb = (float)(c & 255);
         float mx = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
         int sp = tex_sprite(t), cls = sprite_class(sp);
+        if (sp >= 983 && sp <= 986) {   /* the game's little sparks (a hit): the port's burst of sparks there */
+            float fx, fy, fz, fs;
+            if (glow_at(q, n, &fx, &fy, &fz, &fs))
+                gta2_fx_spark_src(fx, fy, fz);
+        }
         if ((sp >= 953 && sp <= 958) || (sp >= 821 && sp <= 828)) {
             /* flames: noted for the car fires (gta2_carfire.c); the small ones on a burning car are its fire, not
              * a muzzle flash (the same sprites): fire light, no flash */

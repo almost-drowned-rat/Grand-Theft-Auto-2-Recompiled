@@ -17,6 +17,8 @@
 
 int gta2_car_pose(uint32_t c, float o[7]);   /* gta2_bloodtracks.c: centre xyz, forward xy, half length, half width */
 void gbh_puff(float x, float y, float z, float size, float rot, uint32_t rgba);   /* render/gbh.c */
+void gta2_fx_embers(float x, float y, float z, int n, int big);                    /* gta2_fx.c */
+void gta2_fx_sparks(float x, float y, float z, int n, float dirx, float diry);
 
 #define TICK_PTR 0x005E5BF8u       /* u16, +1 per game tick, 30 per second */
 #define CAR_POOL_PTR 0x005E4CA0u   /* +4 active list head, link car+0x4C, +8 the 306 cars x 0xBC */
@@ -38,6 +40,10 @@ typedef struct carfire {
     float lx, ly;                  /* the flames' centre on the car (along, across) */
     float flames;                  /* how many flames (smoothed): a light or a big fire */
     float acc;                     /* puffs due */
+    float eacc;                    /* embers due */
+    float px, py, vx, vy;          /* a moment ago: position, speed per tick (a crash = a sudden stop: sparks) */
+    uint32_t vtick, crash_tick;
+    uint8_t vok;
 } carfire;
 static carfire g_car[CAR_N];
 
@@ -132,6 +138,24 @@ void gta2_carfire_draw(void)
                 f->burn = 0;
                 continue;
             }
+            /* a crash: fast a moment ago, nearly stopped now (no normal brake does that in a tick or two) */
+            if (dt) {
+                float vx = (o[0] - f->px) / (float)dt, vy = (o[1] - f->py) / (float)dt;
+                float v0 = sqrtf(f->vx * f->vx + f->vy * f->vy), v1 = sqrtf(vx * vx + vy * vy);
+                if (f->vok && v0 > 0.06f && v0 < 0.6f && v1 < v0 * 0.35f && g_ticks - f->crash_tick > 15) {
+                    f->crash_tick = g_ticks;
+                    float dx = f->vx / v0, dy = f->vy / v0;
+                    /* where it hit: the end it was driving to */
+                    float sgn = dx * o[3] + dy * o[4] >= 0 ? 1.0f : -1.0f;
+                    gta2_fx_sparks(o[0] + o[3] * o[5] * sgn, o[1] + o[4] * o[5] * sgn, o[2],
+                                   6 + (int)(v0 * 80.0f), dx, dy);
+                }
+                f->vok = v1 < 0.6f;   /* a jump (respawn, warp) is no speed */
+                f->vx = vx;
+                f->vy = vy;
+                f->px = o[0];
+                f->py = o[1];
+            }
             float sx = o[4], sy = -o[3], sal = 0, sac = 0;
             int k = 0, kbig = 0;
             for (int i = 0; i < g_nnote; i++) {
@@ -179,6 +203,15 @@ void gta2_carfire_draw(void)
                 continue;
             if (g_nburn < 64)
                 g_burn[g_nburn++] = (burn){ o[0], o[1], o[2], o[3], o[4], o[5], o[6] };
+            {   /* embers: a few from a light fire, more from a big one */
+                float al = f->lx, ac = f->ly;
+                f->eacc += (float)dt * (f->stage == 1 ? 0.3f : 0.1f);
+                int ne = (int)f->eacc;
+                f->eacc -= (float)ne;
+                if (ne)
+                    gta2_fx_embers(o[0] + o[3] * al + o[4] * ac, o[1] + o[4] * al - o[3] * ac, o[2] + 0.2f, ne,
+                                   f->stage == 1);
+            }
             if (!f->smoke)
                 continue;
             /* puffs per tick: a light fire a thin trail, a big one a thick column */
@@ -189,6 +222,10 @@ void gta2_carfire_draw(void)
             }
         }
     }
+    /* burning people (the big flames, not on a burning car): now and then an ember */
+    for (int i = 0; i < g_nnote; i++)
+        if (g_note[i].big && dt && rnd01() < 0.06f * (float)dt && !gta2_carfire_on_car(g_note[i].x, g_note[i].y, g_note[i].z))
+            gta2_fx_embers(g_note[i].x, g_note[i].y, g_note[i].z, 1, 0);
     g_nnote = 0;
 
     /* the puffs: drift, rise, grow, thin out; oldest first (the newest on top) */
