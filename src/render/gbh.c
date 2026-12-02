@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static const uint32_t k_vs[] =
 #include "shaders/gbh_vert.spv.h"
@@ -57,6 +58,10 @@ typedef struct gtex {
     uint64_t used_frame;
     float avg[3];              /* ENHANCED LIGHTING: mean colour of the visible texels (0..1), for glows */
     int fire_logged;           /* dev GTA2_FIRE_LOG */
+    int sprite;                /* ENHANCED LIGHTING: the style's sprite drawn (-1 none / not found), for pixels */
+    uint32_t sprite_px;        /* the pixel pointer sprite was looked up for */
+    int neon;                  /* ENHANCED LIGHTING: a lit sign (bright saturated colours on a dark ground) */
+    float neon_rgb[3];         /* the glowing texels' colour x their share of the texture */
 } gtex;
 
 #define MAX_PALS 16384
@@ -398,6 +403,73 @@ static void tex_remove(gtex *t)
 static uint32_t *g_rgba;
 static size_t g_rgba_cap;
 
+/* ENHANCED LIGHTING: a neon sign texture - bright saturated texels (the same test as gbh.frag's neon_mask) on a dark
+ * ground, as GTA 2's shop signs, the church's JESUS SAVES, lit grilles. Only world tiles (64 x 64). */
+static int neon_texel(float r, float g, float b)
+{
+    float m = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    return m >= 0.5f && m - mn >= 0.55f * m;
+}
+
+static void neon_classify(gtex *t, const uint32_t *rgba, uint32_t pitch, uint32_t w, uint32_t h)
+{
+    t->neon = 0;
+    if (w != 64 || h != 64)
+        return;
+    uint32_t opaque = 0, lit = 0, dark = 0, mid = 0;
+    double r = 0, g = 0, b = 0, litm = 0;
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+            uint32_t c = rgba[(size_t)y * pitch + x];
+            if (!(c >> 24))
+                continue;
+            opaque++;
+            float cr = (float)(c & 255) / 255.0f, cg = (float)(c >> 8 & 255) / 255.0f, cb = (float)(c >> 16 & 255) / 255.0f;
+            float m = cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb);
+            if (m < 0.2f)
+                dark++;
+            if (neon_texel(cr, cg, cb)) {
+                lit++;
+                litm += m;
+                r += cr; g += cg; b += cb;
+            } else if (m >= 0.2f) {
+                mid++;
+            }
+        }
+    /* a sign: at least 12 % glowing texels (bright: mean brightest channel >= 0.6 - a blinking sign's dark frames
+     * stay dark), a quarter dark ground, at most 45 % mid tones (brick, scaffolding, pipes, shop fronts, road
+     * markings have more); checked on all tiles of ste / wil / bil.sty: 37 sign tiles, no other tile */
+    if (opaque < 256 || lit * 100u < opaque * 12u || lit * 100u > opaque * 55u || dark * 4u < opaque ||
+        mid * 100u > opaque * 45u || litm < 0.6 * lit)
+        return;
+    t->neon = 1;
+    t->neon_rgb[0] = (float)(r / opaque);
+    t->neon_rgb[1] = (float)(g / opaque);
+    t->neon_rgb[2] = (float)(b / opaque);
+    static int dump = -1;
+    if (dump < 0)
+        dump = getenv("GTA2_NEON_DUMP") ? 1 : 0;
+    if (dump) {   /* dev: every texture taken as neon, data/neon/<texture>.ppm */
+        char path[1024];
+        snprintf(path, sizeof path, "%s/neon", g_wr_paths.data);
+        mkdir(path, 0755);
+        snprintf(path, sizeof path, "%s/neon/%08X.ppm", g_wr_paths.data, t->va);
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fprintf(f, "P6 %u %u 255\n", w, h);
+            for (uint32_t y = 0; y < h; y++)
+                for (uint32_t x = 0; x < w; x++) {
+                    uint32_t c = rgba[(size_t)y * pitch + x];
+                    uint8_t px[3] = { (uint8_t)c, (uint8_t)(c >> 8), (uint8_t)(c >> 16) };
+                    fwrite(px, 1, 3, f);
+                }
+            fclose(f);
+        }
+        wr_log("neon: tex %08X lit %u dark %u of %u, colour %.2f %.2f %.2f", t->va, lit, dark, opaque,
+               t->neon_rgb[0], t->neon_rgb[1], t->neon_rgb[2]);
+    }
+}
+
 static void tex_upload(gtex *t)
 {
     uint32_t s = t->size, w = t->w, h = t->h;
@@ -443,6 +515,7 @@ static void tex_upload(gtex *t)
         t->avg[1] = wsum > 0 ? (float)(g / n) : 0;
         t->avg[2] = wsum > 0 ? (float)(b / n) : 0;
     }
+    neon_classify(t, g_rgba, s, w, h);
     if (h < s && h) {
         memcpy(g_rgba + (size_t)h * s, g_rgba + (size_t)(h - 1) * s, (size_t)s * 4);
         memcpy(g_rgba + (size_t)(s - 1) * s, g_rgba, (size_t)s * 4);
@@ -660,9 +733,13 @@ void gbh_synth_add(float x, float y, float z, float r, float g, float b, float i
 /* Glows: the additive sprites (fire, explosions, muzzle flashes, sparks) carry no world position (no lighting flag), so
  * this frame's lit vertices give the screen -> world mapping: w = cam + a * (s / rhw) + b * (1 / rhw) for x and y,
  * z = c + d * (1 / rhw), fitted by least squares; the glows found light the next world draw. */
-typedef struct glow { float x, y, z, r, g, b, rad; int fire; } glow;
+typedef struct glow { float x, y, z, r, g, b, rad, size; int fire; } glow;   /* fire: 0 flash, 1 fire, 2 fixed */
 static glow g_glow[2][160];
 static int g_nglow[2], g_gcur;
+/* neon signs drawn in a world draw: their light for the next one (same double buffer as the glows) */
+typedef struct neon { float x, y, z, r, g, b, area; } neon;
+static neon g_neon[2][96];
+static int g_nneon[2];
 static double g_fx[3][4], g_fy[3][4], g_fz[2][3];   /* normal equations (matrix | rhs) */
 static int g_fn, g_fit_ok;
 static uint64_t g_fit_frame = ~0ull;
@@ -735,6 +812,111 @@ static int fit_solve(void)
     return 1;
 }
 
+/* Which style sprite a texture shows: the sprite records [style+0x20] (+0 u32 pixel pointer, +4 w, +5 h, 8 bytes;
+ * docs/re/text.md) sorted by pixel pointer, looked up per texture. The sprite number counts over all types as in the
+ * .sty file (SPRB: [style+0x14] u16[6] = first sprite of car, ped, code object, map object, user, font; [style+2] =
+ * font glyphs, so the count = first font + glyphs). The three styles have the same counts, so the numbers are the
+ * same in every district (checked: SPRB 77 474 552 90 173 723 in ste / wil / bil.sty). -1: not a sprite (tiles). */
+typedef struct sprkey { uint32_t px; int id; } sprkey;
+static sprkey *g_spr;
+static int g_nspr;
+static uint32_t g_spr_style, g_spr_idx;
+static uint16_t g_sprb[6];
+
+static int sprkey_cmp(const void *a, const void *b)
+{
+    uint32_t x = ((const sprkey *)a)->px, y = ((const sprkey *)b)->px;
+    return x < y ? -1 : x > y;
+}
+
+static int tex_sprite(gtex *t)
+{
+    if (t->sprite_px == t->pixels && t->sprite != -2)
+        return t->sprite;
+    t->sprite_px = t->pixels;
+    t->sprite = -1;
+    uint32_t st = wr_rd32(0x00670684u);
+    if (!st || !wr_mem_valid(st, 0x24))
+        return -1;
+    uint32_t idx = wr_rd32(st + 0x20), sb = wr_rd32(st + 0x14);
+    if (!idx || !sb || !wr_mem_valid(sb, 12))
+        return -1;
+    if (st != g_spr_style || idx != g_spr_idx) {   /* a new style (level load): rebuild */
+        for (int i = 0; i < 6; i++)
+            g_sprb[i] = wr_rd16(sb + 2u * (uint32_t)i);
+        int n = g_sprb[5] + wr_rd16(st + 2);
+        if (n <= 0 || n > 8192 || !wr_mem_valid(idx, 8u * (uint32_t)n))
+            return -1;
+        free(g_spr);
+        g_spr = (sprkey *)malloc(sizeof *g_spr * (size_t)n);
+        if (!g_spr) {
+            g_nspr = 0;
+            return -1;
+        }
+        for (int i = 0; i < n; i++)
+            g_spr[i] = (sprkey){ wr_rd32(idx + 8u * (uint32_t)i), i };
+        qsort(g_spr, (size_t)n, sizeof *g_spr, sprkey_cmp);
+        g_nspr = n;
+        g_spr_style = st;
+        g_spr_idx = idx;
+    }
+    int lo = 0, hi = g_nspr - 1;
+    while (lo <= hi) {
+        int m = (lo + hi) / 2;
+        if (g_spr[m].px == t->pixels)
+            return t->sprite = g_spr[m].id;
+        if (g_spr[m].px < t->pixels)
+            lo = m + 1;
+        else
+            hi = m - 1;
+    }
+    return -1;
+}
+
+static int sprite_type(int sp)   /* 0 car .. 5 font */
+{
+    int ty = 0;
+    for (int i = 1; i < 6; i++)
+        if (sp >= g_sprb[i])
+            ty = i;
+    return ty;
+}
+
+/* the style sprites drawn in the current frame, for the F12 capture's info.txt (which sprite is what on screen) */
+typedef struct drawn { int sp; float x, y; uint8_t blend, lit; uint16_t w, h; } drawn;
+static drawn g_drawn[1024];
+static int g_ndrawn;
+static uint64_t g_drawn_frame = ~0ull;
+
+static void drawn_add(int sp, const gvert *q, int n, int blend, int lit, const gtex *t)
+{
+    if (g_drawn_frame != g_gfx.frames) {
+        g_drawn_frame = g_gfx.frames;
+        g_ndrawn = 0;
+    }
+    if (g_ndrawn >= (int)(sizeof g_drawn / sizeof g_drawn[0]))
+        return;
+    float x = 0, y = 0;
+    for (int i = 0; i < n; i++) {
+        x += q[i].x;
+        y += q[i].y;
+    }
+    g_drawn[g_ndrawn++] = (drawn){ sp, x / (float)n, y / (float)n, (uint8_t)blend, (uint8_t)lit, t->w, t->h };
+}
+
+void gbh_write_sprites(FILE *f)
+{
+    static const char *const type[6] = { "car", "ped", "code", "map", "user", "font" };
+    if (g_drawn_frame + 1u != g_gfx.frames && g_drawn_frame != g_gfx.frames)   /* gfx_flip counts the frame first */
+        return;
+    fprintf(f, "sprites drawn this frame (number as in the .sty, game screen centre, size, blend 0 opaque / 1 alpha / 2 add):\n");
+    for (int i = 0; i < g_ndrawn; i++) {
+        const drawn *d = &g_drawn[i];
+        fprintf(f, "  sprite %d (%s) at %.0f,%.0f %ux%u blend %u%s\n", d->sp, type[sprite_type(d->sp)],
+                d->x, d->y, d->w, d->h, d->blend, d->lit ? " lit" : "");
+    }
+}
+
 /* an additive sprite (screen quad) as a glow for the next world draw */
 /* a texture that looks like fire: bright, warm (red >= green > blue) - flames, burning wrecks, fireballs */
 static int fire_like(const gtex *t)
@@ -745,11 +927,23 @@ static int fire_like(const gtex *t)
 
 /* a sprite as a glow for the next world draw: additive sprites (flashes, sparks, explosions), and sprites that look
  * like fire (flames are alpha sprites); scale = how much of the texture's colour reaches the screen */
-static void glow_add(const gvert *q, int n, const gtex *t, float scale, int fire)
+/* kind 2 (fixed): a light the port sets itself (muzzle flash, phone, rocket motor): colour x intensity in r / g / b,
+ * radius as given */
+static void glow_push(float wx, float wy, float wz, float r, float g, float b, float rad, float size, int fire);
+static int glow_at(const gvert *q, int n, float *wx, float *wy, float *wz, float *size);
+
+static void glow_fixed(const gvert *q, int n, float r, float g, float b, float in, float rad)
+{
+    float wx, wy, wz, size;
+    if (glow_at(q, n, &wx, &wy, &wz, &size))
+        glow_push(wx, wy, wz, r * in, g * in, b * in, rad, size, 2);
+}
+
+static int glow_at(const gvert *q, int n, float *pwx, float *pwy, float *pwz, float *psize)
 {
     /* the world only: after world_end come the HUD's additive sprites (screen pictures, no light) */
-    if (!t || g_fit_frame != g_gfx.frames || g_dn_end_frame == g_gfx.frames || !fit_solve())
-        return;
+    if (g_fit_frame != g_gfx.frames || g_dn_end_frame == g_gfx.frames || !fit_solve())
+        return 0;
     float sx = 0, sy = 0, rhw = 0, x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
     for (int i = 0; i < n; i++) {
         sx += q[i].x; sy += q[i].y; rhw += 1.0f / q[i].w;
@@ -760,30 +954,185 @@ static void glow_add(const gvert *q, int n, const gtex *t, float scale, int fire
     }
     sx /= (float)n; sy /= (float)n; rhw /= (float)n;
     if (rhw <= 1e-6f)
-        return;
+        return 0;
     double iv = 1.0 / rhw;
     float wx = (float)(g_ax[0] * sx * iv + g_ax[1] * iv + g_ax[2]);
     float wy = (float)(g_ay[0] * sy * iv + g_ay[1] * iv + g_ay[2]);
     float wz = (float)(g_az[0] * iv + g_az[1]);
     float size = (float)(fabs(g_ax[0]) * iv) * ((x1 - x0) > (y1 - y0) ? (x1 - x0) : (y1 - y0));   /* blocks */
-    float r = t->avg[0] * scale, g = t->avg[1] * scale, b = t->avg[2] * scale;
-    if (r + g + b < 0.02f || !(size > 0.01f) || size > 8.0f || wx < 0 || wy < 0 || wx > 256 || wy > 256)
-        return;
-    float rad = fire ? 1.3f + size * 1.8f : 0.7f + size * 1.6f;   /* a fire lights further than a flash */
-    if (rad > 5.0f) rad = 5.0f;
+    if (!(size > 0.01f) || size > 8.0f || wx < 0 || wy < 0 || wx > 256 || wy > 256)
+        return 0;
+    *pwx = wx; *pwy = wy; *pwz = wz; *psize = size;
+    return 1;
+}
+
+static void glow_push(float wx, float wy, float wz, float r, float g, float b, float rad, float size, int fire)
+{
     glow *G = g_glow[g_gcur];
     for (int i = 0; i < g_nglow[g_gcur]; i++) {   /* one light per cluster: an explosion is many sprites */
         float dx = G[i].x - wx, dy = G[i].y - wy;
-        if (dx * dx + dy * dy < 0.6f * 0.6f) {
+        if ((G[i].fire == 2) == (fire == 2) && dx * dx + dy * dy < 0.6f * 0.6f) {
+            if (fire == 2) {
+                /* (maintainer 2026-12-02: a burst of fire lit a big disc - 12 flash sprites added up) fixed lights of
+                 * one spot do not add up: the strongest counts */
+                if (r + g + b > G[i].r + G[i].g + G[i].b) {
+                    G[i].r = r; G[i].g = g; G[i].b = b;
+                }
+                return;
+            }
             G[i].r += r; G[i].g += g; G[i].b += b;
             if (rad > G[i].rad) G[i].rad = rad;
-            G[i].fire |= fire;
+            if (size > G[i].size) G[i].size = size;
+            if (fire != 2)
+                G[i].fire |= fire;
             return;
         }
     }
     if (g_nglow[g_gcur] >= (int)(sizeof g_glow[0] / sizeof g_glow[0][0]))
         return;
-    G[g_nglow[g_gcur]++] = (glow){ wx, wy, wz, r, g, b, rad, fire };
+    G[g_nglow[g_gcur]++] = (glow){ wx, wy, wz, r, g, b, rad, size, fire };
+}
+
+static void glow_add(const gvert *q, int n, const gtex *t, float scale, int fire)
+{
+    float wx, wy, wz, size;
+    if (!t || !glow_at(q, n, &wx, &wy, &wz, &size))
+        return;
+    float r = t->avg[0] * scale, g = t->avg[1] * scale, b = t->avg[2] * scale;
+    if (r + g + b < 0.02f)
+        return;
+    /* (maintainer 2026-12-02: a burning car glowed like a ball around it) light close to the flames: a little more
+     * than their own size; an explosion's flash reaches further */
+    float rad = fire ? 0.35f + size * 1.1f : 0.7f + size * 1.4f;
+    if (rad > (fire ? 2.0f : 3.5f)) rad = fire ? 2.0f : 3.5f;
+    glow_push(wx, wy, wz, r, g, b, rad, size, fire);
+}
+
+/* a lit world face with a neon texture: a light in front of it (wall: out along the face's normal, towards the
+ * camera's side; lid: above it), coloured as the sign's glowing texels; faces of one sign share one light */
+static void neon_add(const gtex *t, const float wp[4][3], const gvert *q, int n)
+{
+    if (n != 4)
+        return;
+    float cx = 0, cy = 0, cz = 0, sx = 0, sy = 0;
+    for (int i = 0; i < 4; i++) {
+        cx += wp[i][0]; cy += wp[i][1]; cz += wp[i][2];
+        sx += q[i].x; sy += q[i].y;
+    }
+    cx *= 0.25f; cy *= 0.25f; cz *= 0.25f; sx *= 0.25f; sy *= 0.25f;
+    float ax = wp[1][0] - wp[0][0], ay = wp[1][1] - wp[0][1], az = wp[1][2] - wp[0][2];
+    float bx = wp[3][0] - wp[0][0], by = wp[3][1] - wp[0][1], bz = wp[3][2] - wp[0][2];
+    float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    float nl = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (!(nl > 1e-6f) || cx < 0 || cy < 0 || cx > 256 || cy > 256)
+        return;
+    float area = nl;
+    nx /= nl; ny /= nl; nz /= nl;
+    float lx, ly, lz;
+    if (fabsf(nz) > 0.7f) {   /* a lid (a roof sign, a lit floor): above it */
+        lx = cx; ly = cy; lz = cz + 0.45f;
+    } else {
+        /* a wall is seen from the camera's side; the camera looks down on the screen centre (map x / y run as the
+         * screen's) */
+        float vx = (g_win[0] + g_win[2]) * 0.5f - sx, vy = (g_win[1] + g_win[3]) * 0.5f - sy;
+        if (nx * vx + ny * vy < 0) {
+            nx = -nx; ny = -ny;
+        }
+        lx = cx + nx * 0.45f; ly = cy + ny * 0.45f; lz = cz;
+    }
+    float r = t->neon_rgb[0] * area, g = t->neon_rgb[1] * area, b = t->neon_rgb[2] * area;
+    neon *N = g_neon[g_gcur];
+    for (int i = 0; i < g_nneon[g_gcur]; i++) {   /* one light per sign: a sign spans several tiles */
+        float dx = N[i].x - lx, dy = N[i].y - ly, dz = N[i].z - lz;
+        if (dx * dx + dy * dy + dz * dz < 1.1f * 1.1f) {
+            float k = N[i].area / (N[i].area + area);
+            N[i].x = N[i].x * k + lx * (1 - k);
+            N[i].y = N[i].y * k + ly * (1 - k);
+            N[i].z = N[i].z * k + lz * (1 - k);
+            N[i].r += r; N[i].g += g; N[i].b += b; N[i].area += area;
+            return;
+        }
+    }
+    if (g_nneon[g_gcur] >= (int)(sizeof g_neon[0] / sizeof g_neon[0][0]))
+        return;
+    N[g_nneon[g_gcur]++] = (neon){ lx, ly, lz, r, g, b, area };
+}
+
+/* ---- the port's ground decals (MORE BLOOD: bloody tyre tracks, gta2_bloodtracks.c) ----------------------------- */
+
+/* map -> screen with this frame's fit (the inverse of glow_at's); 0 = no fit yet */
+static int map_to_screen(float wx, float wy, float wz, gvert *o)
+{
+    if (!(fabs(g_az[0]) > 1e-9))
+        return 0;
+    double iv = (wz - g_az[1]) / g_az[0];
+    if (!(iv > 1e-6) || !(fabs(g_ax[0]) > 1e-12) || !(fabs(g_ay[0]) > 1e-12))
+        return 0;
+    o->x = (float)((wx - g_ax[1] * iv - g_ax[2]) / (g_ax[0] * iv));
+    o->y = (float)((wy - g_ay[1] * iv - g_ay[2]) / (g_ay[0] * iv));
+    o->w = (float)iv;
+    return 1;
+}
+
+static wr_vk_texture *g_tread;
+static uint64_t g_decal_frame = ~0ull;
+
+/* a tyre's print: across the tread a soft-edged band, along it one tread block (dark grooves at both ends) */
+static wr_vk_texture *tread_tex(void)
+{
+    if (g_tread)
+        return g_tread;
+    uint32_t px[16 * 16];
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            float ax = 1.0f - fabsf((float)x - 7.5f) / 8.0f;        /* 1 in the middle of the tread, 0 at its edge */
+            float edge = ax < 0.25f ? ax / 0.25f : 1.0f;
+            int groove = (y < 3 || y > 12) && (x > 3 && x < 12);     /* the grooves between the blocks */
+            int rib = x == 7 || x == 8;                                /* the middle groove */
+            float a = edge * (groove ? 0.35f : rib ? 0.6f : 1.0f);
+            px[y * 16 + x] = (uint32_t)(a * 255.0f) << 24 | 0xFFFFFFu;
+        }
+    g_tread = pipes_init() ? wr_vk_texture_create(16, 16, px, g_gfx.linear) : NULL;
+    return g_tread;
+}
+
+/* a strip of ground decal from map point a to b (blocks), width w, colour rgba (RGBA bytes, alpha = strength) */
+void gbh_ground_strip(float ax, float ay, float az, float bx, float by, float bz, float w, uint32_t rgba)
+{
+    wr_vk_texture *t = tread_tex();
+    if (!t || g_fit_ok <= 0)
+        return;
+    float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy);
+    if (!(l > 1e-4f))
+        return;
+    float nx = -dy / l * w * 0.5f, ny = dx / l * w * 0.5f;
+    gvert q[4];
+    memset(q, 0, sizeof q);
+    if (!map_to_screen(ax + nx, ay + ny, az, &q[0]) || !map_to_screen(ax - nx, ay - ny, az, &q[1]) ||
+        !map_to_screen(bx - nx, by - ny, bz, &q[2]) || !map_to_screen(bx + nx, by + ny, bz, &q[3]))
+        return;
+    static const float u[4] = { 0, 1, 1, 0 }, v[4] = { 0, 0, 1, 1 };
+    for (int i = 0; i < 4; i++) {
+        q[i].u = u[i];
+        q[i].v = v[i];
+        q[i].rgba = rgba;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+    }
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(t->set, BLEND_ALPHA, gv, 6);
+}
+
+void gta2_bloodtracks_draw(void);   /* gta2_bloodtracks.c */
+
+/* the decals go under the first sprite of a world draw: after the ground, before cars, people and objects */
+static void decals_before_sprite(void)
+{
+    if (g_decal_frame == g_gfx.frames || g_fit_frame != g_gfx.frames || g_dn_end_frame == g_gfx.frames)
+        return;
+    if (!fit_solve())
+        return;   /* not enough of the ground drawn yet: the next sprite tries again */
+    g_decal_frame = g_gfx.frames;
+    gta2_bloodtracks_draw();
 }
 
 void gta2_lights_world(void);   /* gta2_lights.c: headlights, brake lights */
@@ -805,6 +1154,10 @@ static void synth_begin(void)
         float in = m * 0.9f;
         if (in > 1.4f) in = 1.4f;
         float cr = G[i].r * k, cg = G[i].g * k, cb = G[i].b * k, gx = G[i].x, gy = G[i].y, rad = G[i].rad;
+        if (G[i].fire == 2) {   /* fixed: as the port set it */
+            gbh_synth_add(gx, gy, G[i].z + 0.4f, cr, cg, cb, m, rad, 0, 0, 0, -3.0f);
+            continue;
+        }
         if (G[i].fire) {
             /* fire: warm orange light that flickers - two waves, each fire its own phase (from its place) */
             float t = (float)((double)wr_time_ns() * 1e-9);
@@ -812,26 +1165,45 @@ static void synth_begin(void)
             float fl = 0.8f + 0.13f * sinf(t * 11.0f + h) + 0.07f * sinf(t * 23.7f + h * 2.3f);
             /* small fires (a burning person) light as much as their flames suggest, not as little as the few
              * flame pixels: at least a warm pool of 1.6 blocks */
-            in = (in < 0.8f ? 0.8f : in) * 1.35f;   /* fire is the brightest light in the street */
-            if (in > 1.9f)
-                in = 1.9f;
+            /* (maintainer 2026-12-02: a tiny glowing remnant lit a big pool) the minimum grows with the flames' size:
+             * full from a quarter block (a burning person), nothing extra for embers */
+            float big = G[i].size / 0.25f;
+            if (big > 1.0f) big = 1.0f;
+            float imin = 0.6f * big, rmin = 0.4f + 0.5f * big;
+            in = (in < imin ? imin : in) * 1.2f;
+            if (in > 1.3f)
+                in = 1.3f;
             in *= fl;
-            if (rad < 1.8f)
-                rad = 1.8f;
+            if (rad < rmin)
+                rad = rmin;
             /* the light dances a little, as flames do */
-            gx += 0.07f * sinf(t * 7.3f + h * 1.7f);
-            gy += 0.07f * sinf(t * 8.9f + h * 0.6f);
+            gx += 0.04f * sinf(t * 7.3f + h * 1.7f);
+            gy += 0.04f * sinf(t * 8.9f + h * 0.6f);
             cr = cr * 0.5f + 0.5f;
             cg = cg * 0.5f + 0.27f;
             cb = cb * 0.5f + 0.05f;
         }
         /* -3: a point light with the soft (squared) fall-off */
-        gbh_synth_add(gx, gy, G[i].z + 0.6f, cr, cg, cb, in, rad, 0, 0, 0, -3.0f);
+        gbh_synth_add(gx, gy, G[i].z + (G[i].fire ? 0.3f : 0.6f), cr, cg, cb, in, rad, 0, 0, 0, -3.0f);
+    }
+    if (!getenv("GTA2_NONEON")) {   /* dev: signs without their light */
+        const neon *N = g_neon[g_gcur];
+        for (int i = 0; i < g_nneon[g_gcur]; i++) {
+            float m = N[i].r > N[i].g ? N[i].r : N[i].g;
+            if (N[i].b > m) m = N[i].b;
+            if (!(m > 0))
+                continue;
+            /* the colour normalised; brighter and further for big signs (area in blocks^2, share of glowing texels
+             * already in r / g / b) */
+            float k = 1.0f / m, in = 0.35f + m * 1.2f, rad = 1.3f + sqrtf(N[i].area) * 0.6f;
+            if (in > 0.8f) in = 0.8f;
+            if (rad > 2.6f) rad = 2.6f;
+            gbh_synth_add(N[i].x, N[i].y, N[i].z, N[i].r * k, N[i].g * k, N[i].b * k, in, rad, 0, 0, 0, -3.0f);
+        }
     }
     g_gcur ^= 1;
     g_nglow[g_gcur] = 0;
-    fit_reset();
-    g_fit_frame = g_gfx.frames;
+    g_nneon[g_gcur] = 0;
 }
 
 #define NPICK 16   /* lights per polygon (the vertex carries 16 indices) */
@@ -899,6 +1271,84 @@ static void trace_draw(const char *what, uint32_t flags, uint32_t texva, uint32_
         o += (size_t)snprintf(b + o, sizeof b - o, " (%.1f,%.1f z%.3f uv %.2f,%.2f)", x, y, z, u, vv);
     }
     wr_log("%s", b);
+}
+
+/* ENHANCED LIGHTING per sprite (numbers as in the .sty, tex_sprite; found with GTA2_FIRE_LOG and the F12 sprite
+ * list, maintainer play test 2026-12-02) */
+#define SPR_PHONE_LIT 1063   /* mission phone, its lit frame (1061 / 1062 the dark ones) */
+enum { SC_GLOW, SC_NONE, SC_BULLET, SC_MUZZLE, SC_ROCKET_TRAIL, SC_PHONE };
+
+static int sprite_class(int sp)
+{
+    if (sp >= 1054 && sp <= 1060)
+        return SC_BULLET;          /* bullets / pellets in flight (orange streaks): no light, no glare */
+    if ((sp >= 953 && sp <= 958) || (sp >= 1020 && sp <= 1024))
+        return SC_MUZZLE;          /* muzzle flashes (bright first frame, then fading) */
+    if (sp >= 1004 && sp <= 1017)
+        return SC_ROCKET_TRAIL;    /* the rocket's exhaust puffs, newest first */
+    if (sp >= 960 && sp <= 966)
+        return SC_NONE;            /* impact dust / smoke */
+    if ((sp >= 983 && sp <= 985) || sp == 568)
+        return SC_NONE;            /* sparks, ejected shells */
+    if (sp >= 1061 && sp <= 1063)
+        return SC_PHONE;
+    return SC_GLOW;
+}
+
+static void scale_rgb(gvert *gv, uint32_t nv, float k)
+{
+    for (uint32_t i = 0; i < nv; i++) {
+        uint32_t c = gv[i].rgba;
+        uint32_t r = (uint32_t)((float)(c & 0xFF) * k), g = (uint32_t)((float)(c >> 8 & 0xFF) * k),
+                 b = (uint32_t)((float)(c >> 16 & 0xFF) * k);
+        gv[i].rgba = (c & 0xFF000000u) | b << 16 | g << 8 | r;
+    }
+}
+
+static void sprite_special(int cls, int sp, const gvert *q, int n, gvert *gv, uint32_t nv, int *blend,
+                           const gtex *t, float mx)
+{
+    switch (cls) {
+    case SC_BULLET:
+        /* (maintainer 2026-12-02: the cops' bullets glowed like lasers) a bullet gives no light; drawn dim, so it
+         * stays a faint streak under the bloom threshold */
+        if (*blend == BLEND_ADD)
+            scale_rgb(gv, nv, 0.4f);
+        break;
+    case SC_MUZZLE: {
+        /* a muzzle flash is a very short white-yellow blink: light from the bright frames only, falling with the
+         * square of the frame's brightness (the fading frames give next to nothing) */
+        float br = (t->avg[0] + t->avg[1] + t->avg[2]) / 3.0f * mx;
+        /* (maintainer 2026-12-02: far too strong - a shotgun does not light a room) small and concentrated at the
+         * muzzle: a hand's breadth of light on the ground around the gun */
+        float in = 0.6f * (br / 0.37f) * (br / 0.37f);
+        if (in > 0.6f) in = 0.6f;
+        if (in > 0.08f)
+            glow_fixed(q, n, 1.0f, 0.88f, 0.65f, in, 0.5f);
+        break;
+    }
+    case SC_ROCKET_TRAIL: {
+        /* (maintainer 2026-12-02: the rocket's trail was a white laser) the newest puffs are the motor's flame -
+         * orange, they light; the older ones turn into grey-brown smoke that thins out (alpha, not added up) */
+        /* (maintainer 2026-12-02: the grey smoke looked odd; a rocket drags no flame that lights the street) the
+         * game's own puffs, but they do not add up to white: the newest (the motor's flame) a little dimmed, the
+         * older ones fading out quickly; only a tiny light right at the nozzle */
+        int k = sp - 1004;
+        if (*blend == BLEND_ADD)
+            scale_rgb(gv, nv, k <= 2 ? 0.7f : 0.35f * (1.0f - (float)(k - 3) / 12.0f));
+        if (k == 0)
+            glow_fixed(q, n, 1.0f, 0.6f, 0.25f, 0.45f, 0.35f);
+        break;
+    }
+    case SC_PHONE:
+        /* the mission phone's lit frame: its handset glows orange-yellow and lights the pavement around it; the
+         * game's blinking switches the frame and so the light */
+        if (sp == SPR_PHONE_LIT)
+            glow_fixed(q, n, 1.0f, 0.65f, 0.25f, 0.7f, 1.3f);
+        break;
+    default:
+        break;
+    }
 }
 
 static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t shade, int n, int quad)
@@ -994,6 +1444,12 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     }
     /* ENHANCED LIGHTING: the light formula runs per pixel on the GPU; the CPU path below still writes the
      * vertex colours back as the original does (the game may read them) */
+    /* every lit draw carries its map position (+0x80): the screen <-> map fit, in any light, any LIGHTING */
+    if ((flags & 0x8000u) && g_fit_frame == g_gfx.frames && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n))
+        for (int i = 0; i < n; i++) {
+            uint32_t v = verts + 0x20u * (uint32_t)i, wp = verts + 0x80u + 0x20u * (uint32_t)i;
+            fit_add(rdf(v), rdf(v + 4), rdf(v + 8), rdf(wp), rdf(wp + 4), rdf(wp + 8));
+        }
     int lit = 0;
     uint32_t lit_base[4] = { 0 }, lit_amb = 0;
     float lit_wp[4][3];
@@ -1015,12 +1471,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                 uint32_t c = wr_rd32(v + 0x10);   /* ARGB before the lights */
                 uint32_t r = (uint32_t)((float)((c >> 16) & 255) * k), g = (uint32_t)((float)((c >> 8) & 255) * k),
                          b = (uint32_t)((float)(c & 255) * k);
-                lit_base[i] = 0xFF000000u | b << 16 | g << 8 | r;
+                /* base alpha: 0xFF lit, 0xC0 lit + its neon texels glow (gbh.frag) */
+                lit_base[i] = (t && (t->neon || (quad && tex_sprite(t) == SPR_PHONE_LIT)) && !getenv("GTA2_NONEON") ? 0xC0000000u : 0xFF000000u) | b << 16 | g << 8 | r;
                 lit_wp[i][0] = rdf(wp);
                 lit_wp[i][1] = rdf(wp + 4);
                 lit_wp[i][2] = rdf(wp + 8);
-                if (g_fit_frame == g_gfx.frames)
-                    fit_add(rdf(v), rdf(v + 4), rdf(v + 8), lit_wp[i][0], lit_wp[i][1], lit_wp[i][2]);
             }
             pick_lights(lit_wp, n, lit_l);
             if (getenv("GTA2_LIGHT_LOG") && g_gfx.frames == 150) {
@@ -1064,6 +1519,8 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             memcpy(q[i].l, lit_l, sizeof lit_l);
         }
     }
+    if (lit && t && t->neon && n == 4)
+        neon_add(t, lit_wp, q, n);
     if (g_port_quad_tint != 1.0f || g_port_quad_alpha != 1.0f) {   /* MORE BLOOD: drying pools */
         for (int i = 0; i < n; i++) {
             uint32_t c = q[i].rgba;
@@ -1097,23 +1554,36 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     /* everything the game can see is done; no GPU (headless): no drawing */
     if (!pipes_init())
         return;
+    if (quad && t) {
+        int sp = tex_sprite(t);
+        if (sp >= 0) {
+            drawn_add(sp, q, n, blend, (flags & 0x8000u) != 0, t);
+            if (sp < g_sprb[4])   /* a car, person, code or map object (not the HUD's user / font sprites) */
+                decals_before_sprite();
+        }
+    }
     VkDescriptorSet set = t ? tex_set(t, nearest) : g_white->set;
     if (quad && t && gbh_lighting_enhanced()) {
         uint32_t c = wr_rd32(verts + 0x10);
         float cr = (float)(c >> 16 & 255), cg = (float)(c >> 8 & 255), cb = (float)(c & 255);
         float mx = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
-        if (blend == BLEND_ADD)   /* additive = ONE, ONE: the vertex colour's rgb scales it, not its alpha */
+        int sp = tex_sprite(t), cls = sprite_class(sp);
+        if (cls == SC_GLOW && blend == BLEND_ADD)   /* additive = ONE, ONE: the vertex colour's rgb scales it */
             glow_add(q, n, t, mx, fire_like(t));
-        else if (!(flags & 0x8000u) && fire_like(t))   /* flames: unlit sprites, as opaque as the vertex alpha */
+        else if (cls == SC_GLOW && !(flags & 0x8000u) && fire_like(t))   /* flames: unlit, as opaque as the alpha */
             glow_add(q, n, t, mx * (float)(c >> 24) / 255.0f * 1.5f, 1);
+        else
+            sprite_special(cls, sp, q, n, gv, nv, &blend, t, mx);
         static int flog = -1;
         if (flog < 0)
-            flog = getenv("GTA2_FIRE_LOG") ? 200 : 0;
-        if (flog > 0 && fire_like(t) && t->fire_logged != 1 && (c & 0xFFFFFFu)) {   /* not shadows (black) */   /* dev: which sprites look like fire */
+            flog = getenv("GTA2_FIRE_LOG") ? 600 : 0;
+        if (flog > 0 && (fire_like(t) || blend == BLEND_ADD) && t->fire_logged != 1 && (c & 0xFFFFFFu)) {   /* not shadows (black) */   /* dev: which sprites look like fire */
             t->fire_logged = 1;
             flog--;
-            wr_log("fire: tex %08X flags %05X blend %d avg %.2f %.2f %.2f vcol %08X %s", texva, flags, blend, t->avg[0],
-                   t->avg[1], t->avg[2], c, (flags & 0x8000u) ? "LIT (skipped)" : "light");
+            int sp = tex_sprite(t);
+            wr_log("fire: tex %08X sprite %d %ux%u flags %05X blend %d avg %.2f %.2f %.2f vcol %08X %s", texva, sp,
+                   t->w, t->h, flags, blend, t->avg[0], t->avg[1],
+                   t->avg[2], c, (flags & 0x8000u) ? "LIT (skipped)" : "light");
         }
     }
     emit(set, blend, gv, nv);
@@ -1313,6 +1783,7 @@ WR_HANDLER(gbh_RegisterTexture)
     wr_wr32(va + 0x14, pixels);
     gtex *t = (gtex *)calloc(1, sizeof *t);
     t->va = va;
+    t->sprite = -2;
     t->w = (uint16_t)w;
     t->h = (uint16_t)h;
     t->pixels = pixels;
@@ -1596,7 +2067,16 @@ WR_HANDLER(gbh_EndScene) { (void)base; WR_RET(0, 0); }
 WR_HANDLER(gbh_BeginLevel) { (void)base; WR_RET(0, 0); }
 WR_HANDLER(gbh_EndLevel) { (void)base; WR_RET(0, 0); }
 
-WR_HANDLER(gbh_ResetLights) { (void)base; g_nlights = 0; synth_begin(); WR_RET(0, 0); }
+WR_HANDLER(gbh_ResetLights)
+{
+    (void)base;
+    g_nlights = 0;
+    synth_begin();
+    /* a world draw starts: the screen <-> map fit of its lit draws (glows, the port's ground decals) */
+    fit_reset();
+    g_fit_frame = g_gfx.frames;
+    WR_RET(0, 0);
+}
 
 WR_HANDLER(gbh_SetAmbient)
 {

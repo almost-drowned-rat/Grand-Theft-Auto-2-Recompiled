@@ -9,6 +9,8 @@
 #include "wr.h"
 #include "vk/wr_vk.h"
 
+#include <stdio.h>
+
 /* VidState (0x4C4 bytes, guest memory; gta2 keeps it at 0x00673D20) */
 #define VS_FLAGS     0x004
 #define VS_RES_W     0x008
@@ -65,6 +67,7 @@ void gfx_shutdown(void);
 /* Record the renderer's pending batch (before a pass ends or a clear). */
 void gbh_flush(void);
 int  gbh_lighting_enhanced(void);   /* ENHANCED LIGHTING on (option LIGHTING, dev env GTA2_LIGHTING) */
+void gbh_write_sprites(FILE *f);    /* F12 capture: the style sprites drawn this frame (info.txt) */
 extern float g_port_quad_scale;   /* 1 = normal; set around one sprite's draw */
 extern float g_port_quad_tint, g_port_quad_alpha;   /* colour factor and opacity, 1 = normal */
 void gbh_port_image(const uint32_t *rgba, uint32_t iw, uint32_t ih, float x, float y, float w, float h);

@@ -240,8 +240,10 @@ void gta2_lights_world(void)
                     /* lights the street and the walls around the car, flashing with the game's lamp */
                     /* (maintainer 2026-12-02 play test: the police car itself glowed pink) higher and weaker, so it
                      * colours the street around the car, the car only a little */
-                    gbh_synth_add(lx, ly, z + 0.9f, r, g, bl, 0.32f, 1.9f, 0, 0, 0, SOFT_POINT);
-                    gbh_synth_add(lx, ly, z + 0.12f, r, g, bl, 0.5f, 0.14f, 0, 0, 0, SOFT_POINT);
+                    /* (maintainer 2026-12-02 play test: police cars bathed in blue) smaller and weaker again: the
+                     * street close around the car, the car itself only touched */
+                    gbh_synth_add(lx, ly, z + 0.7f, r, g, bl, 0.2f, 1.3f, 0, 0, 0, SOFT_POINT);
+                    gbh_synth_add(lx, ly, z + 0.12f, r, g, bl, 0.35f, 0.12f, 0, 0, 0, SOFT_POINT);
                 } else {
                     gbh_synth_add(lx, ly, z + 0.2f, 1.0f, 0.85f, 0.55f, 0.3f, 0.35f, 0, 0, 0, SOFT_POINT);
                 }

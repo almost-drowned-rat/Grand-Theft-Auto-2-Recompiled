@@ -195,6 +195,7 @@ void gfx_flip(void)
                         g_vk.extent.width, g_vk.extent.height);
                 fprintf(f, "aspect %.4f, display mode %d, texture filter %d, shader %s\n", opt_aspect_ratio(),
                         opt_display_mode(), opt_texture_filter(), g_gfx.shader_on ? "on" : "off");
+                gbh_write_sprites(f);
                 fclose(f);
             }
         } else {

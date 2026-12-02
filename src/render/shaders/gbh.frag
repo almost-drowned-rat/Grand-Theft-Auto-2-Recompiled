@@ -83,4 +83,11 @@ void main()
            + one(v_l3.x, v_wpos, n) + one(v_l3.y, v_wpos, n) + one(v_l3.z, v_wpos, n) + one(v_l3.w, v_wpos, n);
     vec3 c = clamp(v_base.rgb * s + v_amb.rgb, 0.0, 1.0);
     o_color = t * vec4(c, v_color.a);
+    if (v_base.a < 0.9) {
+        // a neon sign (base alpha 0xC0): its bright saturated texels glow in their own colour, day and night (the
+        // same test as gbh.c neon_texel, soft at the edge)
+        float m = max(t.r, max(t.g, t.b)), sat = (m - min(t.r, min(t.g, t.b))) / max(m, 1e-4);
+        float e = smoothstep(0.42, 0.55, m) * smoothstep(0.45, 0.6, sat);
+        o_color.rgb = max(o_color.rgb, t.rgb * e);
+    }
 }
