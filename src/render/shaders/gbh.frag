@@ -36,6 +36,14 @@ vec3 one(uint i, vec3 p, vec3 n)
     float cw = L.spot.w;
     if (cw < -2.5 && cw > -8.0)                            // soft points only: spots keep the linear fall-off
         f *= f;
+    if (cw > -2.5 && cw < -1.5) {
+        // the game's point lights (street lamps, neon): a natural pool - bright under the lamp, then a soft
+        // inverse-square-like fade that reaches zero at the game's radius (maintainer 2026-12-02: the linear
+        // fall-off looked like a flat stencilled disc); about the same light in total
+        float t = dist * L.col_inv.w;                       // 0 at the lamp, 1 at the radius
+        float w = 1.0 - t * t;
+        f = w * w / (1.0 + 5.0 * t * t) * 1.5 * clamp(dot(n, to) * 4.0 + 1.0, 0.0, 1.0);
+    }
     if (cw < -8.0) {                                       // the port's headlights: an oval pool on the road
         cw += 10.0;
         float r = L.pos_r.w;
