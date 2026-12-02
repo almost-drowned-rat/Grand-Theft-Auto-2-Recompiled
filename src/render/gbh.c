@@ -98,6 +98,8 @@ static uint64_t g_fit_frame;   /* (defined below) */
 static int fit_solve(void);
 void gta2_carfire_draw(void);   /* gta2_carfire.c */
 void gta2_fx_draw(void);        /* gta2_fx.c */
+int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c */
+void gbh_haze(const float (*src)[5], int n);
 
 void gbh_daynight_world_end(void)
 {
@@ -105,7 +107,12 @@ void gbh_daynight_world_end(void)
     /* ENHANCED LIGHTING: the car fires' smoke, embers and sparks over the world, under the glow */
     if (gbh_lighting_enhanced() && g_fit_frame == g_gfx.frames && fit_solve()) {
         gta2_carfire_draw();
-        gta2_fx_draw();   /* embers and sparks over the smoke */
+        {   /* the fires shimmer (the picture under the smoke, embers on top) */
+            float hz[24][5];
+            int nh = gta2_carfire_haze(hz, 24);
+            gbh_haze((const float (*)[5])hz, nh);
+        }
+        gta2_fx_draw();   /* embers over the smoke */
     }
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
@@ -1318,6 +1325,53 @@ void gbh_streak(float ax, float ay, float az, float bx, float by, float bz, floa
     emit(g_streak->set, BLEND_ADD, gv, 6);
 }
 
+/* ENHANCED LIGHTING heat haze (2026-12-02, "1-3 autonomous"): over each fire the picture shimmers - a grid over the
+ * fire samples a copy of the world drawn so far (bloom.c gbh_scene_copy) a little shifted, the shift waving in time,
+ * strongest in the middle and nothing at the edge. src: n x (map x, y, z, radius in blocks, strength 0..1). */
+VkDescriptorSet gbh_scene_copy(void);   /* bloom.c */
+
+void gbh_haze(const float (*src)[5], int n)
+{
+    if (n <= 0 || getenv("GTA2_NOHAZE") || g_fit_ok <= 0 || !(fabs(g_ax[0]) > 1e-12))
+        return;
+    VkDescriptorSet set = gbh_scene_copy();
+    if (!set)
+        return;
+    float W = (float)g_gfx.w, H = (float)g_gfx.h, t = (float)(wr_time_ms() % 100000u) * 0.001f;
+    enum { G = 8 };
+    for (int k = 0; k < n; k++) {
+        gvert c;
+        memset(&c, 0, sizeof c);
+        if (!map_to_screen(src[k][0], src[k][1], src[k][2] + 0.4f, &c))
+            continue;
+        float R = (float)(src[k][3] / (fabs(g_ax[0]) * c.w)), amp = 1.3f * src[k][4];
+        if (R < 2.0f || R > 400.0f)
+            continue;
+        gvert v[G + 1][G + 1];
+        for (int j = 0; j <= G; j++)
+            for (int i = 0; i <= G; i++) {
+                float u = (float)i / G * 2 - 1, w = (float)j / G * 2 - 1, d2 = u * u + w * w;
+                float f = d2 < 1.0f ? (1.0f - d2) * (1.0f - d2) : 0.0f;
+                gvert *g = &v[j][i];
+                *g = c;
+                g->x = c.x + u * R;
+                g->y = c.y + w * R * 1.15f - R * 0.15f;   /* a little taller, leaning up the screen */
+                float ox = amp * f * sinf(t * 7.0f + g->y * 0.35f + (float)k * 1.7f);
+                float oy = amp * f * cosf(t * 5.3f + g->x * 0.29f + (float)k * 2.3f) * 1.4f;
+                g->u = (g->x + ox + 0.5f) / W;
+                g->v = (g->y + oy + 0.5f) / H;
+                g->rgba = (uint32_t)(f * 255.0f) << 24 | 0xFFFFFFu;
+                g->base = g->amb = 0;
+                memset(g->l, 0xFF, sizeof g->l);
+            }
+        for (int j = 0; j < G; j++)
+            for (int i = 0; i < G; i++) {
+                gvert q[6] = { v[j][i], v[j][i + 1], v[j + 1][i + 1], v[j][i], v[j + 1][i + 1], v[j + 1][i] };
+                emit(set, BLEND_ALPHA, q, 6);
+            }
+    }
+}
+
 /* a small short light from the port's effects (a burst of sparks): lit in the next world draw, as the game's glows */
 void gbh_fx_light(float x, float y, float z, float r, float g, float b, float rad)
 {
@@ -1550,6 +1604,219 @@ static void sprite_special(int cls, int sp, const gvert *q, int n, gvert *gv, ui
     default:
         break;
     }
+}
+
+/* the map's block at (x, y, z) (docs/re/minimap.md 1.2): its 12-byte info, 0 = air / outside */
+static uint32_t map_block(int x, int y, int z)
+{
+    if (x < 0 || y < 0 || x > 255 || y > 255 || z < 0 || z > 7)
+        return 0;
+    uint32_t m = wr_rd32(0x00662C08u);
+    if (!m || !wr_mem_valid(m, 4))
+        return 0;
+    uint32_t d = wr_rd32(m);
+    if (!d || !wr_mem_valid(d, 0x40010))
+        return 0;
+    uint32_t col = wr_rd32(d + 4u * (uint32_t)(y * 256 + x));
+    uint32_t cw = wr_rd32(d + 0x40008), bl = wr_rd32(d + 0x4000C);
+    if (!wr_mem_valid(cw + 4u * col, 4))
+        return 0;
+    uint32_t h = wr_rd8(cw + 4u * col), off = wr_rd8(cw + 4u * col + 1);
+    if ((uint32_t)z >= h || (uint32_t)z < off)
+        return 0;
+    uint32_t bi = wr_rd32(cw + 4u * (col + 1u + (uint32_t)z - off));
+    uint32_t b = bl + 12u * bi;
+    return wr_mem_valid(b, 12) ? b : 0;
+}
+
+/* ENHANCED LIGHTING ambient occlusion at the foot of walls: a ground tile next to a block that rises above it (a
+ * building, a wall) gets a soft dark band along that side - the light from the open sky does not reach into the corner.
+ * Drawn right after the tile (DrawTile), with its own projection (g_tile). A lid at height wz is the top of the block
+ * on level wz - 1; a wall beside it = a block on level wz with a face or a lid (log 2026-12-02, GTA2_AO_LOG). */
+static wr_vk_texture *g_ramp;
+
+static int wall_at(int x, int y, int z)
+{
+    uint32_t b = map_block(x, y, z);
+    return b && (wr_rd16(b) | wr_rd16(b + 2) | wr_rd16(b + 4) | wr_rd16(b + 6) | (wr_rd16(b + 8) & 0x3FF)) != 0;
+}
+
+static void ao_band(int bx, int by, int side, float a)
+{
+    /* side 0 west (x-), 1 east (x+), 2 north (y-), 3 south (y+): the band's corners on the map, dark edge first */
+    const float W = 0.34f;
+    float x0 = (float)bx, y0 = (float)by, x1 = x0 + 1, y1 = y0 + 1, c[4][2];
+    switch (side) {
+    case 0: c[0][0] = x0; c[0][1] = y0; c[1][0] = x0; c[1][1] = y1; c[2][0] = x0 + W; c[2][1] = y1; c[3][0] = x0 + W; c[3][1] = y0; break;
+    case 1: c[0][0] = x1; c[0][1] = y1; c[1][0] = x1; c[1][1] = y0; c[2][0] = x1 - W; c[2][1] = y0; c[3][0] = x1 - W; c[3][1] = y1; break;
+    case 2: c[0][0] = x1; c[0][1] = y0; c[1][0] = x0; c[1][1] = y0; c[2][0] = x0; c[2][1] = y0 + W; c[3][0] = x1; c[3][1] = y0 + W; break;
+    default: c[0][0] = x0; c[0][1] = y1; c[1][0] = x1; c[1][1] = y1; c[2][0] = x1; c[2][1] = y1 - W; c[3][0] = x0; c[3][1] = y1 - W; break;
+    }
+    gvert q[4];
+    memset(q, 0, sizeof q);
+    const float v[4] = { 0, 0, 1, 1 }, u[4] = { 0, 1, 1, 0 };
+    uint32_t col = (uint32_t)(a * 255.0f) << 24;
+    for (int i = 0; i < 4; i++) {
+        q[i].x = g_tile.ox + g_tile.kx * c[i][0];
+        q[i].y = g_tile.oy + g_tile.ky * c[i][1];
+        q[i].w = g_tile.w;
+        q[i].u = u[i];
+        q[i].v = v[i];
+        q[i].rgba = col;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+    }
+    static int half = -1;   /* dev GTA2_AO_HALF=1: the right half only (a before / after in one picture) */
+    if (half < 0)
+        half = getenv("GTA2_AO_HALF") != NULL;
+    if (half && q[0].x < 384.0f)
+        return;
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(g_ramp->set, BLEND_ALPHA, gv, 6);
+}
+
+static void wall_ao(int bx, int by, float wz)
+{
+    int z = (int)floorf(wz + 0.01f);
+    if (z < 1 || z > 7 || !pipes_init())
+        return;
+    if (!g_ramp) {
+        enum { S = 16 };
+        uint32_t img[S * S];
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++) {
+                float t = 1.0f - ((float)y + 0.5f) / S;   /* v 0 = the wall: dark .. 1: none */
+                img[y * S + x] = (uint32_t)(t * t * 255.0f) << 24;
+            }
+        g_ramp = wr_vk_texture_create(S, S, img, g_gfx.linear);
+        if (!g_ramp)
+            return;
+    }
+    if (wall_at(bx, by, z))
+        return;   /* something stands on this tile itself (it is under a roof / a bridge): leave it */
+    const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+    for (int sd = 0; sd < 4; sd++)
+        if (wall_at(bx + dx[sd], by + dy[sd], z))
+            ao_band(bx, by, sd, 0.38f);
+}
+
+/* ENHANCED LIGHTING: a car's or a person's shading on the ground, drawn just before its lit sprite (maintainer
+ * 2026-12-02, "1-3 autonomous": shadows, ambient occlusion):
+ *  - contact shade: its own silhouette, black, a little bigger and soft (four copies) - the ground darkens right
+ *    under and around it, day and night;
+ *  - at night, a shadow away from each of the two strongest lights on it (street lamps, headlights of other cars,
+ *    fires): the silhouette pushed away from the light, longer the further the light, soft (three copies along
+ *    the way), as dark as the light is strong there. The object's own lamps (headlights, a fire on it) cast none.
+ * The silhouette = the sprite's texture with a black vertex colour (gbh.frag unlit: texel x colour). */
+static void shade_copy(VkDescriptorSet set, const gvert *q, int n, float ox, float oy, float sc, float a)
+{
+    if (a <= 0.004f)
+        return;
+    float cx = 0, cy = 0;
+    for (int i = 0; i < n; i++) {
+        cx += q[i].x;
+        cy += q[i].y;
+    }
+    cx /= (float)n;
+    cy /= (float)n;
+    gvert c[4];
+    uint32_t col = (uint32_t)(a * 255.0f) << 24;
+    for (int i = 0; i < n; i++) {
+        c[i] = q[i];
+        c[i].x = cx + (q[i].x - cx) * sc + ox;
+        c[i].y = cy + (q[i].y - cy) * sc + oy;
+        c[i].rgba = col;
+        c[i].base = c[i].amb = 0;
+        memset(c[i].l, 0xFF, sizeof c[i].l);
+    }
+    gvert g[6] = { c[0], c[1], c[2], c[0], c[2], c[3] };
+    emit(set, BLEND_ALPHA, g, n == 4 ? 6 : 3);
+}
+
+static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts, int car, int night)
+{
+    if (n != 4 || getenv("GTA2_NOSHADOW"))
+        return;
+    /* the object's map position and size (its draw carries them, +0x80) */
+    float x = 0, y = 0, z = 0, x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    for (int i = 0; i < 4; i++) {
+        uint32_t wp = verts + 0x80u + 0x20u * (uint32_t)i;
+        float wx = rdf(wp), wy = rdf(wp + 4);
+        x += wx;
+        y += wy;
+        z += rdf(wp + 8);
+        if (wx < x0) x0 = wx;
+        if (wx > x1) x1 = wx;
+        if (wy < y0) y0 = wy;
+        if (wy > y1) y1 = wy;
+    }
+    x *= 0.25f;
+    y *= 0.25f;
+    z *= 0.25f;
+    float half = ((x1 - x0) > (y1 - y0) ? (x1 - x0) : (y1 - y0)) * 0.5f;
+    /* screen pixels per block here (the corners' spread over their map spread) */
+    float sx0 = 1e9f, sx1 = -1e9f;
+    for (int i = 0; i < 4; i++) {
+        if (q[i].x < sx0) sx0 = q[i].x;
+        if (q[i].x > sx1) sx1 = q[i].x;
+    }
+    float ppb = x1 - x0 > 0.05f ? (sx1 - sx0) / (x1 - x0) : 0.0f;
+    if (!(ppb > 1.0f) || ppb > 2000.0f)
+        return;
+    /* contact shade: soft, close */
+    float ca = car ? 0.13f : 0.10f, cs = car ? 1.06f : 1.10f, cd = ppb * 0.025f;
+    shade_copy(set, q, 4, cd, cd, cs, ca);
+    shade_copy(set, q, 4, -cd, cd, cs, ca);
+    shade_copy(set, q, 4, cd, -cd, cs, ca);
+    shade_copy(set, q, 4, -cd, -cd, cs, ca);
+    if (!night)
+        return;
+    /* the two strongest lights on it */
+    light *best[2] = { NULL, NULL };
+    float bs[2] = { 0, 0 };
+    for (int pass = 0; pass < 2; pass++) {
+        light *arr = pass ? g_synth : g_lights;
+        int cnt = pass ? g_nsynth : g_nlights;
+        for (int i = 0; i < cnt; i++) {
+            light *L = &arr[i];
+            if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
+                continue;
+            float dx = x - L->x, dy = y - L->y, d = sqrtf(dx * dx + dy * dy);
+            if (d >= L->radius || d < half * 0.9f + 0.1f)
+                continue;   /* out of reach, or its own lamp / a fire on it */
+            if (L->cosc >= -1.0f || L->cosc < -8.0f) {   /* a spot (headlights): only in front of it */
+                float l2 = sqrtf(L->dx * L->dx + L->dy * L->dy);
+                if (l2 > 1e-4f && (dx * L->dx + dy * L->dy) / (d * l2) < 0.5f)
+                    continue;
+            }
+            float s = L->intensity * (L->r + L->g + L->b) / 3.0f * (1.0f - d * L->inv_radius);
+            if (s > bs[0]) {
+                bs[1] = bs[0];
+                best[1] = best[0];
+                bs[0] = s;
+                best[0] = L;
+            } else if (s > bs[1]) {
+                bs[1] = s;
+                best[1] = L;
+            }
+        }
+    }
+    for (int k = 0; k < 2; k++) {
+        light *L = best[k];
+        if (!L)
+            continue;
+        float dx = x - L->x, dy = y - L->y, d = sqrtf(dx * dx + dy * dy);
+        float a = bs[k] * 0.55f;
+        if (a > 0.42f) a = 0.42f;
+        if (a < 0.03f)
+            continue;
+        /* the further from the light, the longer: a lamp right above makes a short one */
+        float len = (0.12f + 0.55f * d * L->inv_radius) * (car ? 1.0f : 1.4f);
+        float ux = dx / d * len * ppb, uy = dy / d * len * ppb;
+        shade_copy(set, q, 4, ux * 0.45f, uy * 0.45f, 1.02f, a * 0.45f);
+        shade_copy(set, q, 4, ux * 0.75f, uy * 0.75f, 1.05f, a * 0.35f);
+        shade_copy(set, q, 4, ux * 1.0f, uy * 1.0f, 1.08f, a * 0.25f);
+    }
+    (void)z;
 }
 
 static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t shade, int n, int quad)
@@ -1838,6 +2105,12 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                    t->avg[2], c, (flags & 0x8000u) ? "LIT (skipped)" : "light");
         }
     }
+    if (quad && t && (flags & 0x8000u) && gbh_lighting_enhanced() && blend == BLEND_ALPHA && g_dn_end_frame != g_gfx.frames &&
+        wr_mem_valid(verts + 0x80, 0x80)) {
+        int sp = tex_sprite(t), ty = sp >= 0 ? sprite_type(sp) : -1;
+        if (ty == 0 || ty == 1)   /* cars and people */
+            obj_shade(set, q, n, verts, ty == 0, lit);
+    }
     emit(set, blend, gv, nv);
     /* (maintainer 2026-12-02: burning people's fire looked dull and flat - glow like the flame thrower) the game's
      * flame sprites (alpha blended) get their own colours added once more: the flame's core shines and blooms */
@@ -1943,6 +2216,8 @@ WR_HANDLER(gbh_DrawTile)
             g_tile.w = 1.0f / rhw;
             g_tile.on = 1;
             gta2_bloodtracks_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
+            if (gbh_lighting_enhanced() && !getenv("GTA2_NOAO"))
+                wall_ao((int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
             g_tile.on = 0;
         }
     }

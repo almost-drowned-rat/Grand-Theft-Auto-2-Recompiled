@@ -46,6 +46,29 @@ static carfire g_car[CAR_N];
 typedef struct burn { float cx, cy, cz, fx, fy, hl, hw; } burn;
 static burn g_burn[64];
 static int g_nburn;
+/* this frame's heat haze over the fires (render/gbh.c gbh_haze): x y z radius strength */
+static float g_haze[24][5];
+static int g_nhaze;
+
+static void haze_add(float x, float y, float z, float r, float s)
+{
+    for (int i = 0; i < g_nhaze; i++)
+        if (fabsf(g_haze[i][0] - x) < r * 0.6f && fabsf(g_haze[i][1] - y) < r * 0.6f)
+            return;   /* one shimmer per fire */
+    if (g_nhaze < 24) {
+        float *h = g_haze[g_nhaze++];
+        h[0] = x; h[1] = y; h[2] = z; h[3] = r; h[4] = s;
+    }
+}
+
+int gta2_carfire_haze(float (*out)[5], int max)
+{
+    int n = g_nhaze < max ? g_nhaze : max;
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < 5; k++)
+            out[i][k] = g_haze[i][k];
+    return n;
+}
 
 typedef struct puff { float x, y, z, vx, vy, size0, size1, rot, spin; uint32_t born, life; } puff;
 static puff g_puff[NPUFF];
@@ -119,6 +142,7 @@ void gta2_carfire_draw(void)
     g_ticks += dt;
 
     g_nburn = 0;
+    g_nhaze = 0;
     uint32_t cars = wr_rd32(CAR_POOL_PTR);
     if (cars && wr_mem_valid(cars, 8)) {
         uint32_t c = wr_rd32(cars + 4);
@@ -181,8 +205,10 @@ void gta2_carfire_draw(void)
                 continue;
             if (g_nburn < 64)
                 g_burn[g_nburn++] = (burn){ o[0], o[1], o[2], o[3], o[4], o[5], o[6] };
-            {   /* embers: a few from a light fire, more from a big one */
+            {   /* embers: a few from a light fire, more from a big one; the heat shimmers over it */
                 float al = f->lx, ac = f->ly;
+                haze_add(o[0] + o[3] * al + o[4] * ac, o[1] + o[4] * al - o[3] * ac, o[2], f->stage == 1 ? 0.85f : 0.55f,
+                         f->stage == 1 ? 1.0f : 0.6f);
                 f->eacc += (float)dt * (f->stage == 1 ? 3.0f : 1.0f);   /* (maintainer 2026-12-02: 10x the embers) */
                 int ne = (int)f->eacc;
                 f->eacc -= (float)ne;
@@ -201,12 +227,16 @@ void gta2_carfire_draw(void)
         }
     }
     /* burning people (the big flames, not on a burning car): now and then an ember */
-    for (int i = 0; i < g_nnote; i++)
-        if (g_note[i].big && dt && !gta2_carfire_on_car(g_note[i].x, g_note[i].y, g_note[i].z)) {
+    for (int i = 0; i < g_nnote; i++) {
+        if (!g_note[i].big || gta2_carfire_on_car(g_note[i].x, g_note[i].y, g_note[i].z))
+            continue;
+        haze_add(g_note[i].x, g_note[i].y, g_note[i].z, 0.4f, 0.5f);   /* a burning person shimmers */
+        if (dt) {
             int ne = (int)(0.6f * (float)dt + rnd01());   /* (maintainer 2026-12-02: 10x the embers) */
             if (ne)
                 gta2_fx_embers(g_note[i].x, g_note[i].y, g_note[i].z, ne, 0);
         }
+    }
     g_nnote = 0;
 
     /* the puffs: drift, rise, grow, thin out; oldest first (the newest on top) */

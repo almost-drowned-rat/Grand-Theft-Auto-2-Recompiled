@@ -23,12 +23,13 @@ static const uint32_t k_bfs[] =
 static wr_vk_target *g_a, *g_b;
 static uint32_t g_bw, g_bh;
 static VkPipelineLayout g_blayout;
-static VkPipeline g_copy, g_add;
+static VkPipeline g_copy, g_add, g_copy4;
+static wr_vk_target *g_c;   /* heat haze: a full-size copy of the picture */
 static int g_ready, g_failed;
 
 typedef struct { float p0[4], p1[4]; } bloom_pc;
 
-static VkPipeline make_pipe(VkShaderModule vs, VkShaderModule fs, int add)
+static VkPipeline make_pipe(VkShaderModule vs, VkShaderModule fs, int add)   /* add 2: plain, alpha written too */
 {
     VkPipelineShaderStageCreateInfo st[2] = {
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vs, "main", NULL },
@@ -52,7 +53,9 @@ static VkPipeline make_pipe(VkShaderModule vs, VkShaderModule fs, int add)
     dy.dynamicStateCount = 2;
     dy.pDynamicStates = dyn;
     VkPipelineColorBlendAttachmentState ba = { 0 };
-    ba.colorWriteMask = 0x7;   /* rgb: the game picture's alpha stays */
+    ba.colorWriteMask = add == 2 ? 0xF : 0x7;   /* rgb: the game picture's alpha stays */
+    if (add == 2)
+        add = 0;
     if (add) {
         ba.blendEnable = VK_TRUE;
         ba.colorBlendOp = ba.alphaBlendOp = VK_BLEND_OP_ADD;
@@ -99,9 +102,10 @@ static int bloom_init(void)
     VkShaderModule vs = wr_vk_shader(k_bvs, sizeof k_bvs), fs = wr_vk_shader(k_bfs, sizeof k_bfs);
     g_copy = make_pipe(vs, fs, 0);
     g_add = make_pipe(vs, fs, 1);
+    g_copy4 = make_pipe(vs, fs, 2);
     vkDestroyShaderModule(g_vk.dev, vs, NULL);
     vkDestroyShaderModule(g_vk.dev, fs, NULL);
-    if (!g_copy || !g_add) {
+    if (!g_copy || !g_add || !g_copy4) {
         wr_log("bloom: pipeline creation failed - no bloom");
         return 0;
     }
@@ -178,4 +182,33 @@ void gbh_bloom_world(float split)
     p.p1[0] = split;
     p.p1[2] = 0.6f;   /* strength */
     pass(cmd, NULL, g_add, g_a->set, &p, g_gfx.tw, g_gfx.th);
+}
+
+/* ENHANCED LIGHTING heat haze (gbh.c gbh_haze): the world's picture so far, copied full size, for the haze to sample
+ * with a wobble; NULL = none. The game picture's pass is ended for the copy and opened again (load). */
+VkDescriptorSet gbh_scene_copy(void)
+{
+    VkCommandBuffer cmd = g_gfx.cmd;
+    if (!cmd || !g_gfx.target || !g_gfx.in_target || !bloom_init())
+        return VK_NULL_HANDLE;
+    static uint32_t cw, ch;
+    if (!g_c || cw != g_gfx.tw || ch != g_gfx.th) {
+        if (g_c)
+            wr_vk_target_destroy(g_c);
+        g_c = wr_vk_target_create(g_gfx.tw, g_gfx.th, g_gfx.linear);
+        cw = g_gfx.tw;
+        ch = g_gfx.th;
+        if (!g_c)
+            return VK_NULL_HANDLE;
+    }
+    gbh_flush();
+    wr_vk_target_end();
+    g_gfx.in_target = 0;
+    bloom_pc p;
+    memset(&p, 0, sizeof p);
+    p.p0[2] = 3;
+    pass(cmd, g_c, g_copy4, g_gfx.target->set, &p, g_gfx.tw, g_gfx.th);
+    if (!gfx_begin_drawing())
+        return VK_NULL_HANDLE;
+    return g_c->set;
 }
