@@ -1416,7 +1416,8 @@ static int sprite_class(int sp)
     if ((sp >= 953 && sp <= 958) || (sp >= 1020 && sp <= 1024))
         return SC_MUZZLE;          /* muzzle flashes (bright first frame, then fading) */
     if (sp >= 1004 && sp <= 1017)
-        return SC_ROCKET_TRAIL;    /* the rocket's exhaust puffs, newest first */
+        return SC_NONE;            /* the rocket's exhaust puffs (also a damaged engine's smoke): stock, as the
+                                    * game draws them, no light (maintainer 2026-12-02: "Raketenwerfer soll stock sein") */
     if (sp >= 960 && sp <= 966)
         return SC_NONE;            /* impact dust / smoke */
     if ((sp >= 983 && sp <= 985) || sp == 568)
