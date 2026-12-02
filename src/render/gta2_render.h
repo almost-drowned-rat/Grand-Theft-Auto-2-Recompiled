@@ -64,6 +64,7 @@ void gfx_set_mode(uint32_t w, uint32_t h);
 void gfx_shutdown(void);
 /* Record the renderer's pending batch (before a pass ends or a clear). */
 void gbh_flush(void);
+int  gbh_lighting_enhanced(void);   /* ENHANCED LIGHTING on (option LIGHTING, dev env GTA2_LIGHTING) */
 extern float g_port_quad_scale;   /* 1 = normal; set around one sprite's draw */
 extern float g_port_quad_tint, g_port_quad_alpha;   /* colour factor and opacity, 1 = normal */
 void gbh_port_image(const uint32_t *rgba, uint32_t iw, uint32_t ih, float x, float y, float w, float h);

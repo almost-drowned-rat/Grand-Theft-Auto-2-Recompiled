@@ -75,6 +75,7 @@ enum {
     OPT_SPRINT_BAR_X,      /* 0% .. 100% in 2.5% steps: the bar's middle, left .. right (default 52.5%) */
     OPT_SPRINT_BAR_Y,      /* 0% .. 100%: the bar's top, top .. bottom (default 10%) */
     OPT_MOVEMENT,          /* CLASSIC / MODERN: how CONTROLLER CUSTOM walks (maintainer 2026-11-28, issue #12) */
+    OPT_LIGHTING,          /* ORIGINAL / ENHANCED: the game's lights per pixel + the port's own (render/gbh.c, docs/re/lighting.md) */
     OPT_COUNT
 };
 

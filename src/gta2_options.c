@@ -30,6 +30,8 @@ typedef struct {
 
 static const char *const v_display[] = { "windowed", "borderless", "fullscreen" };
 static const char *const l_display[] = { "WINDOWED", "BORDERLESS", "FULLSCREEN" };
+static const char *const v_lighting[] = { "original", "enhanced" };
+static const char *const l_lighting[] = { "ORIGINAL", "ENHANCED" };
 static const char *const v_res[] = { "native", "480", "720", "1080", "1440", "2160" };
 static const char *const l_res[] = { "NATIVE", "480P", "720P", "1080P", "1440P", "2160P" };
 static const char *const v_aspect[] = { "4:3", "16:9", "16:10", "21:9" };
@@ -305,6 +307,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* defaults = the maintainer's own place (2026-11-28): 52.5 % across, 10 % down */
     [OPT_SPRINT_BAR_X]   = { "POSITION X", "sprint_bar_x", 41, v_pct, l_pct, 21, apply_nothing },
     [OPT_SPRINT_BAR_Y]   = { "POSITION Y", "sprint_bar_y", 41, v_pct, l_pct, 4, apply_nothing },
+    [OPT_LIGHTING]       = { "LIGHTING", "lighting", 2, v_lighting, l_lighting, 0, apply_nothing },
 };
 
 static int find_choice(int id, const char *v)

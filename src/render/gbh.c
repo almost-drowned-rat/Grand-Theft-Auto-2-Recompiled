@@ -18,6 +18,7 @@
 #include "../gta2_gameplay.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,14 @@ static const uint32_t k_fs[] =
 
 enum { BLEND_OPAQUE, BLEND_ALPHA, BLEND_ADD, BLEND_N };
 
-typedef struct gvert { float x, y, w, u, v; uint32_t rgba; } gvert;
+/* wx..l: ENHANCED LIGHTING only (base alpha 255 = lit per pixel; zero for everything else) */
+typedef struct gvert {
+    float x, y, w, u, v;
+    uint32_t rgba;
+    float wx, wy, wz;
+    uint32_t base, amb;       /* RGBA bytes: the colour the lights scale (x shade), the ambient */
+    uint16_t l[8];            /* light indices in this frame's light buffer, 0xFFFF = none */
+} gvert;
 
 typedef struct gpal { uint32_t rgba[256]; } gpal;
 
@@ -63,6 +71,9 @@ typedef struct light {
     float intensity, radius, radius2, inv_radius;
     float x, y, z;
     float r, g, b;
+    float dx, dy, dz, cosc;   /* ENHANCED LIGHTING spot (headlights): direction, cos of the half angle; cosc < -1 = point */
+    int gpu;                  /* its index in the frame's light buffer ... */
+    uint64_t gpu_key;         /* ... of this frame */
 } light;
 static light g_lights[256];
 static int g_nlights;
@@ -85,6 +96,16 @@ static float g_win[4];             /* SetWindow reject rect: left, top, right, b
 static uint32_t g_globals;         /* guest GBH_Globals (0xA0 bytes) */
 static uint16_t g_serial;
 static uint16_t g_saved_cw;
+
+/* ENHANCED LIGHTING (docs/re/lighting.md): the lights per pixel on the GPU */
+#define GPU_LIGHTS 4096
+typedef struct glight { float pos_r[4], col_inv[4], spot[4]; } glight;
+static wr_vk_buffer g_lbuf[WR_VK_FRAMES];
+static VkDescriptorSetLayout g_lset_layout;
+static VkDescriptorPool g_lpool;
+static VkDescriptorSet g_lset[WR_VK_FRAMES];
+static uint64_t g_lkey = ~0ull;   /* the frame the buffer is filled for */
+static uint32_t g_lgpu_n;
 
 /* Vulkan */
 static VkPipelineLayout g_layout;
@@ -110,9 +131,42 @@ static int pipes_init(void)
     if (!g_gfx.vk)
         return 0;
     VkPushConstantRange pc = { VK_SHADER_STAGE_VERTEX_BIT, 0, 16 };
+    /* set 1: the frame's light buffer (ENHANCED LIGHTING) */
+    VkDescriptorSetLayoutBinding lb = { 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL };
+    VkDescriptorSetLayoutCreateInfo lli = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+    lli.bindingCount = 1;
+    lli.pBindings = &lb;
+    if (vkCreateDescriptorSetLayout(g_vk.dev, &lli, NULL, &g_lset_layout) != VK_SUCCESS)
+        return 0;
+    VkDescriptorPoolSize ps = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, WR_VK_FRAMES };
+    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    pi.maxSets = WR_VK_FRAMES;
+    pi.poolSizeCount = 1;
+    pi.pPoolSizes = &ps;
+    if (vkCreateDescriptorPool(g_vk.dev, &pi, NULL, &g_lpool) != VK_SUCCESS)
+        return 0;
+    for (int f = 0; f < WR_VK_FRAMES; f++) {
+        if (!wr_vk_buffer_create(&g_lbuf[f], GPU_LIGHTS * sizeof(glight), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 1))
+            return 0;
+        memset(g_lbuf[f].map, 0, GPU_LIGHTS * sizeof(glight));
+        VkDescriptorSetAllocateInfo ai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+        ai.descriptorPool = g_lpool;
+        ai.descriptorSetCount = 1;
+        ai.pSetLayouts = &g_lset_layout;
+        if (vkAllocateDescriptorSets(g_vk.dev, &ai, &g_lset[f]) != VK_SUCCESS)
+            return 0;
+        VkDescriptorBufferInfo bi = { g_lbuf[f].buf, 0, VK_WHOLE_SIZE };
+        VkWriteDescriptorSet w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        w.dstSet = g_lset[f];
+        w.descriptorCount = 1;
+        w.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        w.pBufferInfo = &bi;
+        vkUpdateDescriptorSets(g_vk.dev, 1, &w, 0, NULL);
+    }
+    VkDescriptorSetLayout sets[2] = { g_vk.tex_layout, g_lset_layout };
     VkPipelineLayoutCreateInfo li = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    li.setLayoutCount = 1;
-    li.pSetLayouts = &g_vk.tex_layout;
+    li.setLayoutCount = 2;
+    li.pSetLayouts = sets;
     li.pushConstantRangeCount = 1;
     li.pPushConstantRanges = &pc;
     if (vkCreatePipelineLayout(g_vk.dev, &li, NULL, &g_layout) != VK_SUCCESS)
@@ -123,16 +177,21 @@ static int pipes_init(void)
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fs, "main", NULL },
     };
     VkVertexInputBindingDescription vb = { 0, sizeof(gvert), VK_VERTEX_INPUT_RATE_VERTEX };
-    VkVertexInputAttributeDescription va[4] = {
-        { 0, 0, VK_FORMAT_R32G32_SFLOAT, 0 },
-        { 1, 0, VK_FORMAT_R32_SFLOAT, 8 },
-        { 2, 0, VK_FORMAT_R32G32_SFLOAT, 12 },
-        { 3, 0, VK_FORMAT_R8G8B8A8_UNORM, 20 },
+    VkVertexInputAttributeDescription va[9] = {
+        { 0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(gvert, x) },
+        { 1, 0, VK_FORMAT_R32_SFLOAT, offsetof(gvert, w) },
+        { 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(gvert, u) },
+        { 3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(gvert, rgba) },
+        { 4, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(gvert, wx) },
+        { 5, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(gvert, base) },
+        { 6, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(gvert, amb) },
+        { 7, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) },
+        { 8, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 8 },
     };
     VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     vi.vertexBindingDescriptionCount = 1;
     vi.pVertexBindingDescriptions = &vb;
-    vi.vertexAttributeDescriptionCount = 4;
+    vi.vertexAttributeDescriptionCount = 9;
     vi.pVertexAttributeDescriptions = va;
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
     ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -213,7 +272,8 @@ static void flush(void)
     float W = (float)g_gfx.w, H = (float)g_gfx.h;
     float xf[4] = { 2.0f / W, 2.0f / H, 1.0f / W - 1.0f, 1.0f / H - 1.0f };
     vkCmdPushConstants(cmd, g_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, 16, xf);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_layout, 0, 1, &g_bset, 0, NULL);
+    VkDescriptorSet sets[2] = { g_bset, g_lset[g_vk.frame] };
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_layout, 0, 2, sets, 0, NULL);
     VkBuffer vb = wr_vk_vertex_buffer();
     vkCmdBindVertexBuffers(cmd, 0, 1, &vb, &g_boff);
     vkCmdDraw(cmd, g_bcount, 1, 0, 0);
@@ -492,6 +552,96 @@ static void apply_lights_dn(uint32_t verts, int n, uint32_t shade)
     }
 }
 
+/* ---- ENHANCED LIGHTING ------------------------------------------------------------------------- */
+
+/* Lights the port adds (headlights, fire, explosions; gta2_lights.c) - never part of the original CPU path */
+static light g_synth[512];
+static int g_nsynth;
+
+int gbh_lighting_enhanced(void)
+{
+    static int env = -2;
+    if (env == -2) {
+        const char *e = getenv("GTA2_LIGHTING");   /* dev: 0 / 1 overrides the option */
+        env = e && *e ? atoi(e) : -1;
+    }
+    return env >= 0 ? env : opt_get(OPT_LIGHTING) != 0;
+}
+
+/* the light's slot in this frame's GPU buffer (filled on first use; the frame must be open) */
+static VkCommandBuffer g_lcmd;
+static int light_gpu(light *L)
+{
+    if (g_lkey != g_gfx.frames || g_lcmd != g_gfx.cmd) {
+        g_lkey = g_gfx.frames;
+        g_lcmd = g_gfx.cmd;
+        g_lgpu_n = 0;
+    }
+    uint64_t key = g_lkey * 2u + (uint64_t)g_vk.frame;
+    if (L->gpu_key == key + 1u)
+        return L->gpu;
+    if (g_lgpu_n >= GPU_LIGHTS)
+        return -1;
+    glight *d = (glight *)g_lbuf[g_vk.frame].map + g_lgpu_n;
+    d->pos_r[0] = L->x; d->pos_r[1] = L->y; d->pos_r[2] = L->z; d->pos_r[3] = L->radius;
+    d->col_inv[0] = L->r * L->intensity; d->col_inv[1] = L->g * L->intensity; d->col_inv[2] = L->b * L->intensity;
+    d->col_inv[3] = L->inv_radius;
+    d->spot[0] = L->dx; d->spot[1] = L->dy; d->spot[2] = L->dz; d->spot[3] = L->cosc;
+    L->gpu = (int)g_lgpu_n++;
+    L->gpu_key = key + 1u;
+    return L->gpu;
+}
+
+typedef struct pick { float s; light *L; } pick;
+
+static void pick_one(pick *best, int *nb, light *L, const float mn[3], const float mx[3])
+{
+    if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
+        return;
+    float dx = L->x < mn[0] ? mn[0] - L->x : L->x > mx[0] ? L->x - mx[0] : 0.0f;
+    float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
+    float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
+    float d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= L->radius2)
+        return;
+    float sc = L->intensity * (L->r + L->g + L->b + 0.05f) * (1.0f - sqrtf(d2) * L->inv_radius);
+    int k;
+    if (*nb < 8) {
+        k = (*nb)++;
+    } else {
+        if (best[7].s >= sc)
+            return;
+        k = 7;
+    }
+    while (k > 0 && best[k - 1].s < sc) {
+        best[k] = best[k - 1];
+        k--;
+    }
+    best[k] = (pick){ sc, L };
+}
+
+/* up to 8 lights that reach the polygon (its world box), the strongest first */
+static void pick_lights(const float wp[4][3], int n, uint16_t out[8])
+{
+    float mn[3] = { wp[0][0], wp[0][1], wp[0][2] }, mx[3] = { wp[0][0], wp[0][1], wp[0][2] };
+    for (int i = 1; i < n; i++)
+        for (int a = 0; a < 3; a++) {
+            if (wp[i][a] < mn[a]) mn[a] = wp[i][a];
+            if (wp[i][a] > mx[a]) mx[a] = wp[i][a];
+        }
+    pick best[8];
+    memset(best, 0, sizeof best);
+    int nb = 0;
+    for (int i = 0; i < g_nlights; i++)
+        pick_one(best, &nb, &g_lights[i], mn, mx);
+    for (int i = 0; i < g_nsynth; i++)
+        pick_one(best, &nb, &g_synth[i], mn, mx);
+    for (int i = 0; i < 8; i++) {
+        int g = i < nb ? light_gpu(best[i].L) : -1;
+        out[i] = g < 0 ? 0xFFFFu : (uint16_t)g;
+    }
+}
+
 static void trace_draw(const char *what, uint32_t flags, uint32_t texva, uint32_t verts, int n)
 {
     gtex *t = texva ? tex_find(texva) : NULL;
@@ -599,6 +749,43 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         }
         wr_wr32(v + 0x14, 0);
     }
+    /* ENHANCED LIGHTING: the light formula runs per pixel on the GPU; the CPU path below still writes the
+     * vertex colours back as the original does (the game may read them) */
+    int lit = 0;
+    uint32_t lit_base[4] = { 0 }, lit_amb = 0;
+    float lit_wp[4][3];
+    uint16_t lit_l[8];
+    if ((flags & 0x8000u) && gbh_lighting_enhanced() && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
+        int dn = g_dn && g_dn_frame == g_gfx.frames;
+        if ((dn || g_ambient != 255.0f) && pipes_init() && gfx_begin_drawing()) {
+            lit = 1;
+            float k = (float)(shade & 0xFF) / 255.0f, a[3] = { g_ambient, g_ambient, g_ambient };
+            if (dn)
+                memcpy(a, g_dn_amb, sizeof a);
+            for (int c = 0; c < 3; c++)
+                a[c] = a[c] < 0 ? 0 : a[c] > 255 ? 255 : a[c];
+            lit_amb = 0xFF000000u | (uint32_t)a[2] << 16 | (uint32_t)a[1] << 8 | (uint32_t)a[0];
+            for (int i = 0; i < n; i++) {
+                uint32_t v = verts + 0x20u * (uint32_t)i, wp = verts + 0x80u + 0x20u * (uint32_t)i;
+                uint32_t c = wr_rd32(v + 0x10);   /* ARGB before the lights */
+                uint32_t r = (uint32_t)((float)((c >> 16) & 255) * k), g = (uint32_t)((float)((c >> 8) & 255) * k),
+                         b = (uint32_t)((float)(c & 255) * k);
+                lit_base[i] = 0xFF000000u | b << 16 | g << 8 | r;
+                lit_wp[i][0] = rdf(wp);
+                lit_wp[i][1] = rdf(wp + 4);
+                lit_wp[i][2] = rdf(wp + 8);
+            }
+            pick_lights(lit_wp, n, lit_l);
+            if (getenv("GTA2_LIGHT_LOG") && g_gfx.frames == 150) {
+                static int nlog;
+                if (nlog++ < 6)
+                    wr_log("light: wp %.2f %.2f %.2f | lights %d synth %d | L0 %.2f %.2f %.2f r %.2f i %.2f type %X | picked %u %u amb %08X base %08X",
+                           lit_wp[0][0], lit_wp[0][1], lit_wp[0][2], g_nlights, g_nsynth, g_lights[0].x, g_lights[0].y,
+                           g_lights[0].z, g_lights[0].radius, g_lights[0].intensity, g_lights[0].packed >> 16,
+                           lit_l[0], lit_l[1], lit_amb, lit_base[0]);
+            }
+        }
+    }
     if (flags & 0x8000u) {
         if (g_dn && g_dn_frame == g_gfx.frames)
             apply_lights_dn(verts, n, shade);
@@ -618,6 +805,17 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         q[i].u = rdf(v + 0x18);
         q[i].v = rdf(v + 0x1C);
         q[i].rgba = (c & 0xFF00FF00u) | ((c >> 16) & 0xFFu) | ((c & 0xFFu) << 16);   /* ARGB -> RGBA bytes */
+        q[i].wx = q[i].wy = q[i].wz = 0;
+        q[i].base = q[i].amb = 0;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+        if (lit) {
+            q[i].wx = lit_wp[i][0];
+            q[i].wy = lit_wp[i][1];
+            q[i].wz = lit_wp[i][2];
+            q[i].base = lit_base[i];
+            q[i].amb = lit_amb;
+            memcpy(q[i].l, lit_l, sizeof lit_l);
+        }
     }
     if (g_port_quad_tint != 1.0f || g_port_quad_alpha != 1.0f) {   /* MORE BLOOD: drying pools */
         for (int i = 0; i < n; i++) {
@@ -1166,6 +1364,9 @@ WR_HANDLER(gbh_AddLight)
         L->r = (float)((c >> 16) & 255) / 255.0f;
         L->g = (float)((c >> 8) & 255) / 255.0f;
         L->b = (float)(c & 255) / 255.0f;
+        L->dx = L->dy = L->dz = 0.0f;
+        L->cosc = -2.0f;   /* a point light */
+        L->gpu_key = 0;
     } else if (g_nlights >= 256) {
         WR_ONCE("gbh_AddLight: more than 256 lights");
     }
