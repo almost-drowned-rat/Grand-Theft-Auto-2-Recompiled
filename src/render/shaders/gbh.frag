@@ -10,6 +10,9 @@ layout(location = 3) flat in vec4 v_base;
 layout(location = 4) flat in vec4 v_amb;
 layout(location = 5) flat in uvec4 v_l0;
 layout(location = 6) flat in uvec4 v_l1;
+layout(location = 8) flat in uvec4 v_l2;
+layout(location = 9) flat in uvec4 v_l3;
+layout(location = 7) in float v_ndcx;
 layout(location = 0) out vec4 o_color;
 layout(set = 0, binding = 0) uniform sampler2D u_tex;
 struct Light { vec4 pos_r; vec4 col_inv; vec4 spot; };   // xyz radius | rgb x intensity, 1 / radius | dir, cos (< -1: point)
@@ -28,9 +31,19 @@ vec3 one(uint i, vec3 p, vec3 n)
     vec3 to = dist > 1e-4 ? -d / dist : vec3(0.0, 0.0, 1.0);
     // a face turned away from the light (a wall's far side): fade out over a small angle, so no light shines through
     f *= clamp(dot(n, to) * 4.0 + 1.0, 0.0, 1.0);
-    if (L.spot.w > -1.5) {                                  // spot: full inside the cone, soft edge
+    // spot.w: -2 point (the game's, linear fall-off); -3 the port's soft point; below -8: the port's soft spot with
+    // the cone's cos = spot.w + 10; -1..1: a linear spot
+    float cw = L.spot.w;
+    if (cw < -2.5 && cw > -8.0)                            // soft points only: spots keep the linear fall-off
+        f *= f;
+    if (cw < -8.0) {                                       // the port's spots: a fan that fades towards its end
+        cw += 10.0;
+        float t = dist / L.pos_r.w;
+        f = (1.0 - t * t) * L.pos_r.w * L.col_inv.w;
+    }
+    if (cw > -1.5) {                                        // spot: brightest on the axis, soft to the cone's edge
         float c = dot(-to, L.spot.xyz);
-        f *= smoothstep(L.spot.w, L.spot.w + 0.12, c);
+        f *= smoothstep(cw, cw + (1.0 - cw) * 0.2, c);
     }
     return L.col_inv.rgb * f;
 }
@@ -38,7 +51,7 @@ vec3 one(uint i, vec3 p, vec3 n)
 void main()
 {
     vec4 t = texture(u_tex, v_uv);
-    if (v_base.a < 0.5) {
+    if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_ndcx < 0.0)) {   // unlit, or the dev split screen's left half
         o_color = t * v_color;
         return;
     }
@@ -46,7 +59,9 @@ void main()
     float nl = length(n);
     n = nl > 1e-12 ? n / nl : vec3(0.0, 0.0, 1.0);
     vec3 s = one(v_l0.x, v_wpos, n) + one(v_l0.y, v_wpos, n) + one(v_l0.z, v_wpos, n) + one(v_l0.w, v_wpos, n)
-           + one(v_l1.x, v_wpos, n) + one(v_l1.y, v_wpos, n) + one(v_l1.z, v_wpos, n) + one(v_l1.w, v_wpos, n);
+           + one(v_l1.x, v_wpos, n) + one(v_l1.y, v_wpos, n) + one(v_l1.z, v_wpos, n) + one(v_l1.w, v_wpos, n)
+           + one(v_l2.x, v_wpos, n) + one(v_l2.y, v_wpos, n) + one(v_l2.z, v_wpos, n) + one(v_l2.w, v_wpos, n)
+           + one(v_l3.x, v_wpos, n) + one(v_l3.y, v_wpos, n) + one(v_l3.z, v_wpos, n) + one(v_l3.w, v_wpos, n);
     vec3 c = clamp(v_base.rgb * s + v_amb.rgb, 0.0, 1.0);
     o_color = t * vec4(c, v_color.a);
 }
