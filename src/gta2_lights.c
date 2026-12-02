@@ -202,10 +202,12 @@ void gta2_lights_world(void)
             if (brake || lights_on) {
                 lamp_at(&f, D_BRAKE, side, -1.0f, side ? 1.0f : -1.0f, &lx, &ly);
                 if (brake) {
-                    gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.08f, 0.04f, 0.55f, 0.6f, -f.fx, -f.fy, -0.04f,
-                                  BEAM(0.7f));
-                    gbh_synth_add(lx - f.fx * 0.03f, ly - f.fy * 0.03f, z + 0.1f, 1.0f, 0.1f, 0.05f, 0.6f, 0.16f, 0, 0,
+                    /* (maintainer 2026-12-02: brake lights glow, they are no beams) a bright red lamp glow and a soft
+                     * red halo on the road right behind the tail */
+                    gbh_synth_add(lx - f.fx * 0.02f, ly - f.fy * 0.02f, z + 0.08f, 1.0f, 0.06f, 0.03f, 0.9f, 0.2f, 0, 0,
                                   0, SOFT_POINT);
+                    gbh_synth_add(lx - f.fx * 0.08f, ly - f.fy * 0.08f, z + 0.15f, 1.0f, 0.08f, 0.04f, 0.35f, 0.45f, 0,
+                                  0, 0, SOFT_POINT);
                 } else {
                     gbh_synth_add(lx - f.fx * 0.03f, ly - f.fy * 0.03f, z + 0.1f, 1.0f, 0.1f, 0.05f, 0.22f, 0.13f, 0,
                                   0, 0, SOFT_POINT);
@@ -225,7 +227,8 @@ void gta2_lights_world(void)
          * bits, so the light flashes with the drawn lamp. Siren cars: 16 / 18 phase A (red), 15 / 17 phase B
          * (blue); other cars: 15 is a roof lamp / taxi sign (warm, small), 17 / 18 rear emergency lamps */
         if (mask & 0xFu << 15) {
-            int siren = (car_info_c(c) & 0x02u) != 0;
+            /* a siren car: the car info flag, or a sprite with the siren's phase A delta (16 is only ever the siren) */
+            int siren = (car_info_c(c) & 0x02u) != 0 || (f.lp && (f.lp->have >> D_SIREN_A & 1));
             for (int b = 15; b <= 18; b++) {
                 if (!(mask >> b & 1) || !f.lp || !(f.lp->have >> b & 1))
                     continue;
@@ -235,8 +238,10 @@ void gta2_lights_world(void)
                     int red = b == 16 || b == 18;
                     float r = red ? 1.0f : 0.1f, g = red ? 0.06f : 0.25f, bl = red ? 0.04f : 1.0f;
                     /* lights the street and the walls around the car, flashing with the game's lamp */
-                    gbh_synth_add(lx, ly, z + 0.5f, r, g, bl, 0.55f, 1.6f, 0, 0, 0, SOFT_POINT);
-                    gbh_synth_add(lx, ly, z + 0.15f, r, g, bl, 0.6f, 0.2f, 0, 0, 0, SOFT_POINT);
+                    /* (maintainer 2026-12-02 play test: the police car itself glowed pink) higher and weaker, so it
+                     * colours the street around the car, the car only a little */
+                    gbh_synth_add(lx, ly, z + 0.9f, r, g, bl, 0.32f, 1.9f, 0, 0, 0, SOFT_POINT);
+                    gbh_synth_add(lx, ly, z + 0.12f, r, g, bl, 0.5f, 0.14f, 0, 0, 0, SOFT_POINT);
                 } else {
                     gbh_synth_add(lx, ly, z + 0.2f, 1.0f, 0.85f, 0.55f, 0.3f, 0.35f, 0, 0, 0, SOFT_POINT);
                 }

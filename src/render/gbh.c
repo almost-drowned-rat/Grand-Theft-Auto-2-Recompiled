@@ -56,6 +56,7 @@ typedef struct gtex {
     int dirty;
     uint64_t used_frame;
     float avg[3];              /* ENHANCED LIGHTING: mean colour of the visible texels (0..1), for glows */
+    int fire_logged;           /* dev GTA2_FIRE_LOG */
 } gtex;
 
 #define MAX_PALS 16384
@@ -635,7 +636,7 @@ void gbh_synth_add(float x, float y, float z, float r, float g, float b, float i
 /* Glows: the additive sprites (fire, explosions, muzzle flashes, sparks) carry no world position (no lighting flag), so
  * this frame's lit vertices give the screen -> world mapping: w = cam + a * (s / rhw) + b * (1 / rhw) for x and y,
  * z = c + d * (1 / rhw), fitted by least squares; the glows found light the next world draw. */
-typedef struct glow { float x, y, z, r, g, b, rad; } glow;
+typedef struct glow { float x, y, z, r, g, b, rad; int fire; } glow;
 static glow g_glow[2][160];
 static int g_nglow[2], g_gcur;
 static double g_fx[3][4], g_fy[3][4], g_fz[2][3];   /* normal equations (matrix | rhs) */
@@ -711,7 +712,16 @@ static int fit_solve(void)
 }
 
 /* an additive sprite (screen quad) as a glow for the next world draw */
-static void glow_add(const gvert *q, int n, const gtex *t, uint32_t argb)
+/* a texture that looks like fire: bright, warm (red >= green > blue) - flames, burning wrecks, fireballs */
+static int fire_like(const gtex *t)
+{
+    float r = t->avg[0], g = t->avg[1], b = t->avg[2];
+    return r > 0.08f && r >= g && g > b * 1.3f && r > b * 2.2f;
+}
+
+/* a sprite as a glow for the next world draw: additive sprites (flashes, sparks, explosions), and sprites that look
+ * like fire (flames are alpha sprites); scale = how much of the texture's colour reaches the screen */
+static void glow_add(const gvert *q, int n, const gtex *t, float scale, int fire)
 {
     /* the world only: after world_end come the HUD's additive sprites (screen pictures, no light) */
     if (!t || g_fit_frame != g_gfx.frames || g_dn_end_frame == g_gfx.frames || !fit_solve())
@@ -732,26 +742,24 @@ static void glow_add(const gvert *q, int n, const gtex *t, uint32_t argb)
     float wy = (float)(g_ay[0] * sy * iv + g_ay[1] * iv + g_ay[2]);
     float wz = (float)(g_az[0] * iv + g_az[1]);
     float size = (float)(fabs(g_ax[0]) * iv) * ((x1 - x0) > (y1 - y0) ? (x1 - x0) : (y1 - y0));   /* blocks */
-    /* additive = ONE, ONE: the vertex colour's rgb scales it, not its alpha */
-    float cr = (float)(argb >> 16 & 255), cg = (float)(argb >> 8 & 255), cb = (float)(argb & 255);
-    float a = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
-    float r = t->avg[0] * a, g = t->avg[1] * a, b = t->avg[2] * a;
+    float r = t->avg[0] * scale, g = t->avg[1] * scale, b = t->avg[2] * scale;
     if (r + g + b < 0.02f || !(size > 0.01f) || size > 8.0f || wx < 0 || wy < 0 || wx > 256 || wy > 256)
         return;
-    float rad = 0.7f + size * 1.6f;
-    if (rad > 4.5f) rad = 4.5f;
+    float rad = fire ? 1.3f + size * 1.8f : 0.7f + size * 1.6f;   /* a fire lights further than a flash */
+    if (rad > 5.0f) rad = 5.0f;
     glow *G = g_glow[g_gcur];
     for (int i = 0; i < g_nglow[g_gcur]; i++) {   /* one light per cluster: an explosion is many sprites */
         float dx = G[i].x - wx, dy = G[i].y - wy;
         if (dx * dx + dy * dy < 0.6f * 0.6f) {
             G[i].r += r; G[i].g += g; G[i].b += b;
             if (rad > G[i].rad) G[i].rad = rad;
+            G[i].fire |= fire;
             return;
         }
     }
     if (g_nglow[g_gcur] >= (int)(sizeof g_glow[0] / sizeof g_glow[0][0]))
         return;
-    G[g_nglow[g_gcur]++] = (glow){ wx, wy, wz, r, g, b, rad };
+    G[g_nglow[g_gcur]++] = (glow){ wx, wy, wz, r, g, b, rad, fire };
 }
 
 void gta2_lights_world(void);   /* gta2_lights.c: headlights, brake lights */
@@ -772,8 +780,19 @@ static void synth_begin(void)
         float k = m > 0 ? 1.0f / m : 0;   /* colour normalised; the strength goes into the intensity */
         float in = m * 0.9f;
         if (in > 1.4f) in = 1.4f;
+        float cr = G[i].r * k, cg = G[i].g * k, cb = G[i].b * k;
+        if (G[i].fire) {
+            /* fire: warm orange light that flickers - two waves, each fire its own phase (from its place) */
+            float t = (float)((double)wr_time_ns() * 1e-9);
+            float h = G[i].x * 12.9898f + G[i].y * 78.233f;
+            float fl = 0.8f + 0.13f * sinf(t * 11.0f + h) + 0.07f * sinf(t * 23.7f + h * 2.3f);
+            in = (in < 0.5f ? 0.5f : in) * fl;
+            cr = cr * 0.5f + 0.5f;
+            cg = cg * 0.5f + 0.27f;
+            cb = cb * 0.5f + 0.05f;
+        }
         /* -3: a point light with the soft (squared) fall-off */
-        gbh_synth_add(G[i].x, G[i].y, G[i].z + 0.6f, G[i].r * k, G[i].g * k, G[i].b * k, in, G[i].rad, 0, 0, 0, -3.0f);
+        gbh_synth_add(G[i].x, G[i].y, G[i].z + 0.6f, cr, cg, cb, in, G[i].rad, 0, 0, 0, -3.0f);
     }
     g_gcur ^= 1;
     g_nglow[g_gcur] = 0;
@@ -1045,8 +1064,24 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     if (!pipes_init())
         return;
     VkDescriptorSet set = t ? tex_set(t, nearest) : g_white->set;
-    if (blend == BLEND_ADD && quad && gbh_lighting_enhanced())
-        glow_add(q, n, t, wr_rd32(verts + 0x10));
+    if (quad && t && gbh_lighting_enhanced()) {
+        uint32_t c = wr_rd32(verts + 0x10);
+        float cr = (float)(c >> 16 & 255), cg = (float)(c >> 8 & 255), cb = (float)(c & 255);
+        float mx = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
+        if (blend == BLEND_ADD)   /* additive = ONE, ONE: the vertex colour's rgb scales it, not its alpha */
+            glow_add(q, n, t, mx, fire_like(t));
+        else if (!(flags & 0x8000u) && fire_like(t))   /* flames: unlit sprites, as opaque as the vertex alpha */
+            glow_add(q, n, t, mx * (float)(c >> 24) / 255.0f * 1.5f, 1);
+        static int flog = -1;
+        if (flog < 0)
+            flog = getenv("GTA2_FIRE_LOG") ? 200 : 0;
+        if (flog > 0 && fire_like(t) && t->fire_logged != 1) {   /* dev: which sprites look like fire */
+            t->fire_logged = 1;
+            flog--;
+            wr_log("fire: tex %08X flags %05X blend %d avg %.2f %.2f %.2f vcol %08X %s", texva, flags, blend, t->avg[0],
+                   t->avg[1], t->avg[2], c, (flags & 0x8000u) ? "LIT (skipped)" : "light");
+        }
+    }
     emit(set, blend, gv, nv);
 }
 
