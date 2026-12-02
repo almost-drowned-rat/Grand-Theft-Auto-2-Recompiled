@@ -83,6 +83,7 @@ typedef struct light {
     uint64_t gpu_key;         /* ... of this frame */
 } light;
 static light g_lights[256];
+static int g_dev_tiles, g_dev_late, g_dev_resets;   /* dev GTA2_PICK_LOG: lights added after tiles were drawn */
 static int g_nlights;
 static float g_ambient = 51.0f;
 /* DAY / NIGHT (gta2_daynight.c): set per frame in gbh_SetAmbient; g_dn = the cycle changes this frame's light */
@@ -1141,6 +1142,7 @@ static wr_vk_texture *skid_tex(int stage)
 /* a port quad on the map in the night's light like the ground (maintainer 2026-12-02: unlit, the bloody tracks shone
  * pale at night): colour x (lights + ambient), as the game's ground texels */
 static void pick_lights(const float wp[4][3], int n, uint16_t out[32]);
+static int g_last_nb;   /* dev GTA2_LIT_DEBUG=3 */
 static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
 {
     int dn = g_dn && g_dn_frame == g_gfx.frames;
@@ -1473,7 +1475,12 @@ static void pick_one(pick *best, int *nb, light *L, const float mn[3], const flo
     float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
     float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
     float d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 >= L->radius2)
+    static int all = -1;
+    if (all < 0)
+        all = getenv("GTA2_PICK_ALL") != NULL;
+    if (all)
+        d2 = 0;   /* dev: every polygon the same lights - tells pick seams from others */
+    else if (d2 >= L->radius2)
         return;
     float sc = L->intensity * (L->r + L->g + L->b + 0.05f) * (1.0f - sqrtf(d2) * L->inv_radius);
     int k;
@@ -1542,6 +1549,7 @@ static void pick_lights(const float wp[4][3], int n, uint16_t out[32])
             mxl = 0;
         }
     }
+    g_last_nb = nb;
     for (int i = 0; i < NPICK; i++) {
         int g = i < nb ? light_gpu(best[i].L) : -1;
         out[i] = g < 0 ? 0xFFFFu : (uint16_t)g;
@@ -1994,7 +2002,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                 a[c] = a[c] < 0 ? 0 : a[c] > 255 ? 255 : a[c];
             lit_amb = 0xFF000000u | (uint32_t)a[2] << 16 | (uint32_t)a[1] << 8 | (uint32_t)a[0];
             if (g_split)
-                lit_amb &= 0xFEFFFFFFu;   /* dev split screen: the left half shows the original colours */
+                lit_amb &= 0xFEFFFFFFu;
+            else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 4)
+                lit_amb = (lit_amb & 0xFFFFFFu) | 0xF0000000u;
+            else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 5)
+                lit_amb = (lit_amb & 0xFFFFFFu) | 0xC0000000u;   /* dev split screen: the left half shows the original colours */
             for (int i = 0; i < n; i++) {
                 uint32_t v = verts + 0x20u * (uint32_t)i, wp = verts + 0x80u + 0x20u * (uint32_t)i;
                 uint32_t c = wr_rd32(v + 0x10);   /* ARGB before the lights */
@@ -2053,9 +2065,10 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         if (dbg < 0)
             dbg = getenv("GTA2_LIT_DEBUG") ? atoi(getenv("GTA2_LIT_DEBUG")) : 0;
         if (dbg && gbh_lighting_enhanced() && g_dn_end_frame != g_gfx.frames && (g_ambient != 255.0f || g_dn) &&
-            (!t || tex_sprite(t) < 0) && ((dbg == 1 && !lit) || (dbg == 2 && lit)))
+            (!t || tex_sprite(t) < 0) && ((dbg == 1 && !lit) || (dbg == 2 && lit) || (dbg == 3 && lit)))
             for (int i = 0; i < n; i++) {
-                q[i].rgba = dbg == 1 ? 0xFFFF00FFu : 0xFF00FF00u;
+                uint32_t k = (uint32_t)(g_last_nb * 24 > 255 ? 255 : g_last_nb * 24);
+                q[i].rgba = dbg == 1 ? 0xFFFF00FFu : dbg == 2 ? 0xFF00FF00u : 0xFF000000u | k << 16 | k << 8 | k;
                 q[i].base = 0;
             }
     }
@@ -2260,6 +2273,7 @@ WR_HANDLER(gbh_DrawQuad)
 
 WR_HANDLER(gbh_DrawTile)
 {
+    g_dev_tiles++;
     (void)base;
     uint32_t flags = WR_ARG(0), verts = WR_ARG(2);
     if (wr_mem_valid(verts, 0x80))
@@ -2723,6 +2737,11 @@ WR_HANDLER(gbh_EndLevel) { (void)base; WR_RET(0, 0); }
 WR_HANDLER(gbh_ResetLights)
 {
     (void)base;
+    if (getenv("GTA2_PICK_LOG") && (g_gfx.frames % 60) == 0)
+        wr_log("pick: reset after %d tiles, %d lights added late, resets %d", g_dev_tiles, g_dev_late, g_dev_resets);
+    if (g_dev_tiles) g_dev_resets++;
+    g_dev_tiles = 0;
+    g_dev_late = 0;
     g_nlights = 0;
     synth_begin();
     /* a world draw starts: the screen <-> map fit of its lit draws (glows, the port's ground decals) */
@@ -2748,6 +2767,8 @@ WR_HANDLER(gbh_AddLight)
 {
     (void)base;
     uint32_t p = WR_ARG(0);
+    if (g_dev_tiles)
+        g_dev_late++;
     if (g_nlights < 256 && wr_mem_valid(p, 0x14)) {
         light *L = &g_lights[g_nlights++];
         L->packed = wr_rd32(p);

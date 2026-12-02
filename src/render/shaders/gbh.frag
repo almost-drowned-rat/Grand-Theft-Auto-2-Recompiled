@@ -93,6 +93,14 @@ void main()
            + one(v_l5.x, v_wpos, n) + one(v_l5.y, v_wpos, n) + one(v_l5.z, v_wpos, n) + one(v_l5.w, v_wpos, n)
            + one(v_l6.x, v_wpos, n) + one(v_l6.y, v_wpos, n) + one(v_l6.z, v_wpos, n) + one(v_l6.w, v_wpos, n)
            + one(v_l7.x, v_wpos, n) + one(v_l7.y, v_wpos, n) + one(v_l7.z, v_wpos, n) + one(v_l7.w, v_wpos, n);
+    if (v_amb.a < 0.9) {   // dev GTA2_LIT_DEBUG=5 (ambient alpha 0xC0): the texture alone
+        o_color = vec4(t.rgb * 0.6, t.a);
+        return;
+    }
+    if (v_amb.a < 0.97) {   // dev GTA2_LIT_DEBUG=4 (ambient alpha 0xF0): the light sum alone
+        o_color = vec4(clamp(s * 0.5, 0.0, 1.0), 1.0);
+        return;
+    }
     vec3 c = clamp(v_base.rgb * s + v_amb.rgb, 0.0, 1.0);
     o_color = t * vec4(c, v_color.a);
     if (v_base.a < 0.9) {
