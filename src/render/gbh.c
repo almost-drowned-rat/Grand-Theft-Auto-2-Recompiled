@@ -1684,6 +1684,9 @@ static int wall_at(int x, int y, int z, int face)
     uint32_t b = map_block(x, y, z);
     if (!b || !(wr_rd16(b + (uint32_t)face) & 0x3FF))
         return 0;
+    if (wr_rd8(b + 0xB) >> 2)
+        return 0;   /* a slope or a diagonal wall (slope type +0xB >> 2): a straight band does not fit it (maintainer
+                     * 2026-12-02: half squares at the diagonal wall at the start) */
     return map_block(x, y, z + 1) != 0;
 }
 
@@ -1745,6 +1748,11 @@ static void wall_ao(int bx, int by, float wz)
     }
     if (solid_at(bx, by, z))
         return;   /* something stands on this tile itself (it is under a roof / a bridge): leave it */
+    {
+        uint32_t g = map_block(bx, by, z - 1);
+        if (g && (wr_rd8(g + 0xB) >> 2))
+            return;   /* the ground tile itself is a slope or diagonal */
+    }
     /* the neighbour west shows its right face, east its left, north its bottom, south its top */
     const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 }, face[4] = { 2, 0, 6, 4 };
     for (int sd = 0; sd < 4; sd++)
