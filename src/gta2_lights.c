@@ -1,9 +1,10 @@
 /*
  * GTA 2 Recompiled - ENHANCED LIGHTING: the port's own lights for each world draw (render/gbh.c gbh_synth_add,
  * docs/re/lighting.md). The game's own lights (street lamps, neon, traffic signals) come through gbh_AddLight;
- * here: car headlights as spot lights and brake lights, from the car list and the cars' light deltas
- * (docs/re/car_lights.md: car+8 bit 6 / 23 headlights, 5 / 22 brake lights - so damage and DAY / NIGHT, which
- * switch those bits, switch these lights too). Glows (fire, explosions, muzzle flashes) are made in gbh.c.
+ * here the cars' lamps: headlights, tail / brake lights, sirens and roof lamps. Each light sits on the pixels
+ * where the game draws that lamp's delta and is on exactly while the game shows the delta (car+8 mask,
+ * docs/re/car_lights.md) - so damage, DAY / NIGHT and the siren flasher switch these lights too. Glows (fire,
+ * explosions, muzzle flashes) are made in gbh.c.
  */
 #include "wr.h"
 #include "gta2_options.h"
@@ -16,6 +17,11 @@ void gbh_synth_add(float x, float y, float z, float r, float g, float b, float i
 
 #define CAR_POOL_PTR 0x005E4CA0u   /* +4 active list head, link car+0x4C (docs/re/minimap.md 9) */
 #define CAR_N 306
+#define STYLE_PTR 0x00670684u
+
+/* encodings of gbh_synth_add's cosc (render/shaders/gbh.frag) */
+#define SOFT_POINT (-3.0f)
+#define BEAM(cosc) ((cosc) - 10.0f)
 
 static float q14(uint32_t v) { return (float)(int32_t)v / 16384.0f; }
 
@@ -34,13 +40,12 @@ static void forward(uint32_t ang, float *fx, float *fy)
     *fy = cosf(a);
 }
 
-
-/* Where the game draws a car's light deltas (docs/re/car_lights.md): the delta index [style+0x54] (u16 count, then per
+/* Where the game draws a car's lamp deltas (docs/re/car_lights.md): the delta index [style+0x54] (u16 count, then per
  * sprite a pointer to {.., u8 count @+2, count x {u32 data, u16 size, pad} @+4}); a delta's data are runs of
  * {u16 skip, u8 length, pixels} in a 256-wide page (sub_004C0290). The sprite index [style+0x20] has 8 bytes per
- * sprite, +4 / +5 width / height [I]. Result: the centre of the delta's pixels in sprite pixels, -1 if none. */
-#define STYLE_PTR 0x00670684u
-typedef struct { int ok; float hx, hy, bx, by, w, h; } lamp_pos;
+ * sprite, +4 / +5 width / height [I]. Kept: the centre of each lamp delta's pixels in sprite pixels. */
+enum { D_BRAKE = 5, D_HEAD = 6, D_ROOF = 15, D_SIREN_A = 16, D_REAR_B = 17, D_REAR_A = 18, D_N = 19 };
+typedef struct { int ok; uint32_t have; float w, h, x[D_N], y[D_N]; } lamp_pos;
 static lamp_pos g_lamps[4096];
 
 static int delta_centre(uint32_t table, uint32_t sprite, int delta, float *cx, float *cy)
@@ -88,16 +93,52 @@ static const lamp_pos *car_lamps(uint32_t sprite)
         return NULL;
     L->w = (float)wr_rd8(idx + sprite * 8 + 4);
     L->h = (float)wr_rd8(idx + sprite * 8 + 5);
-    int hb = delta_centre(table, sprite, 6, &L->hx, &L->hy);
-    int bb = delta_centre(table, sprite, 5, &L->bx, &L->by);
-    if (!bb)
-        L->bx = L->by = -1;
-    if (hb && L->w > 0 && L->h > 0)
+    static const int want[] = { D_BRAKE, D_HEAD, D_ROOF, D_SIREN_A, D_REAR_B, D_REAR_A };
+    for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++)
+        if (delta_centre(table, sprite, want[i], &L->x[want[i]], &L->y[want[i]]))
+            L->have |= 1u << want[i];
+    if (L->w > 0 && L->h > 0 && L->have)
         L->ok = 1;
     if (getenv("GTA2_CAR_LOG"))
-        wr_log("lamps: sprite %u %.0fx%.0f head %d %.1f %.1f brake %d %.1f %.1f", sprite, L->w, L->h, hb, L->hx, L->hy,
-               bb, L->bx, L->by);
+        wr_log("lamps: sprite %u %.0fx%.0f have %05X", sprite, L->w, L->h, L->have);
     return L->ok > 0 ? L : NULL;
+}
+
+/* the car's info flags (car info = [[style+0x5C] + 4 * model]; +0xC & 0x02 siren car, or model 0x54) */
+static uint32_t car_info_c(uint32_t car)
+{
+    uint32_t st = wr_rd32(STYLE_PTR), model = wr_rd32(car + 0x84);
+    if (model == 0x54)
+        return 0x02u;
+    if (!st || model > 255 || !wr_mem_valid(st + 0x5C, 4))
+        return 0;
+    uint32_t tab = wr_rd32(st + 0x5C);
+    if (!tab || !wr_mem_valid(tab + model * 4, 4))
+        return 0;
+    uint32_t info = wr_rd32(tab + model * 4);
+    return info && wr_mem_valid(info + 0xC, 2) ? wr_rd8(info + 0xC) : 0;
+}
+
+typedef struct {
+    float x, y, z, fx, fy, sx, sy, k, half_len, half_w;
+    const lamp_pos *lp;
+} car_frame;
+
+/* a lamp's spot on the map: delta d of the sprite, mirrored for the right-hand side (cars face down in the sprite:
+ * sprite +y = forward); without delta data a fallback in car units (forward, side: -1..1) */
+static void lamp_at(const car_frame *f, int d, int mirror, float fb_fwd, float fb_side, float *ox, float *oy)
+{
+    float a, s;
+    if (f->lp && (f->lp->have >> d & 1)) {
+        float px = mirror ? f->lp->w - f->lp->x[d] : f->lp->x[d];
+        a = (f->lp->y[d] - f->lp->h * 0.5f) * f->k;
+        s = (px - f->lp->w * 0.5f) * f->k;
+    } else {
+        a = fb_fwd * f->half_len;
+        s = fb_side * f->half_w;
+    }
+    *ox = f->x + f->fx * a + f->sx * s;
+    *oy = f->y + f->fy * a + f->sy * s;
 }
 
 void gta2_lights_world(void)
@@ -105,40 +146,30 @@ void gta2_lights_world(void)
     uint32_t cars = wr_rd32(CAR_POOL_PTR);
     if (!cars || !wr_mem_valid(cars, 8))
         return;
-    static int logn = -1;
-    if (logn < 0)
-        logn = getenv("GTA2_CAR_LOG") ? 400 : 0;
     uint32_t c = wr_rd32(cars + 4);
-    for (int k = 0; c && k < CAR_N; k++, c = wr_rd32(c + 0x4C)) {
+    for (int n = 0; c && n < CAR_N; n++, c = wr_rd32(c + 0x4C)) {
         if (!wr_mem_valid(c, 0xBC))
             break;
         if (car_wrecked(c))
             continue;
+        uint32_t mask = wr_rd32(c + 8);
+        /* bits 5 / 22 brake, 6 / 23 headlights, 15..18 roof lamp / sirens / rear emergency lamps */
+        if (!(mask & (1u << 5 | 1u << 22 | 1u << 6 | 1u << 23 | 0xFu << 15)))
+            continue;
         uint32_t spr = wr_rd32(c + 0x50);
         if (!spr || !wr_mem_valid(spr, 0x40))
             continue;
-        float x = q14(wr_rd32(spr + 0x14)), y = q14(wr_rd32(spr + 0x18)), z = q14(wr_rd32(spr + 0x1C));
-        uint32_t ang = wr_rd16(spr);
-        uint32_t mask = wr_rd32(c + 8);
-        if (logn > 0 && wr_rd32(c + 0x54)) {
-            uint32_t cc = wr_rd32(spr + 4);
-            if (cc && wr_mem_valid(cc, 0x4C)) {
-                logn--;
-                wr_log("car: %08X model %u ang %u pos %.3f %.3f %.3f mask %08X corners %.3f %.3f | %.3f %.3f | %.3f %.3f | %.3f %.3f",
-                       c, wr_rd32(c + 0x84), ang, x, y, z, mask, q14(wr_rd32(cc + 0x0C)), q14(wr_rd32(cc + 0x10)),
-                       q14(wr_rd32(cc + 0x14)), q14(wr_rd32(cc + 0x18)), q14(wr_rd32(cc + 0x1C)),
-                       q14(wr_rd32(cc + 0x20)), q14(wr_rd32(cc + 0x24)), q14(wr_rd32(cc + 0x28)));
-            }
-        }
-        int head_l = (mask >> 6) & 1, head_r = (mask >> 23) & 1, brake_l = (mask >> 5) & 1, brake_r = (mask >> 22) & 1;
-        if (!head_l && !head_r && !brake_l && !brake_r)
-            continue;
-        float fx, fy;
-        forward(ang, &fx, &fy);
-        float sxv = fy, syv = -fx;   /* sprite +x on the map (heading 0: +x) */
+        car_frame f;
+        f.x = q14(wr_rd32(spr + 0x14));
+        f.y = q14(wr_rd32(spr + 0x18));
+        f.z = q14(wr_rd32(spr + 0x1C));
+        forward(wr_rd16(spr), &f.fx, &f.fy);
+        f.sx = f.fy;   /* sprite +x on the map (heading 0: +x) */
+        f.sy = -f.fx;
         /* the car's size from its sprite's corner cache ([spr+4] +0x0C.. four corners, Q14; corner 0 -> 1 is the
-         * width, 1 -> 2 the length - e.g. 0.59 x 0.88 blocks); a typical car while the cache is not there */
-        float half_len = 0.44f, half_w = 0.3f;
+         * width, 1 -> 2 the length); a typical car while the cache is not there */
+        f.half_len = 0.44f;
+        f.half_w = 0.3f;
         uint32_t cc = wr_rd32(spr + 4);
         if (cc && wr_mem_valid(cc, 0x2C)) {
             float x0 = q14(wr_rd32(cc + 0x0C)), y0 = q14(wr_rd32(cc + 0x10)), x1 = q14(wr_rd32(cc + 0x14));
@@ -146,39 +177,69 @@ void gta2_lights_world(void)
             float w = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) * 0.5f;
             float l = sqrtf((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) * 0.5f;
             if (w > 0.1f && w < 1.5f && l > 0.1f && l < 3.0f) {
-                half_w = w * 0.72f;   /* the lamps sit a little in from the sides */
-                half_len = l;
+                f.half_w = w * 0.72f;
+                f.half_len = l;
             }
         }
-        /* the lamps where the game draws their deltas (cars face down in the sprite: sprite +y = forward, the
-         * right-hand lamp is the left one mirrored); the sprite's pixels scaled to the car's size in blocks */
-        const lamp_pos *lp = car_lamps(wr_rd16(spr + 0x22));
-        for (int side = -1; side <= 1; side += 2) {
-            int head = side < 0 ? head_l : head_r, brake = side < 0 ? brake_l : brake_r;
-            float hf = half_len, hs = half_w * (float)side, bf = -half_len, bs = hs;
-            if (lp) {
-                float k = half_len * 2.0f / lp->h;   /* blocks per sprite pixel */
-                float hx = side < 0 ? lp->hx : lp->w - lp->hx;
-                hf = (lp->hy - lp->h * 0.5f) * k;
-                hs = (hx - lp->w * 0.5f) * k;
-                if (lp->bx >= 0) {
-                    float bx = side < 0 ? lp->bx : lp->w - lp->bx;
-                    bf = (lp->by - lp->h * 0.5f) * k;
-                    bs = (bx - lp->w * 0.5f) * k;
+        f.lp = car_lamps(wr_rd16(spr + 0x22));
+        f.k = f.lp ? f.half_len * 2.0f / f.lp->h : 0;   /* blocks per sprite pixel */
+        float z = f.z;
+        int lights_on = (mask >> 6 & 1) || (mask >> 23 & 1);
+
+        for (int side = 0; side < 2; side++) {
+            float lx, ly;
+            /* headlight: an oval pool on the road ahead + the lamp's own small glow (maintainer 2026-12-02: small,
+             * forward, starting at the lamp delta, natural) */
+            if (mask >> (side ? 23 : 6) & 1) {
+                lamp_at(&f, D_HEAD, side, 1.0f, side ? 1.0f : -1.0f, &lx, &ly);
+                gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.94f, 0.82f, 0.42f, 1.25f, f.fx, f.fy, -0.04f, BEAM(0.82f));
+                gbh_synth_add(lx + f.fx * 0.03f, ly + f.fy * 0.03f, z + 0.1f, 1.0f, 0.95f, 0.85f, 0.5f, 0.16f, 0, 0, 0,
+                              SOFT_POINT);
+            }
+            /* tail light: the brake delta's spot; a dim red glow while the lights are on (like real tail lights),
+             * bright with a short red pool behind the car while braking (bits 5 / 22) */
+            int brake = mask >> (side ? 22 : 5) & 1;
+            if (brake || lights_on) {
+                lamp_at(&f, D_BRAKE, side, -1.0f, side ? 1.0f : -1.0f, &lx, &ly);
+                if (brake) {
+                    gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.08f, 0.04f, 0.55f, 0.6f, -f.fx, -f.fy, -0.04f,
+                                  BEAM(0.7f));
+                    gbh_synth_add(lx - f.fx * 0.03f, ly - f.fy * 0.03f, z + 0.1f, 1.0f, 0.1f, 0.05f, 0.6f, 0.16f, 0, 0,
+                                  0, SOFT_POINT);
+                } else {
+                    gbh_synth_add(lx - f.fx * 0.03f, ly - f.fy * 0.03f, z + 0.1f, 1.0f, 0.1f, 0.05f, 0.22f, 0.13f, 0,
+                                  0, 0, SOFT_POINT);
                 }
             }
-            if (head) {
-                /* a short beam from the lamp onto the street just ahead (maintainer 2026-12-02: much smaller - one
-                 * car must not light the whole street) */
-                float lx = x + fx * hf + sxv * hs, ly = y + fy * hf + syv * hs;
-                /* the beam: soft, wide (+-35 degrees), the two lamps' beams overlap a little ahead of the car */
-                gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.94f, 0.82f, 0.42f, 1.25f, fx, fy, -0.04f, 0.82f - 10.0f);
-                /* the lamp itself glows a little (a tiny soft point, only the lamp's surroundings) */
-                gbh_synth_add(lx + fx * 0.03f, ly + fy * 0.03f, z + 0.1f, 1.0f, 0.95f, 0.85f, 0.5f, 0.16f, 0, 0, 0, -3.0f);
-            }
-            if (brake) {   /* only while the game shows the brake light (bits 5 / 22: braking) */
-                float bx = x + fx * bf + sxv * bs, by = y + fy * bf + syv * bs;
-                gbh_synth_add(bx, by, z + 0.03f, 1.0f, 0.1f, 0.06f, 0.4f, 0.4f, -fx, -fy, -0.05f, 0.75f - 10.0f);
+        }
+
+        /* U-Jerk Truck (model 69, docs/re/car_lights.md): its front lamp strip is painted into the base sprite (orange,
+         * under delta 15, which nothing ever sets) - it glows amber while the headlights are on */
+        if (lights_on && wr_rd32(c + 0x84) == 69 && f.lp && (f.lp->have >> D_ROOF & 1)) {
+            float lx, ly;
+            lamp_at(&f, D_ROOF, 0, 0, 0, &lx, &ly);
+            gbh_synth_add(lx, ly, z + 0.1f, 1.0f, 0.55f, 0.15f, 0.45f, 0.3f, 0, 0, 0, SOFT_POINT);
+        }
+
+        /* sirens and roof lamps (bits 15..18, docs/re/car_lights.md "Bits 15..18"): the game's flasher switches the
+         * bits, so the light flashes with the drawn lamp. Siren cars: 16 / 18 phase A (red), 15 / 17 phase B
+         * (blue); other cars: 15 is a roof lamp / taxi sign (warm, small), 17 / 18 rear emergency lamps */
+        if (mask & 0xFu << 15) {
+            int siren = (car_info_c(c) & 0x02u) != 0;
+            for (int b = 15; b <= 18; b++) {
+                if (!(mask >> b & 1) || !f.lp || !(f.lp->have >> b & 1))
+                    continue;
+                float lx, ly;
+                lamp_at(&f, b, 0, 0, 0, &lx, &ly);
+                if (siren || b != 15) {
+                    int red = b == 16 || b == 18;
+                    float r = red ? 1.0f : 0.1f, g = red ? 0.06f : 0.25f, bl = red ? 0.04f : 1.0f;
+                    /* lights the street and the walls around the car, flashing with the game's lamp */
+                    gbh_synth_add(lx, ly, z + 0.5f, r, g, bl, 0.55f, 1.6f, 0, 0, 0, SOFT_POINT);
+                    gbh_synth_add(lx, ly, z + 0.15f, r, g, bl, 0.6f, 0.2f, 0, 0, 0, SOFT_POINT);
+                } else {
+                    gbh_synth_add(lx, ly, z + 0.2f, 1.0f, 0.85f, 0.55f, 0.3f, 0.35f, 0, 0, 0, SOFT_POINT);
+                }
             }
         }
     }
