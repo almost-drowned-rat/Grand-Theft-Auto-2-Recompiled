@@ -592,6 +592,16 @@ int gbh_lighting_enhanced(void)
 
 /* the light's slot in this frame's GPU buffer (filled on first use; the frame must be open) */
 static VkCommandBuffer g_lcmd;
+/* a game light that looks like a traffic signal: one hue clearly dominant - red, amber (red + some green) or green */
+static int signal_like(const light *L)
+{
+    float r = L->r, g = L->g, b = L->b;
+    float mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (mx <= 0 || mn > mx * 0.3f)
+        return 0;
+    return (r == mx && b < r * 0.3f) || (g == mx && r < g * 0.6f && b < g * 0.6f);
+}
+
 static int light_gpu(light *L)
 {
     if (g_lkey != g_gfx.frames || g_lcmd != g_gfx.cmd) {
@@ -605,10 +615,19 @@ static int light_gpu(light *L)
     if (g_lgpu_n >= GPU_LIGHTS)
         return -1;
     glight *d = (glight *)g_lbuf[g_vk.frame].map + g_lgpu_n;
-    d->pos_r[0] = L->x; d->pos_r[1] = L->y; d->pos_r[2] = L->z; d->pos_r[3] = L->radius;
-    d->col_inv[0] = L->r * L->intensity; d->col_inv[1] = L->g * L->intensity; d->col_inv[2] = L->b * L->intensity;
-    d->col_inv[3] = L->inv_radius;
-    d->spot[0] = L->dx; d->spot[1] = L->dy; d->spot[2] = L->dz; d->spot[3] = L->cosc;
+    float rad = L->radius, in = L->intensity, cosc = L->cosc;
+    if (cosc == -2.0f && signal_like(L)) {
+        /* a traffic signal (a saturated red / amber / green game light): per pixel the game's big linear light
+         * became a coloured cloud over the whole crossing (maintainer 2026-12-02: unnatural) - a small, soft
+         * light that is strong at the lamp; the game's own vertex colours stay as they were */
+        rad *= 0.5f;
+        in *= 1.6f;
+        cosc = -3.0f;
+    }
+    d->pos_r[0] = L->x; d->pos_r[1] = L->y; d->pos_r[2] = L->z; d->pos_r[3] = rad;
+    d->col_inv[0] = L->r * in; d->col_inv[1] = L->g * in; d->col_inv[2] = L->b * in;
+    d->col_inv[3] = 1.0f / rad;
+    d->spot[0] = L->dx; d->spot[1] = L->dy; d->spot[2] = L->dz; d->spot[3] = cosc;
     L->gpu = (int)g_lgpu_n++;
     L->gpu_key = key + 1u;
     return L->gpu;
@@ -716,7 +735,7 @@ static int fit_solve(void)
 static int fire_like(const gtex *t)
 {
     float r = t->avg[0], g = t->avg[1], b = t->avg[2];
-    return r > 0.08f && r >= g && g > b * 1.3f && r > b * 2.2f;
+    return r > 0.08f && r >= g && g >= r * 0.3f && g > b * 1.3f && r > b * 2.2f;   /* orange..yellow, not pure red */
 }
 
 /* a sprite as a glow for the next world draw: additive sprites (flashes, sparks, explosions), and sprites that look
@@ -1075,7 +1094,7 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         static int flog = -1;
         if (flog < 0)
             flog = getenv("GTA2_FIRE_LOG") ? 200 : 0;
-        if (flog > 0 && fire_like(t) && t->fire_logged != 1) {   /* dev: which sprites look like fire */
+        if (flog > 0 && fire_like(t) && t->fire_logged != 1 && (c & 0xFFFFFFu)) {   /* not shadows (black) */   /* dev: which sprites look like fire */
             t->fire_logged = 1;
             flog--;
             wr_log("fire: tex %08X flags %05X blend %d avg %.2f %.2f %.2f vcol %08X %s", texva, flags, blend, t->avg[0],
