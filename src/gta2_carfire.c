@@ -148,7 +148,7 @@ void gta2_carfire_draw(void)
                     /* where it hit: the end it was driving to */
                     float sgn = dx * o[3] + dy * o[4] >= 0 ? 1.0f : -1.0f;
                     gta2_fx_sparks(o[0] + o[3] * o[5] * sgn, o[1] + o[4] * o[5] * sgn, o[2],
-                                   6 + (int)(v0 * 80.0f), dx, dy);
+                                   60 + (int)(v0 * 800.0f), dx, dy);   /* (maintainer 2026-12-02: 10x as many) */
                 }
                 f->vok = v1 < 0.6f;   /* a jump (respawn, warp) is no speed */
                 f->vx = vx;

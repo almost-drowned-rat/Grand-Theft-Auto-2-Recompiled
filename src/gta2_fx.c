@@ -17,7 +17,7 @@ void gbh_streak(float ax, float ay, float az, float bx, float by, float bz, floa
 void gbh_fx_light(float x, float y, float z, float r, float g, float b, float rad);
 
 #define TICK_PTR 0x005E5BF8u   /* u16, +1 per game tick, 30 per second */
-#define NPART 900
+#define NPART 6000
 
 typedef struct part {
     float x, y, z, vx, vy, vz, px, py, pz, ground;
@@ -117,7 +117,7 @@ void gta2_fx_spark_src(float x, float y, float z)
                 k = i;
     g_src[k] = (src){ x, y, z, g_ticks };
     g_rng ^= (uint32_t)(x * 1000.0f) * 2654435761u;
-    gta2_fx_sparks(x, y, z, 5 + (int)(rnd01() * 5), 0, 0);
+    gta2_fx_sparks(x, y, z, 50 + (int)(rnd01() * 50), 0, 0);   /* (maintainer 2026-12-02: 10x as many) */
 }
 
 void gta2_fx_draw(void)

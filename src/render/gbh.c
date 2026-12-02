@@ -1524,7 +1524,8 @@ static void sprite_special(int cls, int sp, const gvert *q, int n, gvert *gv, ui
         float in = 1.45f * (br / 0.37f) * (br / 0.37f);
         if (in > 1.45f) in = 1.45f;
         if (in > 0.08f)
-            glow_fixed(q, n, 1.0f, 0.88f, 0.65f, in, 0.85f);
+            /* (2026-12-02: may light a small glow round the shooter, not a big one) a little wider */
+            glow_fixed(q, n, 1.0f, 0.88f, 0.65f, in, 1.15f);
         break;
     }
     case SC_ROCKET_TRAIL: {
