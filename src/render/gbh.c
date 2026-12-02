@@ -1382,6 +1382,7 @@ void gta2_bloodtracks_tile(uint64_t frame, int bx, int by, float z);   /* gta2_b
 void gta2_bloodtracks_pool(float x, float y, float z);
 void gta2_carfire_note(float x, float y, float z, int big);      /* gta2_carfire.c */
 int gta2_carfire_on_car(float x, float y, float z);
+void gta2_carfire_explosion(float x, float y, float z);
 void gta2_carfire_draw(void);
 void gta2_fx_draw(void);
 
@@ -1501,6 +1502,28 @@ static void pick_lights(const float wp[4][3], int n, uint16_t out[16])
         pick_one(best, &nb, &g_lights[i], mn, mx);
     for (int i = 0; i < g_nsynth; i++)
         pick_one(best, &nb, &g_synth[i], mn, mx);
+    if (getenv("GTA2_PICK_LOG")) {   /* dev: how many lights reach one polygon at most (more than NPICK = seams) */
+        static uint64_t fr;
+        static int mxl;
+        int c = 0;
+        for (int i = 0; i < g_nlights + g_nsynth; i++) {
+            light *L = i < g_nlights ? &g_lights[i] : &g_synth[i - g_nlights];
+            if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
+                continue;
+            float dx = L->x < mn[0] ? mn[0] - L->x : L->x > mx[0] ? L->x - mx[0] : 0.0f;
+            float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
+            float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
+            if (dx * dx + dy * dy + dz * dz < L->radius2)
+                c++;
+        }
+        if (c > mxl) mxl = c;
+        if (fr != g_gfx.frames) {
+            if ((g_gfx.frames % 60) == 0)
+                wr_log("pick: lights %d synth %d, at most %d reach one polygon", g_nlights, g_nsynth, mxl);
+            fr = g_gfx.frames;
+            mxl = 0;
+        }
+    }
     for (int i = 0; i < NPICK; i++) {
         int g = i < nb ? light_gpu(best[i].L) : -1;
         out[i] = g < 0 ? 0xFFFFu : (uint16_t)g;
@@ -1635,7 +1658,18 @@ static uint32_t map_block(int x, int y, int z)
  * on level wz - 1; a wall beside it = a block on level wz with a face or a lid (log 2026-12-02, GTA2_AO_LOG). */
 static wr_vk_texture *g_ramp;
 
-static int wall_at(int x, int y, int z)
+/* a real wall beside the tile (maintainer 2026-12-02: bands where no wall stood showed as squares): the neighbour column
+ * has a block on level z with a face turned to the tile (face: +0 left, +2 right, +4 top, +6 bottom), and a block on
+ * level z + 1 too - a building, not a kerb, a fence or an empty block */
+static int wall_at(int x, int y, int z, int face)
+{
+    uint32_t b = map_block(x, y, z);
+    if (!b || !(wr_rd16(b + (uint32_t)face) & 0x3FF))
+        return 0;
+    return map_block(x, y, z + 1) != 0;
+}
+
+static int solid_at(int x, int y, int z)
 {
     uint32_t b = map_block(x, y, z);
     return b && (wr_rd16(b) | wr_rd16(b + 2) | wr_rd16(b + 4) | wr_rd16(b + 6) | (wr_rd16(b + 8) & 0x3FF)) != 0;
@@ -1691,12 +1725,13 @@ static void wall_ao(int bx, int by, float wz)
         if (!g_ramp)
             return;
     }
-    if (wall_at(bx, by, z))
+    if (solid_at(bx, by, z))
         return;   /* something stands on this tile itself (it is under a roof / a bridge): leave it */
-    const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+    /* the neighbour west shows its right face, east its left, north its bottom, south its top */
+    const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 }, face[4] = { 2, 0, 6, 4 };
     for (int sd = 0; sd < 4; sd++)
-        if (wall_at(bx + dx[sd], by + dy[sd], z))
-            ao_band(bx, by, sd, 0.38f);
+        if (wall_at(bx + dx[sd], by + dy[sd], z, face[sd]))
+            ao_band(bx, by, sd, 0.3f);
 }
 
 /* ENHANCED LIGHTING: a car's or a person's shading on the ground, drawn just before its lit sprite (maintainer
@@ -2075,6 +2110,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         float cr = (float)(c >> 16 & 255), cg = (float)(c >> 8 & 255), cb = (float)(c & 255);
         float mx = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
         int sp = tex_sprite(t), cls = sprite_class(sp);
+        if (sp >= 877 && sp <= 896) {   /* an explosion: no car fire smoke in or right after it (gta2_carfire.c) */
+            float fx, fy, fz, fs;
+            if (glow_at(q, n, &fx, &fy, &fz, &fs))
+                gta2_carfire_explosion(fx, fy, fz);
+        }
         if ((sp >= 953 && sp <= 958) || (sp >= 821 && sp <= 828)) {
             /* flames: noted for the car fires (gta2_carfire.c); the small ones on a burning car are its fire, not
              * a muzzle flash (the same sprites): fire light, no flash */

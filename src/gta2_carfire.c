@@ -74,6 +74,13 @@ typedef struct puff { float x, y, z, vx, vy, size0, size1, rot, spin; uint32_t b
 static puff g_puff[NPUFF];
 static int g_npuff;
 
+/* explosions seen (render/gbh.c): no smoke in them (maintainer 2026-12-02: an explosion never shows smoke) */
+#define EXPL_TICKS 90    /* ~3 s after its last sprite: the blast and its fireball */
+#define EXPL_R 2.2f
+typedef struct blast { float x, y, z; uint32_t tick; } blast;
+static blast g_expl[16];
+static int g_nexpl;
+
 static uint32_t g_ticks;
 static uint16_t g_last16;
 static int g_tinit;
@@ -91,6 +98,31 @@ void gta2_carfire_note(float x, float y, float z, int big)
 {
     if (g_nnote < NNOTE)
         g_note[g_nnote++] = (note){ x, y, z, big };
+}
+
+void gta2_carfire_explosion(float x, float y, float z)
+{
+    for (int i = 0; i < g_nexpl; i++)
+        if (fabsf(g_expl[i].x - x) < 1.0f && fabsf(g_expl[i].y - y) < 1.0f) {
+            g_expl[i].tick = g_ticks;
+            return;
+        }
+    int k = 0;
+    if (g_nexpl < 16)
+        k = g_nexpl++;
+    else
+        for (int i = 1; i < 16; i++)
+            if (g_expl[i].tick < g_expl[k].tick)
+                k = i;
+    g_expl[k] = (blast){ x, y, z, g_ticks };
+}
+
+static int near_explosion(float x, float y)
+{
+    for (int i = 0; i < g_nexpl; i++)
+        if (g_ticks - g_expl[i].tick < EXPL_TICKS && fabsf(g_expl[i].x - x) < EXPL_R && fabsf(g_expl[i].y - y) < EXPL_R)
+            return 1;
+    return 0;
 }
 
 int gta2_carfire_on_car(float x, float y, float z)
@@ -216,7 +248,7 @@ void gta2_carfire_draw(void)
                     gta2_fx_embers(o[0] + o[3] * al + o[4] * ac, o[1] + o[4] * al - o[3] * ac, o[2] + 0.2f, ne,
                                    f->stage == 1);
             }
-            if (!f->smoke)
+            if (!f->smoke || near_explosion(o[0], o[1]))
                 continue;
             /* puffs per tick: a light fire a thin trail, a big one a thick column */
             f->acc += (float)dt * (0.18f + 0.06f * (f->flames > 8.0f ? 8.0f : f->flames));
@@ -244,8 +276,8 @@ void gta2_carfire_draw(void)
     for (int i = 0; i < g_npuff; i++) {
         puff *p = &g_puff[i];
         uint32_t age = g_ticks - p->born;
-        if (age >= p->life)
-            continue;
+        if (age >= p->life || near_explosion(p->x, p->y))
+            continue;   /* thinned out, or in a blast: gone */
         p->x += p->vx * (float)dt;
         p->y += p->vy * (float)dt;
         p->z += 0.01f * (float)dt;
