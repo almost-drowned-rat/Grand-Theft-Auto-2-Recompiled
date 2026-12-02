@@ -117,7 +117,7 @@ void gta2_fx_spark_src(float x, float y, float z)
                 k = i;
     g_src[k] = (src){ x, y, z, g_ticks };
     g_rng ^= (uint32_t)(x * 1000.0f) * 2654435761u;
-    gta2_fx_sparks(x, y, z, 50 + (int)(rnd01() * 50), 0, 0);   /* (maintainer 2026-12-02: 10x as many) */
+    gta2_fx_sparks(x, y, z, 5 + (int)(rnd01() * 5), 0, 0);
 }
 
 void gta2_fx_draw(void)

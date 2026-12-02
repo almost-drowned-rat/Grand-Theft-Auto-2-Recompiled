@@ -148,7 +148,7 @@ void gta2_carfire_draw(void)
                     /* where it hit: the end it was driving to */
                     float sgn = dx * o[3] + dy * o[4] >= 0 ? 1.0f : -1.0f;
                     gta2_fx_sparks(o[0] + o[3] * o[5] * sgn, o[1] + o[4] * o[5] * sgn, o[2],
-                                   60 + (int)(v0 * 800.0f), dx, dy);   /* (maintainer 2026-12-02: 10x as many) */
+                                   6 + (int)(v0 * 80.0f), dx, dy);
                 }
                 f->vok = v1 < 0.6f;   /* a jump (respawn, warp) is no speed */
                 f->vx = vx;
@@ -205,7 +205,7 @@ void gta2_carfire_draw(void)
                 g_burn[g_nburn++] = (burn){ o[0], o[1], o[2], o[3], o[4], o[5], o[6] };
             {   /* embers: a few from a light fire, more from a big one */
                 float al = f->lx, ac = f->ly;
-                f->eacc += (float)dt * (f->stage == 1 ? 0.3f : 0.1f);
+                f->eacc += (float)dt * (f->stage == 1 ? 3.0f : 1.0f);   /* (maintainer 2026-12-02: 10x the embers) */
                 int ne = (int)f->eacc;
                 f->eacc -= (float)ne;
                 if (ne)
@@ -224,8 +224,11 @@ void gta2_carfire_draw(void)
     }
     /* burning people (the big flames, not on a burning car): now and then an ember */
     for (int i = 0; i < g_nnote; i++)
-        if (g_note[i].big && dt && rnd01() < 0.06f * (float)dt && !gta2_carfire_on_car(g_note[i].x, g_note[i].y, g_note[i].z))
-            gta2_fx_embers(g_note[i].x, g_note[i].y, g_note[i].z, 1, 0);
+        if (g_note[i].big && dt && !gta2_carfire_on_car(g_note[i].x, g_note[i].y, g_note[i].z)) {
+            int ne = (int)(0.6f * (float)dt + rnd01());   /* (maintainer 2026-12-02: 10x the embers) */
+            if (ne)
+                gta2_fx_embers(g_note[i].x, g_note[i].y, g_note[i].z, ne, 0);
+        }
     g_nnote = 0;
 
     /* the puffs: drift, rise, grow, thin out; oldest first (the newest on top) */
