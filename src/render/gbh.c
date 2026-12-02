@@ -799,19 +799,26 @@ static void synth_begin(void)
         float k = m > 0 ? 1.0f / m : 0;   /* colour normalised; the strength goes into the intensity */
         float in = m * 0.9f;
         if (in > 1.4f) in = 1.4f;
-        float cr = G[i].r * k, cg = G[i].g * k, cb = G[i].b * k;
+        float cr = G[i].r * k, cg = G[i].g * k, cb = G[i].b * k, gx = G[i].x, gy = G[i].y, rad = G[i].rad;
         if (G[i].fire) {
             /* fire: warm orange light that flickers - two waves, each fire its own phase (from its place) */
             float t = (float)((double)wr_time_ns() * 1e-9);
             float h = G[i].x * 12.9898f + G[i].y * 78.233f;
             float fl = 0.8f + 0.13f * sinf(t * 11.0f + h) + 0.07f * sinf(t * 23.7f + h * 2.3f);
-            in = (in < 0.5f ? 0.5f : in) * fl;
+            /* small fires (a burning person) light as much as their flames suggest, not as little as the few
+             * flame pixels: at least a warm pool of 1.6 blocks */
+            in = (in < 0.65f ? 0.65f : in) * fl;
+            if (rad < 1.6f)
+                rad = 1.6f;
+            /* the light dances a little, as flames do */
+            gx += 0.07f * sinf(t * 7.3f + h * 1.7f);
+            gy += 0.07f * sinf(t * 8.9f + h * 0.6f);
             cr = cr * 0.5f + 0.5f;
             cg = cg * 0.5f + 0.27f;
             cb = cb * 0.5f + 0.05f;
         }
         /* -3: a point light with the soft (squared) fall-off */
-        gbh_synth_add(G[i].x, G[i].y, G[i].z + 0.6f, cr, cg, cb, in, G[i].rad, 0, 0, 0, -3.0f);
+        gbh_synth_add(gx, gy, G[i].z + 0.6f, cr, cg, cb, in, rad, 0, 0, 0, -3.0f);
     }
     g_gcur ^= 1;
     g_nglow[g_gcur] = 0;
