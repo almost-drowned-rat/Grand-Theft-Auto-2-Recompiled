@@ -15,6 +15,10 @@ layout(location = 7) in uvec4 a_l0;     // light indices, 0xFFFF = none
 layout(location = 8) in uvec4 a_l1;
 layout(location = 9) in uvec4 a_l2;
 layout(location = 10) in uvec4 a_l3;
+layout(location = 11) in uvec4 a_l4;
+layout(location = 12) in uvec4 a_l5;
+layout(location = 13) in uvec4 a_l6;
+layout(location = 14) in uvec4 a_l7;
 layout(push_constant) uniform PC { vec4 xform; } pc;   // ndc = pos * xform.xy + xform.zw
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
@@ -26,6 +30,10 @@ layout(location = 6) flat out uvec4 v_l1;
 layout(location = 7) out float v_ndcx;
 layout(location = 8) flat out uvec4 v_l2;
 layout(location = 9) flat out uvec4 v_l3;   // dev split screen (ambient alpha 254)
+layout(location = 10) flat out uvec4 v_l4;
+layout(location = 11) flat out uvec4 v_l5;
+layout(location = 12) flat out uvec4 v_l6;
+layout(location = 13) flat out uvec4 v_l7;
 void main()
 {
     vec2 ndc = a_pos * pc.xform.xy + pc.xform.zw;
@@ -39,5 +47,9 @@ void main()
     v_l1 = a_l1;
     v_l2 = a_l2;
     v_l3 = a_l3;
+    v_l4 = a_l4;
+    v_l5 = a_l5;
+    v_l6 = a_l6;
+    v_l7 = a_l7;
     v_ndcx = ndc.x;
 }

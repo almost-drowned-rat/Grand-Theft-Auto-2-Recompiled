@@ -41,7 +41,7 @@ typedef struct gvert {
     uint32_t rgba;
     float wx, wy, wz;
     uint32_t base, amb;       /* RGBA bytes: the colour the lights scale (x shade), the ambient */
-    uint16_t l[16];           /* light indices in this frame's light buffer, 0xFFFF = none */
+    uint16_t l[32];           /* light indices in this frame's light buffer, 0xFFFF = none */
 } gvert;
 
 typedef struct gpal { uint32_t rgba[256]; } gpal;
@@ -207,7 +207,7 @@ static int pipes_init(void)
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fs, "main", NULL },
     };
     VkVertexInputBindingDescription vb = { 0, sizeof(gvert), VK_VERTEX_INPUT_RATE_VERTEX };
-    VkVertexInputAttributeDescription va[11] = {
+    VkVertexInputAttributeDescription va[15] = {
         { 0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(gvert, x) },
         { 1, 0, VK_FORMAT_R32_SFLOAT, offsetof(gvert, w) },
         { 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(gvert, u) },
@@ -219,11 +219,15 @@ static int pipes_init(void)
         { 8, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 8 },
         { 9, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 16 },
         { 10, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 24 },
+        { 11, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 32 },
+        { 12, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 40 },
+        { 13, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 48 },
+        { 14, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(gvert, l) + 56 },
     };
     VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     vi.vertexBindingDescriptionCount = 1;
     vi.pVertexBindingDescriptions = &vb;
-    vi.vertexAttributeDescriptionCount = 11;
+    vi.vertexAttributeDescriptionCount = 15;
     vi.pVertexAttributeDescriptions = va;
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
     ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -1136,7 +1140,7 @@ static wr_vk_texture *skid_tex(int stage)
 
 /* a port quad on the map in the night's light like the ground (maintainer 2026-12-02: unlit, the bloody tracks shone
  * pale at night): colour x (lights + ambient), as the game's ground texels */
-static void pick_lights(const float wp[4][3], int n, uint16_t out[16]);
+static void pick_lights(const float wp[4][3], int n, uint16_t out[32]);
 static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
 {
     int dn = g_dn && g_dn_frame == g_gfx.frames;
@@ -1151,7 +1155,7 @@ static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
     uint32_t amb = 0xFF000000u | (uint32_t)((float)b * a[2]) << 16 | (uint32_t)((float)g * a[1]) << 8 |
                    (uint32_t)((float)r * a[0]);
     if (gbh_lighting_enhanced()) {
-        uint16_t l[16];
+        uint16_t l[32];
         pick_lights(wp, 4, l);
         for (int i = 0; i < 4; i++) {
             q[i].wx = wp[i][0];
@@ -1457,7 +1461,8 @@ static void synth_begin(void)
     g_nneon[g_gcur] = 0;
 }
 
-#define NPICK 16   /* lights per polygon (the vertex carries 16 indices) */
+#define NPICK 32   /* lights per polygon (the vertex carries 32 indices; maintainer 2026-12-02: with 16 a traffic
+                    * jam's headlights + the lamps were more, and neighbouring polygons dropped different ones: squares) */
 typedef struct pick { float s; light *L; } pick;
 
 static void pick_one(pick *best, int *nb, light *L, const float mn[3], const float mx[3])
@@ -1487,7 +1492,7 @@ static void pick_one(pick *best, int *nb, light *L, const float mn[3], const flo
 }
 
 /* up to 16 lights that reach the polygon (its world box), the strongest first */
-static void pick_lights(const float wp[4][3], int n, uint16_t out[16])
+static void pick_lights(const float wp[4][3], int n, uint16_t out[32])
 {
     float mn[3] = { wp[0][0], wp[0][1], wp[0][2] }, mx[3] = { wp[0][0], wp[0][1], wp[0][2] };
     for (int i = 1; i < n; i++)
@@ -1516,7 +1521,20 @@ static void pick_lights(const float wp[4][3], int n, uint16_t out[16])
             if (dx * dx + dy * dy + dz * dz < L->radius2)
                 c++;
         }
-        if (c > mxl) mxl = c;
+        if (c > mxl) {
+            mxl = c;
+            if (c > NPICK && (g_gfx.frames % 60) == 0)
+                for (int i = 0; i < g_nlights + g_nsynth; i++) {
+                    light *L = i < g_nlights ? &g_lights[i] : &g_synth[i - g_nlights];
+                    if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
+                        continue;
+                    float dx = L->x < mn[0] ? mn[0] - L->x : L->x > mx[0] ? L->x - mx[0] : 0.0f;
+                    float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
+                    float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
+                    if (dx * dx + dy * dy + dz * dz < L->radius2)
+                        wr_log("pick:  %s %d at %.2f %.2f %.2f r %.2f i %.2f rgb %.2f %.2f %.2f cos %.2f", i < g_nlights ? "game" : "synth", i, L->x, L->y, L->z, L->radius, L->intensity, L->r, L->g, L->b, L->cosc);
+                }
+        }
         if (fr != g_gfx.frames) {
             if ((g_gfx.frames % 60) == 0)
                 wr_log("pick: lights %d synth %d, at most %d reach one polygon", g_nlights, g_nsynth, mxl);
@@ -1956,7 +1974,7 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     int lit = 0;
     uint32_t lit_base[4] = { 0 }, lit_amb = 0;
     float lit_wp[4][3];
-    uint16_t lit_l[16];
+    uint16_t lit_l[32];
     if ((flags & 0x8000u) && gbh_lighting_enhanced() && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
         int dn = g_dn && g_dn_frame == g_gfx.frames;
         if ((dn || g_ambient != 255.0f) && pipes_init() && gfx_begin_drawing()) {
@@ -2021,6 +2039,17 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             q[i].amb = lit_amb;
             memcpy(q[i].l, lit_l, sizeof lit_l);
         }
+    }
+    {   /* dev GTA2_LIT_DEBUG=1: world polygons drawn without the per-pixel light at night in magenta, 2: the lit ones green */
+        static int dbg = -1;
+        if (dbg < 0)
+            dbg = getenv("GTA2_LIT_DEBUG") ? atoi(getenv("GTA2_LIT_DEBUG")) : 0;
+        if (dbg && gbh_lighting_enhanced() && g_dn_end_frame != g_gfx.frames && (g_ambient != 255.0f || g_dn) &&
+            (!t || tex_sprite(t) < 0) && ((dbg == 1 && !lit) || (dbg == 2 && lit)))
+            for (int i = 0; i < n; i++) {
+                q[i].rgba = dbg == 1 ? 0xFFFF00FFu : 0xFF00FF00u;
+                q[i].base = 0;
+            }
     }
     if (lit && t && t->neon && n == 4)
         neon_add(t, lit_wp, q, n);

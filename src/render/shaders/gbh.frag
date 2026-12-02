@@ -12,6 +12,10 @@ layout(location = 5) flat in uvec4 v_l0;
 layout(location = 6) flat in uvec4 v_l1;
 layout(location = 8) flat in uvec4 v_l2;
 layout(location = 9) flat in uvec4 v_l3;
+layout(location = 10) flat in uvec4 v_l4;
+layout(location = 11) flat in uvec4 v_l5;
+layout(location = 12) flat in uvec4 v_l6;
+layout(location = 13) flat in uvec4 v_l7;
 layout(location = 7) in float v_ndcx;
 layout(location = 0) out vec4 o_color;
 layout(set = 0, binding = 0) uniform sampler2D u_tex;
@@ -83,6 +87,12 @@ void main()
            + one(v_l1.x, v_wpos, n) + one(v_l1.y, v_wpos, n) + one(v_l1.z, v_wpos, n) + one(v_l1.w, v_wpos, n)
            + one(v_l2.x, v_wpos, n) + one(v_l2.y, v_wpos, n) + one(v_l2.z, v_wpos, n) + one(v_l2.w, v_wpos, n)
            + one(v_l3.x, v_wpos, n) + one(v_l3.y, v_wpos, n) + one(v_l3.z, v_wpos, n) + one(v_l3.w, v_wpos, n);
+    // 16 more (a jam's headlights next to street lamps); the list ends at the first unused slot
+    if (v_l4.x != 0xFFFFu)
+        s += one(v_l4.x, v_wpos, n) + one(v_l4.y, v_wpos, n) + one(v_l4.z, v_wpos, n) + one(v_l4.w, v_wpos, n)
+           + one(v_l5.x, v_wpos, n) + one(v_l5.y, v_wpos, n) + one(v_l5.z, v_wpos, n) + one(v_l5.w, v_wpos, n)
+           + one(v_l6.x, v_wpos, n) + one(v_l6.y, v_wpos, n) + one(v_l6.z, v_wpos, n) + one(v_l6.w, v_wpos, n)
+           + one(v_l7.x, v_wpos, n) + one(v_l7.y, v_wpos, n) + one(v_l7.z, v_wpos, n) + one(v_l7.w, v_wpos, n);
     vec3 c = clamp(v_base.rgb * s + v_amb.rgb, 0.0, 1.0);
     o_color = t * vec4(c, v_color.a);
     if (v_base.a < 0.9) {
