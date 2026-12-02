@@ -31,7 +31,9 @@ uint32_t gbh_blood_rgba(void);   /* render/gbh.c: the blood pool's colour (RGBA 
 #define SPRITE_LEN (24.0f / 64.0f)   /* the skid sprite's length in blocks (4 x 24 texels, 64 texels per block) */
 #define STEP (SPRITE_LEN / 6.0f)     /* a point every sixth of the sprite */
 #define WIDTH (4.0f / 64.0f)         /* the sprite's width */
-#define BLOOD_BLOCKS 3.0f            /* the blood on the tyres is used up after about this many blocks */
+/* the blood on the tyres is used up after a random length per person run over (maintainer 2026-12-02) */
+#define LEN_MIN 1.2f
+#define LEN_MAX 5.0f
 
 typedef struct pt { float x, y, z, a; uint32_t tick, track; uint8_t row, stage; } pt;
 
@@ -43,6 +45,7 @@ static int g_tick_init;
 
 static uint32_t g_car;                /* the bloody car, 0 = none */
 static float g_blood, g_blood0;       /* blood left on its tyres / at the start */
+static float g_len;                   /* blocks until it is used up, this time */
 static float g_hit[3];                /* where the person was hit */
 static float g_hit_f[2];              /* the car's forward then */
 static uint32_t g_track_base = 1;     /* track ids: base + wheel */
@@ -128,6 +131,7 @@ void gta2_bloodtracks_splat(float vol)
     g_hit[2] = p.cz;
     g_car = car;
     g_blood = g_blood0 = 0.6f + 0.4f * rnd01();
+    g_len = LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01();
     g_track_base += 4;
     for (int i = 0; i < 4; i++) {
         /* each wheel's track starts at the hit, at its own side; the first strip runs from there to the wheel */
@@ -203,7 +207,7 @@ static void wheels_update(void)
         if (i == 2)
             moved = d;   /* a rear wheel: the distance the blood is worn off */
     }
-    g_blood -= moved / BLOOD_BLOCKS;
+    g_blood -= moved / g_len * g_blood0;
     if (g_blood <= 0.0f)
         g_car = 0;
 }
