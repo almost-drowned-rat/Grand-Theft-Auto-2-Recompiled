@@ -1074,32 +1074,54 @@ static int map_to_screen(float wx, float wy, float wz, gvert *o)
     return 1;
 }
 
-static wr_vk_texture *g_tread;
 static uint64_t g_decal_frame = ~0ull;
+static uint32_t g_blood_rgba;   /* the blood pool sprite's main colour (RGBA bytes), 0 = not drawn yet */
 
-/* a tyre's print: across the tread a soft-edged band, along it one tread block (dark grooves at both ends) */
-static wr_vk_texture *tread_tex(void)
+uint32_t gbh_blood_rgba(void) { return g_blood_rgba; }
+int gbh_port_tex_colours(uint32_t va, uint32_t *fill, uint32_t *edge);
+
+/* The game's own skid mark sprites as the tyre print (maintainer 2026-12-02: use the original skid marks, coloured):
+ * 1067..1070 = one 4 x 24 strip in four stages, solid to worn out. Their shape (opaque texels) as a white mask, so
+ * the vertex colour paints it; made from the style's pixels at first use, again after a level change. */
+#define SKID_FIRST 1067
+static wr_vk_texture *g_skid[4];
+static uint32_t g_skid_style;
+
+static wr_vk_texture *skid_tex(int stage)
 {
-    if (g_tread)
-        return g_tread;
-    uint32_t px[16 * 16];
-    for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++) {
-            float ax = 1.0f - fabsf((float)x - 7.5f) / 8.0f;        /* 1 in the middle of the tread, 0 at its edge */
-            float edge = ax < 0.25f ? ax / 0.25f : 1.0f;
-            int groove = (y < 3 || y > 12) && (x > 3 && x < 12);     /* the grooves between the blocks */
-            int rib = x == 7 || x == 8;                                /* the middle groove */
-            float a = edge * (groove ? 0.35f : rib ? 0.6f : 1.0f);
-            px[y * 16 + x] = (uint32_t)(a * 255.0f) << 24 | 0xFFFFFFu;
-        }
-    g_tread = pipes_init() ? wr_vk_texture_create(16, 16, px, g_gfx.linear) : NULL;
-    return g_tread;
+    uint32_t st = wr_rd32(0x00670684u);
+    if (!st || !wr_mem_valid(st, 0x24))
+        return NULL;
+    if (st != g_skid_style) {
+        for (int i = 0; i < 4; i++)
+            if (g_skid[i]) {
+                wr_vk_texture_destroy(g_skid[i]);
+                g_skid[i] = NULL;
+            }
+        g_skid_style = st;
+    }
+    if (g_skid[stage])
+        return g_skid[stage];
+    uint32_t rec = wr_rd32(st + 0x20) + 8u * (uint32_t)(SKID_FIRST + stage);
+    if (!wr_mem_valid(rec, 8) || !pipes_init())
+        return NULL;
+    uint32_t px = wr_rd32(rec), w = wr_rd8(rec + 4), h = wr_rd8(rec + 5);
+    if (!w || !h || w > 64 || h > 64 || !wr_mem_valid(px, (h - 1) * 256u + w))
+        return NULL;
+    uint32_t img[64 * 64];
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++)
+            img[y * w + x] = wr_rd8(px + y * 256u + x) ? 0xFFFFFFFFu : 0x00FFFFFFu;
+    g_skid[stage] = wr_vk_texture_create(w, h, img, g_gfx.linear);
+    return g_skid[stage];
 }
 
-/* a strip of ground decal from map point a to b (blocks), width w, colour rgba (RGBA bytes, alpha = strength) */
-void gbh_ground_strip(float ax, float ay, float az, float bx, float by, float bz, float w, uint32_t rgba)
+/* a strip of skid mark from map point a to b (blocks), width w, the sprite's rows v0..v1 (0..1), stage 0..3, colour
+ * rgba (RGBA bytes, alpha = strength) */
+void gbh_ground_strip(float ax, float ay, float az, float bx, float by, float bz, float w, float v0, float v1,
+                      int stage, uint32_t rgba)
 {
-    wr_vk_texture *t = tread_tex();
+    wr_vk_texture *t = skid_tex(stage < 0 ? 0 : stage > 3 ? 3 : stage);
     if (!t || g_fit_ok <= 0)
         return;
     float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy);
@@ -1111,7 +1133,7 @@ void gbh_ground_strip(float ax, float ay, float az, float bx, float by, float bz
     if (!map_to_screen(ax + nx, ay + ny, az, &q[0]) || !map_to_screen(ax - nx, ay - ny, az, &q[1]) ||
         !map_to_screen(bx - nx, by - ny, bz, &q[2]) || !map_to_screen(bx + nx, by + ny, bz, &q[3]))
         return;
-    static const float u[4] = { 0, 1, 1, 0 }, v[4] = { 0, 0, 1, 1 };
+    const float u[4] = { 0, 1, 1, 0 }, v[4] = { v0, v0, v1, v1 };
     for (int i = 0; i < 4; i++) {
         q[i].u = u[i];
         q[i].v = v[i];
@@ -1321,10 +1343,11 @@ static void sprite_special(int cls, int sp, const gvert *q, int n, gvert *gv, ui
         float br = (t->avg[0] + t->avg[1] + t->avg[2]) / 3.0f * mx;
         /* (maintainer 2026-12-02: far too strong - a shotgun does not light a room) small and concentrated at the
          * muzzle: a hand's breadth of light on the ground around the gun */
-        float in = 0.6f * (br / 0.37f) * (br / 0.37f);
-        if (in > 0.6f) in = 0.6f;
+        /* (2026-12-02 next test: now too small to be seen) about a car's width of light, bright at the muzzle */
+        float in = 0.9f * (br / 0.37f) * (br / 0.37f);
+        if (in > 0.9f) in = 0.9f;
         if (in > 0.08f)
-            glow_fixed(q, n, 1.0f, 0.88f, 0.65f, in, 0.5f);
+            glow_fixed(q, n, 1.0f, 0.88f, 0.65f, in, 0.85f);
         break;
     }
     case SC_ROCKET_TRAIL: {
@@ -1558,6 +1581,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         int sp = tex_sprite(t);
         if (sp >= 0) {
             drawn_add(sp, q, n, blend, (flags & 0x8000u) != 0, t);
+            if (sp >= 1048 && sp <= 1053 && !g_blood_rgba) {   /* a blood pool: its colour for the tyre tracks */
+                uint32_t fill, edge;
+                if (gbh_port_tex_colours(texva, &fill, &edge))
+                    g_blood_rgba = fill;
+            }
             if (sp < g_sprb[4])   /* a car, person, code or map object (not the HUD's user / font sprites) */
                 decals_before_sprite();
         }
