@@ -1329,7 +1329,6 @@ void gta2_bloodtracks_pool(float x, float y, float z);
 void gta2_carfire_note(float x, float y, float z, int big);      /* gta2_carfire.c */
 int gta2_carfire_on_car(float x, float y, float z);
 void gta2_carfire_draw(void);
-void gta2_fx_spark_src(float x, float y, float z);   /* gta2_fx.c */
 void gta2_fx_draw(void);
 
 void gta2_lights_world(void);   /* gta2_lights.c: headlights, brake lights */
@@ -1809,11 +1808,6 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         float cr = (float)(c >> 16 & 255), cg = (float)(c >> 8 & 255), cb = (float)(c & 255);
         float mx = (cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb)) / 255.0f;
         int sp = tex_sprite(t), cls = sprite_class(sp);
-        if (sp >= 983 && sp <= 986) {   /* the game's little sparks (a hit): the port's burst of sparks there */
-            float fx, fy, fz, fs;
-            if (glow_at(q, n, &fx, &fy, &fz, &fs))
-                gta2_fx_spark_src(fx, fy, fz);
-        }
         if ((sp >= 953 && sp <= 958) || (sp >= 821 && sp <= 828)) {
             /* flames: noted for the car fires (gta2_carfire.c); the small ones on a burning car are its fire, not
              * a muzzle flash (the same sprites): fire light, no flash */

@@ -1,10 +1,9 @@
 /*
- * GTA 2 Recompiled - ENHANCED LIGHTING: embers and sparks (maintainer 2026-12-02: "fang mit Glut und Funken an").
- *  - Embers rise from burning cars and burning people (gta2_carfire.c calls gta2_fx_embers): tiny glowing bits that
- *    drift on the wind, flicker and cool from yellow over orange to a dark red before they go out.
- *  - Sparks fly where the game shows its own little sparks (sprites 983..986, a hit - render/gbh.c) and where a car
- *    hits something hard (gta2_carfire.c: a sudden stop): bright, fast, falling, bouncing once on the ground, with a
- *    short streak behind them; a burst gives a tiny, short light at its source.
+ * GTA 2 Recompiled - ENHANCED LIGHTING: embers (maintainer 2026-12-02: "Glutfunken wirken perfekt" - keep).
+ * Embers rise from burning cars and burning people (gta2_carfire.c calls gta2_fx_embers): tiny glowing bits that
+ * drift on the wind, flicker and cool from yellow over orange to a dark red before they go out. (Sparks at hits and
+ * crashes were tried and taken out: the maintainer wants those stock.) The particle code keeps a spark kind (falling,
+ * bouncing) unused.
  * Drawn added (render/gbh.c gbh_streak) after the world, before the bloom - the hot ones bloom. Time runs on the game's
  * ticks: a paused game holds them still.
  */
@@ -28,15 +27,9 @@ typedef struct part {
 
 static part g_part[NPART];
 static int g_npart;
-static uint32_t g_ticks;
 static uint16_t g_last16;
 static int g_tinit, g_dt;
 static uint32_t g_rng = 0x1B873593u;
-
-/* recent spark sources: one burst per hit, not one per frame its sprite shows */
-typedef struct src { float x, y, z; uint32_t tick; } src;
-static src g_src[32];
-static int g_nsrc;
 
 static float rnd01(void)
 {
@@ -73,53 +66,6 @@ void gta2_fx_embers(float x, float y, float z, int n, int big)
     }
 }
 
-/* a burst of n sparks at x y z; dirx/diry: the way the hit went (0, 0 = all round) */
-void gta2_fx_sparks(float x, float y, float z, int n, float dirx, float diry)
-{
-    for (int i = 0; i < n; i++) {
-        part *p = alloc();
-        float a = rnd01() * 6.2832f, sp = 0.04f + rnd01() * 0.09f;
-        float vx = cosf(a) * sp, vy = sinf(a) * sp;
-        if (dirx != 0 || diry != 0) {   /* mostly forward of the hit, spread out */
-            vx = vx * 0.6f + dirx * sp * 1.2f;
-            vy = vy * 0.6f + diry * sp * 1.2f;
-        }
-        p->x = p->px = x;
-        p->y = p->py = y;
-        p->z = p->pz = z + 0.05f;
-        p->ground = z;
-        p->vx = vx;
-        p->vy = vy;
-        p->vz = 0.015f + rnd01() * 0.05f;
-        p->age = 0;
-        p->life = (uint16_t)(7 + rnd01() * 14);
-        p->spark = 1;
-        p->seed = (uint8_t)(rnd01() * 255);
-    }
-    gbh_fx_light(x, y, z + 0.2f, 1.0f, 0.75f, 0.4f, 0.5f);
-}
-
-/* render/gbh.c: the game drew one of its little spark sprites here */
-void gta2_fx_spark_src(float x, float y, float z)
-{
-    for (int i = 0; i < g_nsrc; i++)
-        if (g_ticks - g_src[i].tick < 12 && fabsf(g_src[i].x - x) < 0.35f && fabsf(g_src[i].y - y) < 0.35f) {
-            g_src[i].x = x;   /* the same hit (its sprite moves a little) */
-            g_src[i].y = y;
-            return;
-        }
-    int k = 0;
-    if (g_nsrc < 32)
-        k = g_nsrc++;
-    else
-        for (int i = 1; i < 32; i++)
-            if (g_src[i].tick < g_src[k].tick)
-                k = i;
-    g_src[k] = (src){ x, y, z, g_ticks };
-    g_rng ^= (uint32_t)(x * 1000.0f) * 2654435761u;
-    gta2_fx_sparks(x, y, z, 5 + (int)(rnd01() * 5), 0, 0);
-}
-
 void gta2_fx_draw(void)
 {
     uint16_t t16 = wr_rd16(TICK_PTR);
@@ -131,7 +77,6 @@ void gta2_fx_draw(void)
     if (g_dt > 30)
         g_dt = 30;   /* a load or a long pause: no jump */
     g_last16 = t16;
-    g_ticks += (uint32_t)g_dt;
     int dt = g_dt;
     int w = 0;
     for (int i = 0; i < g_npart; i++) {
