@@ -171,7 +171,10 @@ void gta2_lights_world(void)
                 /* a short beam from the lamp onto the street just ahead (maintainer 2026-12-02: much smaller - one
                  * car must not light the whole street) */
                 float lx = x + fx * hf + sxv * hs, ly = y + fy * hf + syv * hs;
-                gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.93f, 0.78f, 0.3f, 1.1f, fx, fy, -0.04f, 0.91f - 10.0f);
+                /* the beam: soft, wide (+-35 degrees), the two lamps' beams overlap a little ahead of the car */
+                gbh_synth_add(lx, ly, z + 0.04f, 1.0f, 0.94f, 0.82f, 0.42f, 1.25f, fx, fy, -0.04f, 0.82f - 10.0f);
+                /* the lamp itself glows a little (a tiny soft point, only the lamp's surroundings) */
+                gbh_synth_add(lx + fx * 0.03f, ly + fy * 0.03f, z + 0.1f, 1.0f, 0.95f, 0.85f, 0.5f, 0.16f, 0, 0, 0, -3.0f);
             }
             if (brake) {   /* only while the game shows the brake light (bits 5 / 22: braking) */
                 float bx = x + fx * bf + sxv * bs, by = y + fy * bf + syv * bs;

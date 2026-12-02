@@ -36,10 +36,21 @@ vec3 one(uint i, vec3 p, vec3 n)
     float cw = L.spot.w;
     if (cw < -2.5 && cw > -8.0)                            // soft points only: spots keep the linear fall-off
         f *= f;
-    if (cw < -8.0) {                                       // the port's spots: a fan that fades towards its end
+    if (cw < -8.0) {                                       // the port's headlights: an oval pool on the road
         cw += 10.0;
-        float t = dist / L.pos_r.w;
-        f = (1.0 - t * t) * L.pos_r.w * L.col_inv.w;
+        float r = L.pos_r.w;
+        float along = dot(d, L.spot.xyz);                   // ahead of the lamp
+        float across = length(d - L.spot.xyz * along);
+        // the pool: an ellipse whose centre lies ahead of the lamp, narrow at the lamp and round at its end
+        float u = (along - 0.45 * r) / (0.55 * r), v = across / (0.12 * r + 0.32 * max(along, 0.0));
+        float q = u * u + v * v;
+        float pool = clamp(1.0 - q, 0.0, 1.0);
+        pool *= pool;
+        // brighter near the lamp, as light falls off with distance
+        pool *= 1.0 / (1.0 + 2.5 * max(along, 0.0) / r);
+        float c = dot(-to, L.spot.xyz);
+        pool *= smoothstep(cw - 0.25, cw + 0.1, c);         // nothing behind the lamp
+        return L.col_inv.rgb * pool * 1.8 * clamp(dot(n, to) * 4.0 + 1.0, 0.0, 1.0);
     }
     if (cw > -1.5) {                                        // spot: brightest on the axis, soft to the cone's edge
         float c = dot(-to, L.spot.xyz);
