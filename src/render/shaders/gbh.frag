@@ -72,6 +72,8 @@ void main()
     vec4 t = texture(u_tex, v_uv);
     if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_ndcx < 0.0)) {   // unlit, or the dev split screen's left half
         o_color = t * v_color;
+        if (v_base.a > 0.2)   // the port's added flame glow (gbh.c, base alpha 0x40): only the sprite's own texels
+            o_color.rgb *= t.a;
         return;
     }
     vec3 n = cross(dFdx(v_wpos), dFdy(v_wpos));

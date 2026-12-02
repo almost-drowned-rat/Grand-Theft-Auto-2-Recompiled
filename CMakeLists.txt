@@ -68,6 +68,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_daynight.c
     src/gta2_lights.c
     src/gta2_bloodtracks.c
+    src/gta2_carfire.c
     src/gta2_saveany.c
     src/render/vid.c
     src/render/gbh.c

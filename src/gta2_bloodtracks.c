@@ -35,7 +35,7 @@ uint32_t gbh_blood_rgba(void);   /* render/gbh.c: the blood pool's colour (RGBA 
 #define LEN_MIN 1.2f
 #define LEN_MAX 5.0f
 
-typedef struct pt { float x, y, z, a; uint32_t tick, track; uint8_t row, stage; } pt;
+typedef struct pt { float x, y, z, a; uint32_t tick, track; int prev; uint8_t row, stage; } pt;
 
 static pt g_pts[NPTS];
 static int g_head, g_count;           /* ring: oldest at (g_head - g_count) */
@@ -43,15 +43,31 @@ static uint32_t g_ticks;              /* the game's tick counter widened to 32 b
 static uint16_t g_last_tick16;
 static int g_tick_init;
 
-static uint32_t g_car;                /* the bloody car, 0 = none */
-static float g_blood, g_blood0;       /* blood left on its tyres / at the start */
-static float g_len;                   /* blocks until it is used up, this time */
-static float g_hit[3];                /* where the person was hit */
-static float g_hit_f[2];              /* the car's forward then */
-static uint32_t g_track_base = 1;     /* track ids: base + wheel */
-static float g_last[4][3];            /* each wheel's last point */
-static int g_have_last[4];
-static uint8_t g_row[4];
+/* a car with blood on its tyres (any car: the player's and the traffic's, maintainer 2026-12-02) */
+#define NPAINT 8
+typedef struct painter {
+    uint32_t car;                     /* 0 = free */
+    float blood, blood0;              /* blood left on its tyres / at the start */
+    float len;                        /* blocks until it is used up, this time */
+    float hit[3];                     /* where the person was hit (the blood pool) */
+    float hit_f[2];                   /* the car's forward then */
+    uint32_t track_base;              /* track ids: base + wheel */
+    float last[4][3];                 /* each wheel's last point */
+    int have_last[4], last_idx[4];    /* ... and its index in the ring */
+    uint8_t row[4];
+} painter;
+static painter g_paint[NPAINT];
+static uint32_t g_track_next = 1;
+
+/* the blood pools seen (map position): a new one under a moving car = a person run over */
+#define NPOOL 128
+typedef struct pool { float x, y, z; uint32_t seen; } pool;
+static pool g_pool[NPOOL];
+static int g_npool;
+/* each car's position a frame ago (index in the car pool): moving or not */
+#define CAR_N 306
+static float g_car_prev[CAR_N][2];
+static uint32_t g_car_prev_tick[CAR_N];
 static uint32_t g_rng = 0x2545F491u;
 
 static float rnd01(void)
@@ -98,6 +114,16 @@ static int car_pose_of(uint32_t c, car_pose *p)
     return 1;
 }
 
+/* for gta2_carfire.c: centre x y z, forward x y, half length, half width */
+int gta2_car_pose(uint32_t c, float o[7])
+{
+    car_pose p;
+    if (!car_pose_of(c, &p))
+        return 0;
+    o[0] = p.cx; o[1] = p.cy; o[2] = p.cz; o[3] = p.fx; o[4] = p.fy; o[5] = p.half_len; o[6] = p.half_w;
+    return 1;
+}
+
 static void wheel_at(const car_pose *p, int i, float *x, float *y)
 {
     float along = (i < 2 ? 0.62f : -0.62f) * p->half_len, side = (i & 1 ? 0.75f : -0.75f) * p->half_w;
@@ -105,49 +131,19 @@ static void wheel_at(const car_pose *p, int i, float *x, float *y)
     *y = p->cy + p->fy * along + p->sy * side;
 }
 
-static void add_point(float x, float y, float z, float a, uint32_t track, uint8_t row, uint8_t stage)
+static int add_point(float x, float y, float z, float a, uint32_t track, int prev, uint8_t row, uint8_t stage)
 {
-    g_pts[g_head] = (pt){ x, y, z, a, g_ticks, track, row, stage };
+    int i = g_head;
+    g_pts[i] = (pt){ x, y, z, a, g_ticks, track, prev, row, stage };
     g_head = (g_head + 1) % NPTS;
     if (g_count < NPTS)
         g_count++;
+    return i;
 }
 
-/* the splat sample started (gta2_rumble.c): now and then the player's tyres take blood */
-void gta2_bloodtracks_splat(float vol)
-{
-    if (!opt_get(OPT_MORE_BLOOD) || vol < 0.3f || !gta2_player_driving())
-        return;
-    g_rng ^= wr_time_ms() * 2654435761u;
-    if (rnd01() > 0.55f)
-        return;   /* "ab und zu": about every second person run over */
-    uint32_t car = wr_rd32(gta2_player_ped() + 0x16C);
-    car_pose p;
-    if (!car_pose_of(car, &p))
-        return;
-    /* the person is hit by the front of the car: there the pool and the tracks begin */
-    g_hit[0] = p.cx + p.fx * p.half_len * 0.8f;
-    g_hit[1] = p.cy + p.fy * p.half_len * 0.8f;
-    g_hit[2] = p.cz;
-    g_car = car;
-    g_blood = g_blood0 = 0.6f + 0.4f * rnd01();
-    g_len = LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01();
-    g_track_base += 4;
-    for (int i = 0; i < 4; i++) {
-        /* each wheel's track starts at the hit, at its own side; the first strip runs from there to the wheel */
-        float side = (i & 1 ? 0.75f : -0.75f) * p.half_w;
-        g_last[i][0] = g_hit[0] + p.sx * side;
-        g_last[i][1] = g_hit[1] + p.sy * side;
-        g_last[i][2] = g_hit[2];
-        g_row[i] = (uint8_t)(rnd01() * 6.0f);
-        /* the front wheels are on the person now; the rear ones start when they get there (wheels_update) */
-        g_have_last[i] = i < 2;
-        if (i < 2)
-            add_point(g_last[i][0], g_last[i][1], g_last[i][2], 0.0f, g_track_base + (uint32_t)i, g_row[i], 0);
-    }
-    g_hit_f[0] = p.fx;
-    g_hit_f[1] = p.fy;
-}
+/* the splat sample (gta2_rumble.c): no longer the trigger - the blood pool itself is (any car, not only the
+ * player's); kept for the rumble's call */
+void gta2_bloodtracks_splat(float vol) { (void)vol; }
 
 static void ticks_update(void)
 {
@@ -160,33 +156,152 @@ static void ticks_update(void)
     g_last_tick16 = t;
 }
 
-/* the bloody car's wheels: new points where they moved on */
-static void wheels_update(void)
+#define CAR_POOL_PTR 0x005E4CA0u   /* +4 active list head, link car+0x4C, +8 the 306 cars x 0xBC (docs/re/minimap.md 9) */
+
+static int car_index(uint32_t cars, uint32_t c)
+{
+    uint32_t o = c - (cars + 8);
+    return o % 0xBCu == 0 && o / 0xBCu < CAR_N ? (int)(o / 0xBCu) : -1;
+}
+
+static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, float hz)
+{
+    painter *t = NULL;
+    for (int i = 0; i < NPAINT; i++) {
+        if (g_paint[i].car == car)
+            return;   /* still bloody from the last one */
+        if (!t && !g_paint[i].car)
+            t = &g_paint[i];
+    }
+    if (!t)
+        return;
+    g_rng ^= wr_time_ms() * 2654435761u;
+    if (rnd01() > 0.25f)
+        return;   /* (maintainer 2026-12-02) as often as MORE BLOOD's bigger pool: one in four (gta2_gameplay.c) */
+    t->car = car;
+    t->hit[0] = hx;
+    t->hit[1] = hy;
+    t->hit[2] = hz;
+    t->blood = t->blood0 = 0.6f + 0.4f * rnd01();
+    t->len = LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01();
+    t->track_base = g_track_next;
+    g_track_next += 4;
+    for (int i = 0; i < 4; i++) {
+        /* each wheel's track starts at the pool, at its own side; the first strip runs from there to the wheel */
+        float side = (i & 1 ? 0.75f : -0.75f) * p->half_w;
+        t->last[i][0] = hx + p->sx * side;
+        t->last[i][1] = hy + p->sy * side;
+        t->last[i][2] = hz;
+        t->row[i] = (uint8_t)(rnd01() * 6.0f);
+        t->last_idx[i] = -1;
+        /* the wheels ahead of the pool start now; the others when they get there (painter_update) */
+        float ahead = (t->last[i][0] - p->cx) * p->fx + (t->last[i][1] - p->cy) * p->fy;
+        float wx, wy;
+        wheel_at(p, i, &wx, &wy);
+        float wa = (wx - p->cx) * p->fx + (wy - p->cy) * p->fy;
+        t->have_last[i] = wa >= ahead;
+        if (t->have_last[i])
+            t->last_idx[i] = add_point(t->last[i][0], t->last[i][1], hz, 0.0f, t->track_base + (uint32_t)i, -1,
+                                       t->row[i], 0);
+    }
+    t->hit_f[0] = p->fx;
+    t->hit_f[1] = p->fy;
+}
+
+/* render/gbh.c: a blood pool sprite (1048..1053) drawn at map x, y, z (its centre) */
+void gta2_bloodtracks_pool(float x, float y, float z)
+{
+    if (!opt_get(OPT_MORE_BLOOD))
+        return;
+    for (int i = 0; i < g_npool; i++)
+        if (fabsf(g_pool[i].x - x) < 0.2f && fabsf(g_pool[i].y - y) < 0.2f && fabsf(g_pool[i].z - z) < 0.5f) {
+            g_pool[i].seen = g_ticks;
+            return;
+        }
+    /* new: remember it (the oldest seen goes) */
+    int k = g_npool < NPOOL ? g_npool++ : 0;
+    if (k == 0 && g_npool == NPOOL)
+        for (int i = 1; i < NPOOL; i++)
+            if (g_pool[i].seen < g_pool[k].seen)
+                k = i;
+    g_pool[k] = (pool){ x, y, z, g_ticks };
+    /* the moving car on it (the person was run over just now) */
+    uint32_t cars = wr_rd32(CAR_POOL_PTR);
+    if (!cars || !wr_mem_valid(cars, 8))
+        return;
+    uint32_t c = wr_rd32(cars + 4);
+    for (int n = 0; c && n < CAR_N; n++, c = wr_rd32(c + 0x4C)) {
+        if (!wr_mem_valid(c, 0xBC))
+            break;
+        car_pose p;
+        int ci = car_index(cars, c);
+        if (ci < 0 || !car_pose_of(c, &p) || fabsf(p.cz - z) > 0.6f)
+            continue;
+        float dx = x - p.cx, dy = y - p.cy;
+        float along = dx * p.fx + dy * p.fy, across = dx * p.sx + dy * p.sy;
+        if (fabsf(along) > p.half_len + 0.2f || fabsf(across) > p.half_w + 0.15f)
+            continue;
+        if (g_ticks - g_car_prev_tick[ci] > 3)
+            continue;   /* not seen a moment ago: no speed known */
+        float mx = p.cx - g_car_prev[ci][0], my = p.cy - g_car_prev[ci][1];
+        if (mx * mx + my * my < 0.0004f)
+            continue;   /* standing: a person shot next to it, not run over */
+        start_painter(c, &p, x, y, z);
+        return;
+    }
+}
+
+static void cars_remember(void)
+{
+    uint32_t cars = wr_rd32(CAR_POOL_PTR);
+    if (!cars || !wr_mem_valid(cars, 8))
+        return;
+    uint32_t c = wr_rd32(cars + 4);
+    for (int n = 0; c && n < CAR_N; n++, c = wr_rd32(c + 0x4C)) {
+        if (!wr_mem_valid(c, 0xBC))
+            break;
+        int ci = car_index(cars, c);
+        uint32_t spr = wr_rd32(c + 0x50);
+        if (ci < 0 || !spr || !wr_mem_valid(spr, 0x20))
+            continue;
+        /* a moment ago: kept for a few ticks, so a pool drawn in the same frame still sees the movement */
+        if (g_ticks - g_car_prev_tick[ci] >= 2 || g_car_prev_tick[ci] > g_ticks) {
+            g_car_prev[ci][0] = q14(wr_rd32(spr + 0x14));
+            g_car_prev[ci][1] = q14(wr_rd32(spr + 0x18));
+            g_car_prev_tick[ci] = g_ticks;
+        }
+    }
+}
+
+/* a bloody car's wheels: new points where they moved on */
+static void painter_update(painter *t)
 {
     car_pose p;
-    if (!g_car || g_blood <= 0.0f || !car_pose_of(g_car, &p)) {
-        g_car = 0;
+    if (!t->car || t->blood <= 0.0f || !car_pose_of(t->car, &p)) {
+        t->car = 0;
         return;
     }
     float moved = 0;
     for (int i = 0; i < 4; i++) {
         float x, y;
         wheel_at(&p, i, &x, &y);
-        if (!g_have_last[i] && i >= 2 && g_car) {
-            /* a rear wheel reaches the place of the hit: its track starts there */
-            if ((x - g_last[i][0]) * g_hit_f[0] + (y - g_last[i][1]) * g_hit_f[1] < 0.0f)
+        if (!t->have_last[i]) {
+            /* a wheel reaches the place of the hit: its track starts there */
+            if ((x - t->last[i][0]) * t->hit_f[0] + (y - t->last[i][1]) * t->hit_f[1] < 0.0f)
                 continue;
-            if ((x - g_last[i][0]) * (x - g_last[i][0]) + (y - g_last[i][1]) * (y - g_last[i][1]) > 4.0f)
+            if ((x - t->last[i][0]) * (x - t->last[i][0]) + (y - t->last[i][1]) * (y - t->last[i][1]) > 4.0f)
                 continue;   /* never got there (reversed away) */
-            g_have_last[i] = 1;
-            add_point(g_last[i][0], g_last[i][1], g_last[i][2], 0.0f, g_track_base + (uint32_t)i, g_row[i], 0);
+            t->have_last[i] = 1;
+            t->last_idx[i] = add_point(t->last[i][0], t->last[i][1], t->last[i][2], 0.0f,
+                                       t->track_base + (uint32_t)i, -1, t->row[i], 0);
         }
-        float dx = x - g_last[i][0], dy = y - g_last[i][1], d = sqrtf(dx * dx + dy * dy);
-        if (d > 2.5f || fabsf(p.cz - g_last[i][2]) > 0.5f) {   /* a jump (respawn, ramp): this wheel stops */
-            g_have_last[i] = 0;
+        float dx = x - t->last[i][0], dy = y - t->last[i][1], d = sqrtf(dx * dx + dy * dy);
+        if (d > 2.5f || fabsf(p.cz - t->last[i][2]) > 0.5f) {   /* a jump (respawn, ramp): this wheel stops */
+            t->have_last[i] = 0;
+            t->last[i][0] = 1e9f;   /* and does not start again */
             continue;
         }
-        if (!g_have_last[i] || d < STEP)
+        if (d < STEP)
             continue;
         /* long moves (fast cars) are cut into sprite-sixths, so the skid's texture runs along the track */
         int n = (int)(d / STEP);
@@ -194,51 +309,66 @@ static void wheels_update(void)
             n = 40;
         for (int k = 1; k <= n; k++) {
             float f = (float)k / (float)n;
-            float s = g_blood / g_blood0;   /* 1 = fresh blood on the tyre .. 0 = used up */
+            float s = t->blood / t->blood0;   /* 1 = fresh blood on the tyre .. 0 = used up */
             /* the sprite's stage: solid while there is plenty, then worn out (the game's own four stages) */
             uint8_t stage = s > 0.7f ? 0 : s > 0.45f ? 1 : s > 0.2f ? 2 : 3;
-            g_row[i] = (uint8_t)((g_row[i] + 1) % 6);
-            add_point(g_last[i][0] + dx * f, g_last[i][1] + dy * f, p.cz, 0.55f + 0.45f * s,
-                      g_track_base + (uint32_t)i, g_row[i], stage);
+            t->row[i] = (uint8_t)((t->row[i] + 1) % 6);
+            t->last_idx[i] = add_point(t->last[i][0] + dx * f, t->last[i][1] + dy * f, p.cz, 0.55f + 0.45f * s,
+                                       t->track_base + (uint32_t)i, t->last_idx[i], t->row[i], stage);
         }
-        g_last[i][0] = x;
-        g_last[i][1] = y;
-        g_last[i][2] = p.cz;
-        if (i == 2)
-            moved = d;   /* a rear wheel: the distance the blood is worn off */
+        t->last[i][0] = x;
+        t->last[i][1] = y;
+        t->last[i][2] = p.cz;
+        if (d > moved)
+            moved = d;   /* the distance the blood is worn off */
     }
-    g_blood -= moved / g_len * g_blood0;
-    if (g_blood <= 0.0f)
-        g_car = 0;
+    t->blood -= moved / t->len * t->blood0;
+    if (t->blood <= 0.0f)
+        t->car = 0;
 }
 
-/* per world draw, under the first sprite (render/gbh.c decals_before_sprite) */
-void gta2_bloodtracks_draw(void)
+/* the segments to draw this frame, by the map block they lie on: each is drawn right after its ground tile (render/gbh.c
+ * after a tile's lid), so the ground drawn later never covers it and sprites drawn later stand on it (maintainer
+ * 2026-12-02: drawn once under the first sprite, later tiles covered the tracks - they vanished, popped up again
+ * whole as the camera moved) */
+typedef struct seg { float ax, ay, az, bx, by, bz, v0; uint32_t rgba; int stage, next; } seg;
+#define NSEG NPTS
+#define NBUCKET 1024
+static seg g_seg[NSEG];
+static int g_nseg, g_bucket[NBUCKET];
+static uint64_t g_seg_frame = ~0ull;
+
+static int bucket_of(int bx, int by) { return ((bx * 73856093) ^ (by * 19349663)) & (NBUCKET - 1); }
+
+static void prepare(void)
 {
+    g_nseg = 0;
+    for (int i = 0; i < NBUCKET; i++)
+        g_bucket[i] = -1;
     if (!opt_get(OPT_MORE_BLOOD)) {
         g_count = 0;
-        g_car = 0;
+        for (int i = 0; i < NPAINT; i++)
+            g_paint[i].car = 0;
         return;
     }
     ticks_update();
-    wheels_update();
+    for (int i = 0; i < NPAINT; i++)
+        painter_update(&g_paint[i]);
+    cars_remember();
     while (g_count > 0) {   /* gone with their blood */
         const pt *o = &g_pts[(g_head - g_count + NPTS) % NPTS];
         if (g_ticks - o->tick < FRESH_TICKS + DRY_TICKS + PALE_TICKS + GONE_TICKS)
             break;
         g_count--;
     }
+    /* (maintainer 2026-12-02) the blood pool's own red, a little darker */
+    uint32_t c = gbh_blood_rgba();
+    if (!c)
+        c = 0xFF0A0C8Cu;   /* until a pool was drawn: a dark blood red */
     for (int k = g_count - 1; k > 0; k--) {
         const pt *b = &g_pts[(g_head - k + NPTS) % NPTS];
-        /* the same wheel's previous point: the four wheels' points are interleaved in runs of up to 40 */
-        const pt *a = NULL;
-        for (int j = 1; j <= 160 && k + j <= g_count; j++) {
-            const pt *p = &g_pts[(g_head - k - j + 2 * NPTS) % NPTS];
-            if (p->track == b->track) {
-                a = p;
-                break;
-            }
-        }
+        /* the same wheel's previous point (still in the ring: the same track) */
+        const pt *a = b->prev >= 0 && g_pts[b->prev].track == b->track ? &g_pts[b->prev] : NULL;
         if (!a)
             continue;
         /* as the blood pool: fresh, then darker and thinner while drying, then a pale stain, then gone */
@@ -253,17 +383,34 @@ void gta2_bloodtracks_draw(void)
         if (age >= FRESH_TICKS + DRY_TICKS + PALE_TICKS)
             al *= 1.0f - (float)(age - FRESH_TICKS - DRY_TICKS - PALE_TICKS) / (float)GONE_TICKS;
         al *= b->a;
-        if (al <= 0.01f)
+        if (al <= 0.01f || g_nseg >= NSEG)
             continue;
-        /* (maintainer 2026-12-02) the blood pool's own colour, a little darker */
-        uint32_t c = gbh_blood_rgba();
-        if (!c)
-            c = 0xFF0A0C8Cu;   /* until a pool was drawn: a dark blood red */
-        float k = 0.78f * tint;
-        uint32_t r = (uint32_t)((float)(c & 0xFF) * k), g = (uint32_t)((float)(c >> 8 & 0xFF) * k),
-                 bl = (uint32_t)((float)(c >> 16 & 0xFF) * k);
-        float v0 = (float)b->row / 6.0f;
-        gbh_ground_strip(a->x, a->y, a->z, b->x, b->y, b->z, WIDTH, v0, v0 + 1.0f / 6.0f, b->stage,
-                         (uint32_t)(al * 255.0f) << 24 | bl << 16 | g << 8 | r);
+        float kk = 0.78f * tint;
+        uint32_t r = (uint32_t)((float)(c & 0xFF) * kk), g = (uint32_t)((float)(c >> 8 & 0xFF) * kk),
+                 bl = (uint32_t)((float)(c >> 16 & 0xFF) * kk);
+        seg *sg = &g_seg[g_nseg];
+        *sg = (seg){ a->x, a->y, a->z, b->x, b->y, b->z, (float)b->row / 6.0f,
+                     (uint32_t)(al * 255.0f) << 24 | bl << 16 | g << 8 | r, b->stage, -1 };
+        /* the block under the segment's middle */
+        int h = bucket_of((int)floorf((a->x + b->x) * 0.5f), (int)floorf((a->y + b->y) * 0.5f));
+        sg->next = g_bucket[h];
+        g_bucket[h] = g_nseg++;
+    }
+}
+
+/* render/gbh.c: a ground tile's lid was drawn - map block (bx, by) at height z; frame = the renderer's frame count */
+void gta2_bloodtracks_tile(uint64_t frame, int bx, int by, float z)
+{
+    if (frame != g_seg_frame) {
+        g_seg_frame = frame;
+        prepare();
+    }
+    for (int i = g_bucket[bucket_of(bx, by)]; i >= 0; i = g_seg[i].next) {
+        const seg *sg = &g_seg[i];
+        float mx = (sg->ax + sg->bx) * 0.5f, my = (sg->ay + sg->by) * 0.5f;
+        if ((int)floorf(mx) != bx || (int)floorf(my) != by || fabsf(sg->az - z) > 0.35f)
+            continue;
+        gbh_ground_strip(sg->ax, sg->ay, z, sg->bx, sg->by, z, WIDTH, sg->v0, sg->v0 + 1.0f / 6.0f, sg->stage,
+                         sg->rgba);
     }
 }
