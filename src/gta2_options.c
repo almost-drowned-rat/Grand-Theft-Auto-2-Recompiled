@@ -253,6 +253,8 @@ static const optdef g_def[OPT_COUNT] = {
     /* the stamina sprint in every scheme (maintainer 2026-11-28; its numbers: OPT_SPRINT_PRESET) */
     [OPT_SPRINT]         = { "SPRINT", "sprint", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MORE_BLOOD]     = { "MORE BLOOD", "more_blood", 2, v_onoff, l_onoff, 0, apply_nothing },
+    /* its own switch (maintainer 2026-12-02), off as everything the original does not have */
+    [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 0, apply_nothing },
     /* no menu line: the camera buttons step it, MANUAL CAMERA off means 1.0X (maintainer 2026-11-27) */
     [OPT_CAMERA_DISTANCE] = { "CAMERA DISTANCE", "camera_distance", 7, v_camdist, l_camdist, CAM_DIST_1X, apply_nothing },
     /* off by default (maintainer 2026-11-27: a changed distance made the camera correct itself all the time) */

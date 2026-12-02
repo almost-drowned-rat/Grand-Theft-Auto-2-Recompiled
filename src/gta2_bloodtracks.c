@@ -1,5 +1,5 @@
 /*
- * GTA 2 Recompiled - MORE BLOOD: bloody tyre tracks (maintainer 2026-12-02). Now and then a pedestrian run over by the
+ * GTA 2 Recompiled - BLOOD TRACKS (own switch, maintainer 2026-12-02): bloody tyre tracks. Now and then a pedestrian run over by the
  * player leaves blood on the tyres: from where the person was hit (where the game puts the blood pool) the four
  * wheels print the game's own skid mark (sprites 1067..1070, render/gbh.c gbh_ground_strip) in blood red, solid at
  * first, worn out as the blood on the tyres runs out after a few blocks. The tracks last as long as the blood pool
@@ -24,10 +24,11 @@ uint32_t gbh_blood_rgba(void);   /* render/gbh.c: the blood pool's colour (RGBA 
 #define TICK_PTR 0x005E5BF8u   /* u16, +1 per game tick (docs/re/framerate.md), 30 per second */
 #define NPTS 4096              /* track points kept (4 wheels) */
 /* the blood pool's MORE BLOOD life (gta2_gameplay.c): fresh, drying (darker, thinner), pale, gone */
-#define FRESH_TICKS 1000
-#define DRY_TICKS 600
-#define PALE_TICKS 1200
+#define FRESH_TICKS (g_more ? 1000 : 560)
+#define DRY_TICKS (g_more ? 600 : 220)   /* without MORE BLOOD: the game's own pools, ~27 s, no pale stain */
+#define PALE_TICKS (g_more ? 1200 : 0)
 #define GONE_TICKS 60
+static int g_more;   /* MORE BLOOD on: the tracks last as long as its longer-lived pools */
 #define SPRITE_LEN (24.0f / 64.0f)   /* the skid sprite's length in blocks (4 x 24 texels, 64 texels per block) */
 #define STEP (SPRITE_LEN / 6.0f)     /* a point every sixth of the sprite */
 #define WIDTH (4.0f / 64.0f)         /* the sprite's width */
@@ -211,7 +212,7 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
 /* render/gbh.c: a blood pool sprite (1048..1053) drawn at map x, y, z (its centre) */
 void gta2_bloodtracks_pool(float x, float y, float z)
 {
-    if (!opt_get(OPT_MORE_BLOOD))
+    if (!opt_get(OPT_BLOOD_TRACKS))
         return;
     for (int i = 0; i < g_npool; i++)
         if (fabsf(g_pool[i].x - x) < 0.2f && fabsf(g_pool[i].y - y) < 0.2f && fabsf(g_pool[i].z - z) < 0.5f) {
@@ -345,12 +346,13 @@ static void prepare(void)
     g_nseg = 0;
     for (int i = 0; i < NBUCKET; i++)
         g_bucket[i] = -1;
-    if (!opt_get(OPT_MORE_BLOOD)) {
+    if (!opt_get(OPT_BLOOD_TRACKS)) {
         g_count = 0;
         for (int i = 0; i < NPAINT; i++)
             g_paint[i].car = 0;
         return;
     }
+    g_more = opt_get(OPT_MORE_BLOOD);
     ticks_update();
     for (int i = 0; i < NPAINT; i++)
         painter_update(&g_paint[i]);

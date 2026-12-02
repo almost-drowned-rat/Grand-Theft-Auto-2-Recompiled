@@ -28,6 +28,7 @@ enum {
     OPT_TRAFFIC,           /* 1X / 2X / 3X / 4X */
     OPT_SPRINT,            /* OFF / ON: the stamina sprint, every scheme (ENHANCEMENTS > SPRINT page; maintainer 2026-11-28) */
     OPT_MORE_BLOOD,        /* OFF / ON: blood stays longer, dries, and the bodies stay with it */
+    OPT_BLOOD_TRACKS,      /* OFF / ON: now and then a car that runs someone over leaves bloody tyre tracks */
     OPT_CAMERA_DISTANCE,   /* 0.6X .. 2.0X: the view closer / further out (issues #2, #13; docs/re/camera_distance.md) */
     OPT_MANUAL_CAMERA,     /* OFF / ON: the CAMERA / ZOOM IN / ZOOM OUT buttons step CAMERA DISTANCE in play */
     /* GAMEPLAY > MINIMAP (maintainer 2026-11-27: one page, an ON/OFF switch per element) */
