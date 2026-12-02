@@ -86,10 +86,16 @@ static float g_dn_amb[3];
 static uint64_t g_dn_frame;   /* the frame it was set in: menus never call SetAmbient, so it must not linger */
 static uint64_t g_dn_end_frame = ~0ull;   /* world_end's frame: the HUD's own SetAmbient(1.0) stays untouched */
 static int g_trace = -1;   /* WR_GBH_TRACE=<frame>: every draw of that frame into the log */
+void gbh_bloom_world(float split);   /* bloom.c */
+static int g_split;                 /* dev GTA2_LIGHTING=3: split screen, ORIGINAL left, ENHANCED right */
+
 void gbh_daynight_world_end(void)
 {
     g_dn = 0;
     g_dn_end_frame = g_gfx.frames;
+    /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
+    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
+        gbh_bloom_world(g_split ? 0.5f : 0.0f);
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
 }
@@ -578,7 +584,6 @@ static void apply_lights_dn(uint32_t verts, int n, uint32_t shade)
 static light g_synth[512];
 static int g_nsynth;
 
-static int g_split;
 int gbh_lighting_enhanced(void)
 {
     static int env = -2;
@@ -807,9 +812,12 @@ static void synth_begin(void)
             float fl = 0.8f + 0.13f * sinf(t * 11.0f + h) + 0.07f * sinf(t * 23.7f + h * 2.3f);
             /* small fires (a burning person) light as much as their flames suggest, not as little as the few
              * flame pixels: at least a warm pool of 1.6 blocks */
-            in = (in < 0.65f ? 0.65f : in) * fl;
-            if (rad < 1.6f)
-                rad = 1.6f;
+            in = (in < 0.8f ? 0.8f : in) * 1.35f;   /* fire is the brightest light in the street */
+            if (in > 1.9f)
+                in = 1.9f;
+            in *= fl;
+            if (rad < 1.8f)
+                rad = 1.8f;
             /* the light dances a little, as flames do */
             gx += 0.07f * sinf(t * 7.3f + h * 1.7f);
             gy += 0.07f * sinf(t * 8.9f + h * 0.6f);
