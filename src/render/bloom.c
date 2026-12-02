@@ -157,7 +157,7 @@ void gbh_bloom_world(float split)
     p.p0[0] = 1.0f / (float)g_gfx.tw;
     p.p0[1] = 1.0f / (float)g_gfx.th;
     p.p0[2] = 0;
-    p.p0[3] = 0.55f;   /* threshold on the brightest channel */
+    p.p0[3] = 0.62f;   /* threshold on the brightest channel */
     p.p1[3] = 0.3f;    /* soft knee */
     pass(cmd, g_a, g_copy, g_gfx.target->set, &p, g_bw, g_bh);
     /* 2. blur twice: A -> B (x), B -> A (y), the second round wider */
@@ -165,7 +165,7 @@ void gbh_bloom_world(float split)
     p.p0[1] = 1.0f / (float)g_bh;
     p.p0[2] = 1;
     for (int r = 0; r < 2; r++) {
-        float s = r ? 2.0f : 1.0f;
+        float s = r ? 1.25f : 0.75f;   /* (maintainer 2026-12-02: the flamethrower's glow was too big) */
         p.p1[0] = s; p.p1[1] = 0;
         pass(cmd, g_b, g_copy, g_a->set, &p, g_bw, g_bh);
         p.p1[0] = 0; p.p1[1] = s;
@@ -176,6 +176,6 @@ void gbh_bloom_world(float split)
         return;
     p.p0[2] = 2;
     p.p1[0] = split;
-    p.p1[2] = 0.75f;   /* strength */
+    p.p1[2] = 0.6f;   /* strength */
     pass(cmd, NULL, g_add, g_a->set, &p, g_gfx.tw, g_gfx.th);
 }
