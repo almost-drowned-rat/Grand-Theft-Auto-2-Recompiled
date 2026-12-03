@@ -2365,7 +2365,7 @@ WR_HANDLER(gbh_DrawTile)
             g_tile.w = 1.0f / rhw;
             g_tile.on = 1;
             gta2_bloodtracks_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
-            if (gbh_lighting_enhanced() && !getenv("GTA2_NOAO") && !dev_alt_off("ao"))
+            if (gbh_lighting_enhanced() && getenv("GTA2_AO") && !dev_alt_off("ao"))   /* off: tile squares (maintainer 2026-12-03); dev GTA2_AO=1 */
                 wall_ao((int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
             g_tile.on = 0;
         }
