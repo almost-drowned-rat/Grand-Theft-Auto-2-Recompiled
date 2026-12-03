@@ -74,7 +74,7 @@ vec3 one(uint i, vec3 p, vec3 n)
 void main()
 {
     vec4 t = texture(u_tex, v_uv);
-    if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_ndcx < 0.0)) {   // unlit, or the dev split screen's left half
+    if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_amb.a > 0.995 && v_ndcx < 0.0) || (v_amb.a > 0.985 && v_amb.a < 0.995)) {   // unlit, or the dev split screen's left half
         o_color = t * v_color;
         if (v_base.a > 0.2)   // the port's added flame glow (gbh.c, base alpha 0x40): only the sprite's own texels
             o_color.rgb *= t.a;

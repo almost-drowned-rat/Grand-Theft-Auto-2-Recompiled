@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <SDL3/SDL.h>
 
 static const uint32_t k_vs[] =
 #include "shaders/gbh_vert.spv.h"
@@ -102,6 +103,41 @@ void gta2_fx_draw(void);        /* gta2_fx.c */
 int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c */
 void gbh_haze(const float (*src)[5], int n);
 
+/* dev GTA2_ALT=bloom|ao|shadow: that effect off in every other 15-frame block (dump with DUMP=15: neighbouring
+ * pictures differ only in it) */
+static int dev_alt_off(const char *what)
+{
+    const char *a = getenv("GTA2_ALT");
+    if (a && strcmp(a, what) == 0 && ((g_gfx.frames / 15) & 1))
+        return 1;
+    /* dev GTA2_DEVKEYS=1: F5 bloom, F6 wall AO, F7 shadows, F8 per-pixel light (ORIGINAL colours) on / off */
+    static int on = -1, off[4], prev[4];
+    static uint64_t fr;
+    if (on < 0)
+        on = getenv("GTA2_DEVKEYS") != NULL;
+    if (!on)
+        return 0;
+    if (fr != g_gfx.frames) {
+        fr = g_gfx.frames;
+        const bool *ks = SDL_GetKeyboardState(NULL);
+        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8 };
+        static const char *nm[4] = { "bloom", "ao", "shadow", "light" };
+        for (int i = 0; i < 4; i++) {
+            int d = ks && ks[sc[i]];
+            if (d && !prev[i]) {
+                off[i] ^= 1;
+                wr_log("devkeys: %s %s", nm[i], off[i] ? "OFF" : "on");
+            }
+            prev[i] = d;
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        if (strcmp(what, (const char *[]){ "bloom", "ao", "shadow", "light" }[i]) == 0)
+            return off[i];
+    return 0;
+}
+
+
 void gbh_daynight_world_end(void)
 {
     g_dn = 0;
@@ -117,7 +153,7 @@ void gbh_daynight_world_end(void)
     }
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
-    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
+    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM") && !dev_alt_off("bloom"))
         gbh_bloom_world(g_split ? 0.5f : 0.0f);
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
@@ -1764,8 +1800,15 @@ static void wall_ao(int bx, int by, float wz)
     /* the neighbour west shows its right face, east its left, north its bottom, south its top */
     const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 }, face[4] = { 2, 0, 6, 4 };
     for (int sd = 0; sd < 4; sd++)
-        if (wall_at(bx + dx[sd], by + dy[sd], z, face[sd]))
+        if (wall_at(bx + dx[sd], by + dy[sd], z, face[sd])) {
+            if (getenv("GTA2_AO_LOG") && (g_gfx.frames % 150) == 0) {
+                uint32_t b = map_block(bx + dx[sd], by + dy[sd], z), b2 = map_block(bx + dx[sd], by + dy[sd], z + 1);
+                wr_log("ao: tile %d %d z %d side %d: wall block faces %04X %04X %04X %04X lid %04X slope %02X | above lid %04X faces %04X %04X",
+                       bx, by, z, sd, wr_rd16(b), wr_rd16(b + 2), wr_rd16(b + 4), wr_rd16(b + 6), wr_rd16(b + 8), wr_rd8(b + 0xB),
+                       wr_rd16(b2 + 8), wr_rd16(b2), wr_rd16(b2 + 4));
+            }
             ao_band(bx, by, sd, 0.3f);
+        }
 }
 
 /* ENHANCED LIGHTING: a car's or a person's shading on the ground, drawn just before its lit sprite (maintainer
@@ -1803,7 +1846,7 @@ static void shade_copy(VkDescriptorSet set, const gvert *q, int n, float ox, flo
 
 static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts, int car, int night)
 {
-    if (n != 4 || getenv("GTA2_NOSHADOW"))
+    if (n != 4 || getenv("GTA2_NOSHADOW") || dev_alt_off("shadow"))
         return;
     /* the object's map position and size (its draw carries them, +0x80) */
     float x = 0, y = 0, z = 0, x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
@@ -2003,6 +2046,8 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             lit_amb = 0xFF000000u | (uint32_t)a[2] << 16 | (uint32_t)a[1] << 8 | (uint32_t)a[0];
             if (g_split)
                 lit_amb &= 0xFEFFFFFFu;
+            else if (dev_alt_off("light"))
+                lit_amb = (lit_amb & 0xFFFFFFu) | 0xFC000000u;   /* dev F8: the game's own colours (gbh.frag) */
             else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 4)
                 lit_amb = (lit_amb & 0xFFFFFFu) | 0xF0000000u;
             else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 5)
@@ -2307,7 +2352,7 @@ WR_HANDLER(gbh_DrawTile)
             g_tile.w = 1.0f / rhw;
             g_tile.on = 1;
             gta2_bloodtracks_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
-            if (gbh_lighting_enhanced() && !getenv("GTA2_NOAO"))
+            if (gbh_lighting_enhanced() && !getenv("GTA2_NOAO") && !dev_alt_off("ao"))
                 wall_ao((int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
             g_tile.on = 0;
         }
