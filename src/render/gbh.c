@@ -1090,7 +1090,8 @@ int gbh_port_tex_colours(uint32_t va, uint32_t *fill, uint32_t *edge);
  * 1067..1070 = one 4 x 24 strip in four stages, solid to worn out. Their shape (opaque texels) as a white mask, so
  * the vertex colour paints it; made from the style's pixels at first use, again after a level change. */
 #define SKID_FIRST 1067
-static wr_vk_texture *g_skid[4];
+#define DRIFT_FIRST 1075   /* the skid marks the game draws while a car drifts: 1075..1078 (capture 2026-12-03) */
+static wr_vk_texture *g_skid[12];   /* 0..3 = 1067.., 8..11 = 1075.. */
 static uint32_t g_skid_style;
 
 static wr_vk_texture *skid_tex(int stage)
@@ -1099,7 +1100,7 @@ static wr_vk_texture *skid_tex(int stage)
     if (!st || !wr_mem_valid(st, 0x24))
         return NULL;
     if (st != g_skid_style) {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 12; i++)
             if (g_skid[i]) {
                 wr_vk_texture_destroy(g_skid[i]);
                 g_skid[i] = NULL;
@@ -1108,7 +1109,7 @@ static wr_vk_texture *skid_tex(int stage)
     }
     if (g_skid[stage])
         return g_skid[stage];
-    uint32_t rec = wr_rd32(st + 0x20) + 8u * (uint32_t)(SKID_FIRST + stage);
+    uint32_t rec = wr_rd32(st + 0x20) + 8u * (uint32_t)(stage < 8 ? SKID_FIRST + stage : DRIFT_FIRST + stage - 8);
     if (!wr_mem_valid(rec, 8) || !pipes_init())
         return NULL;
     uint32_t px = wr_rd32(rec), w = wr_rd8(rec + 4), h = wr_rd8(rec + 5);
@@ -2015,7 +2016,7 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     }
     if (quad && t && (flags & 0x8000u) && blend == BLEND_ALPHA && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
         int sp = tex_sprite(t);
-        if (sp >= SKID_FIRST && sp <= SKID_FIRST + 3) {
+        if (sp >= DRIFT_FIRST && sp <= DRIFT_FIRST + 3) {
             /* DRIFT BLOOD (maintainer 2026-12-03): the game's skid mark under a bloody car's wheel in blood - its shape
              * as a white mask, painted with the blood's colour, its light kept */
             float x = 0, y = 0, z = 0;
@@ -2025,7 +2026,7 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                 z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
             }
             uint32_t bc = gta2_bloodtracks_skid(x / (float)n, y / (float)n, z / (float)n);
-            wr_vk_texture *mt = bc ? skid_tex(sp - SKID_FIRST) : NULL;
+            wr_vk_texture *mt = bc ? skid_tex(8 + sp - DRIFT_FIRST) : NULL;   /* its own shape */
             if (mt) {
                 set = mt->set;
                 for (uint32_t i = 0; i < nv; i++) {
