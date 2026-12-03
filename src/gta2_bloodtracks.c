@@ -379,6 +379,18 @@ static uint64_t g_seg_frame = ~0ull;
 
 static int bucket_of(int bx, int by) { return ((bx * 73856093) ^ (by * 19349663)) & (NBUCKET - 1); }
 
+/* (maintainer 2026-12-03: the tracks shone) the pool's reddest colour is a pure red (8D 00 00): with the day's light on
+ * top it turned neon. Dried blood on the road is a dark brownish red: less bright, a little green and blue in it, and
+ * all tracks (tyre tracks and drift marks) take it. 0 stays 0 (no pool drawn yet). */
+static uint32_t blood_tone(uint32_t c)
+{
+    if (!c)
+        return 0;
+    float r = (float)(c & 0xFF);
+    uint32_t R = (uint32_t)(r * 0.62f), G = (uint32_t)(r * 0.09f), B = (uint32_t)(r * 0.07f);
+    return (c & 0xFF000000u) | B << 16 | G << 8 | R;
+}
+
 static void prepare(void)
 {
     g_nseg = 0;
@@ -402,9 +414,9 @@ static void prepare(void)
         g_count--;
     }
     /* (maintainer 2026-12-02) the blood pool's own red, a little darker */
-    uint32_t c = gbh_blood_rgba();
+    uint32_t c = blood_tone(gbh_blood_rgba());
     if (!c)
-        c = 0xFF0A0C8Cu;   /* until a pool was drawn: a dark blood red */
+        c = 0xFF08095Au;   /* until a pool was drawn: a dark blood red */
     for (int k = g_count - 1; k > 0; k--) {
         const pt *b = &g_pts[(g_head - k + NPTS) % NPTS];
         /* the same wheel's previous point (still in the ring: the same track) */
@@ -449,9 +461,9 @@ static bskid g_skid[NSKID];
 
 static uint32_t blood_colour(uint32_t age, float s)
 {
-    uint32_t c = gbh_blood_rgba();
+    uint32_t c = blood_tone(gbh_blood_rgba());
     if (!c)
-        c = 0xFF0A0C8Cu;
+        c = 0xFF08095Au;
     float tint = 1.0f, al = 1.0f;
     if (age >= FRESH_TICKS) {
         float t = (float)(age - FRESH_TICKS) / (float)DRY_TICKS;
@@ -479,7 +491,7 @@ static uint32_t drift_colour(uint32_t age, float s)
     /* darker than the tracks: soaked into the rubber, not a wet line (maintainer 2026-12-03: too bright) */
     uint32_t o = (uint32_t)((float)(c >> 24) * 0.85f) << 24;
     for (int k = 0; k < 3; k++)
-        o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s * 0.5f) << (8 * k);
+        o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s * 0.8f) << (8 * k);
     return o;
 }
 
