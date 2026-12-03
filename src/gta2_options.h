@@ -38,7 +38,8 @@ enum {
     OPT_MINIMAP_X,         /* 0% .. 100% in 2.5% steps: left .. right (maintainer: free position) */
     OPT_MINIMAP_Y,         /* 0% .. 100%: top .. bottom */
     OPT_PAUSE_MAP,         /* OFF / ON: MAP line in the pause menu, the whole district */
-    OPT_NAV_ARROWS,        /* OFF / ON / NEAR TARGET: the game's own arrows */
+    OPT_NAV_ARROWS,        /* OFF / AT PLAYER / NEAR TARGET / ON MINIMAP / BOTH: the game's own arrows */
+    OPT_TUTORIAL_ARROWS,   /* ON / OFF: the first district's arrows to its gangs' first phones (issue #14) */
     OPT_BLIP_MISSIONS,     /* OFF / ON: phones + mission targets */
     OPT_BLIP_PLACES,       /* OFF / ON: churches (save) + garages */
     OPT_BLIP_TOKENS,       /* OFF / ON */

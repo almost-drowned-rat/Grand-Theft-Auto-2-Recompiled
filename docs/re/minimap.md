@@ -153,6 +153,18 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   `sub_00476EA0` → `sub_004CA910` (phone model → colour, gang = `sub_00465350(map, x, y)`, error
   "Placing gang phone when no gang", up to 2 phones per gang+colour in one arrow).
 
+### 2.2b The port's options (2026-12-03)
+
+* **NAVIGATION ARROWS** `minimap_arrows`: OFF / AT PLAYER / NEAR TARGET / **ON MINIMAP** (default) / BOTH.
+  ON MINIMAP skips the game's draw (`sub_004C84C0`) and draws every arrow the game shows (+0x2D) on the
+  minimap: a target inside it as a circle (gang phone arrows not - the phone is drawn), outside as an
+  arrow on the rim pointing to it, a gang's arrow in its gang's colour (name at gang+2; Loonies green, Yakuza blue-violet, Zaibatsu light grey as the sprites 1194-1196), a mission arrow magenta, flashing ones blink.
+  With the MINIMAP off it falls back to AT PLAYER.
+* **TUTORIAL ARROWS** `tutorial_arrows` (issue #14): the first district's three arrows to each gang's
+  first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new
+  game: arrows 0-2, one per gang, visible; the real gang phone arrows 3-11 colour 1-3, hidden). OFF hides
+  exactly those, at the player and on the minimap.
+
 ### 2.3 Drawing and suppression [V]
 
 `sub_004C84C0(mgr)` (thiscall, plain `ret`, only caller **0x004CA4D8** in the HUD draw): for 17 arrows

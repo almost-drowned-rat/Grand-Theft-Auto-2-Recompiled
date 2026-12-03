@@ -85,12 +85,12 @@ static const char *const l_pct[] = {
     "0%", "2.5%", "5%", "7.5%", "10%", "12.5%", "15%", "17.5%", "20%", "22.5%", "25%", "27.5%", "30%", "32.5%",
     "35%", "37.5%", "40%", "42.5%", "45%", "47.5%", "50%", "52.5%", "55%", "57.5%", "60%", "62.5%", "65%", "67.5%",
     "70%", "72.5%", "75%", "77.5%", "80%", "82.5%", "85%", "87.5%", "90%", "92.5%", "95%", "97.5%", "100%" };
-static const char *const v_arrows[] = { "0", "1", "near" };
+static const char *const v_arrows[] = { "0", "1", "near", "map", "both" };
 /* 0.6X / 0.8X closer (issue #13): MANUAL CAMERA's fixed height makes 1.0X higher than the game's own view; 0.6X
  * is about the original on foot. Index CAM_DIST_1X = 1.0X (gta2_options.h). */
 static const char *const v_camdist[] = { "0.6", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
-static const char *const l_arrows[] = { "OFF", "ON", "NEAR TARGET" };
+static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
 static const char *const v_dpreset[] = { "1", "2", "3", "custom" };   /* DAY / NIGHT > PRESET */
 static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
@@ -286,7 +286,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP_X]      = { "POSITION X", "minimap_x", 41, v_pct, l_pct, 1, apply_nothing },
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },
     [OPT_PAUSE_MAP]      = { "PAUSE MAP", "minimap_pause_map", 2, v_onoff, l_onoff, 1, apply_nothing },
-    [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 3, v_arrows, l_arrows, 1, apply_nothing },
+    [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
+    [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */
     [OPT_BLIP_MISSIONS]  = { "MISSIONS", "minimap_missions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_BLIP_PLACES]    = { "CHURCHES + GARAGES", "minimap_places", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* TOKENS, POWER-UPS, KILL FRENZY, POLICE off by default (maintainer's own settings, 2026-11-27) */

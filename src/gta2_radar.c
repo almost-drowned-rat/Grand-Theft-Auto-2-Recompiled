@@ -256,6 +256,41 @@ static void add_blip(float x, float y, float z, int shape, uint32_t colour, int 
         g_blips[g_nblips++] = (blip){ x, y, z, shape, colour, edge, size };
 }
 
+/* NAVIGATION ARROWS (maintainer 2026-12-03): AT PLAYER / NEAR TARGET = the game's own around the player, ON MINIMAP =
+ * on the minimap's rim instead (the default; with the MINIMAP off at the player), BOTH, OFF = none anywhere */
+enum { NAV_OFF, NAV_PLAYER, NAV_NEAR, NAV_MAP, NAV_BOTH };
+static int nav_on_map(void)
+{
+    int m = opt_get(OPT_NAV_ARROWS);
+    return (m == NAV_MAP || m == NAV_BOTH) && opt_get(OPT_MINIMAP);
+}
+
+/* a gang arrow's colour as the game draws it (user sprites 1194..1196, capture 2026-12-02: Loonies green, Yakuza
+ * blue-violet, Zaibatsu light grey); the gang's name is at gang+2 (logged 2026-12-03). The later districts' gangs
+ * from their usual colours (not checked against the sprites yet). */
+static uint32_t gang_colour(uint32_t g)
+{
+    char n[16] = { 0 };
+    for (int k = 0; k < 15 && wr_mem_valid(g + 2u + (uint32_t)k, 1); k++)
+        n[k] = (char)wr_rd8(g + 2u + (uint32_t)k);
+    if (strstr(n, "loonie")) return RGB(90, 220, 90);
+    if (strstr(n, "yakuza")) return RGB(140, 140, 255);
+    if (strstr(n, "zaibatsu")) return RGB(225, 225, 225);
+    if (strstr(n, "redneck")) return RGB(225, 140, 60);
+    if (strstr(n, "russian")) return RGB(235, 60, 60);
+    if (strstr(n, "krishna")) return RGB(255, 165, 40);
+    if (strstr(n, "srs") || strstr(n, "scien")) return RGB(240, 240, 110);
+    return C_MISSION;
+}
+
+/* issue #14: the first district's arrows to each gang's first phone (a gang arrow of the script colour 4 at a kept
+ * coordinate - the phone being answered, docs/re/minimap.md 2.1; logged 2026-12-03: three, one per gang) */
+static int arrow_hidden_tutorial(uint32_t a)
+{
+    return !opt_get(OPT_TUTORIAL_ARROWS) && wr_rd32(a + 0x28) && wr_rd32(a + 0x20) == 4;
+}
+
+
 /* churches: the level script's command 0x1B6 (trigger rect centre at cmd+0x0C / +0x10), read once per script */
 static float g_church[16][2];
 static int g_nchurch;
@@ -447,17 +482,48 @@ static void collect_blips(float pz)
     }
     /* mission targets: the game's own script arrows (gang arrows point at the phones drawn above) */
     uint32_t hud = wr_rd32(HUD_PTR);
-    if (missions && hud && wr_mem_valid(hud + ARROW_MGR, ARROW_N_GAME * ARROW_SIZE))
+    /* NAVIGATION ARROWS ON MINIMAP: every arrow the game shows - outside the map as an arrow on its rim (draw_blips);
+     * gang phone arrows only there (in the map the phones are drawn above) */
+    int on_map = nav_on_map(), nav = opt_get(OPT_NAV_ARROWS) != NAV_OFF;
+    if ((missions || on_map) && nav && hud && wr_mem_valid(hud + ARROW_MGR, ARROW_N_GAME * ARROW_SIZE))
         for (int i = 0; i < ARROW_N_GAME; i++) {
             uint32_t a = hud + ARROW_MGR + (uint32_t)i * ARROW_SIZE;
-            if (!wr_rd8(a + 0x2E) || !wr_rd8(a + 0x2D) || wr_rd32(a + 0x28))
+            if (!wr_rd8(a + 0x2E) || !wr_rd8(a + 0x2D) || arrow_hidden_tutorial(a))
+                continue;
+            uint32_t col = wr_rd32(a + 0x20), gang = wr_rd32(a + 0x28);
+            int phone = gang && col >= 1 && col <= 3;
+            if (phone && !on_map)
                 continue;
             uint32_t t = wr_rd32(a + 0x78);
             if (!t || !wr_mem_valid(t, 0x24) || !wr_rd32(t + 0x10))
                 continue;
-            add_blip(q14(wr_rd32(t + 0x14)), q14(wr_rd32(t + 0x18)), q14(wr_rd32(t + 0x1C)), SH_CIRCLE, C_MISSION,
-                     1, 1.35f);
+            uint32_t c = gang ? gang_colour(gang) : C_MISSION;   /* a gang's arrow in its colour, as the game's */
+            if (col == 5 && (wr_time_ms() / 300u) % 2u)
+                c = 0xFFFFFFFFu;   /* flashing */
+            add_blip(q14(wr_rd32(t + 0x14)), q14(wr_rd32(t + 0x18)), q14(wr_rd32(t + 0x1C)), SH_CIRCLE, c,
+                     phone ? 2 : 1, 1.35f);
         }
+}
+
+static int arrow_ready(void);
+static wr_vk_texture *g_arrow;
+#define ARROW_N  64      /* turns: 8 x 8 in a 384 x 384 texture */
+/* NAVIGATION ARROWS ON MINIMAP: a target outside the map as an arrow on the rim, pointing to it, in its colour */
+static int rim_arrow(const view *v, const blip *b, float d)
+{
+    if (!arrow_ready())
+        return 0;
+    float dx = b->x - v->cx, dy = b->y - v->cy, l = sqrtf(dx * dx + dy * dy);
+    if (!(l > 1e-3f))
+        return 0;
+    float h = v->s / 2 - d * 0.55f, k = h / fmaxf(fabsf(dx / l), fabsf(dy / l));   /* to the square's rim */
+    float sx = v->x + v->s / 2 + dx / l * k, sy = v->y + v->s / 2 + dy / l * k;
+    float t = atan2f(dx, -dy) / 6.2831853f;   /* clockwise from north */
+    t -= floorf(t);
+    int n = (int)lroundf(t * ARROW_N) % ARROW_N;
+    float u0 = (float)(n % 8) / 8.0f, v0 = (float)(n / 8) / 8.0f, a = d * 1.1f;
+    gbh_port_atlas_quad(g_arrow, sx - a / 2, sy - a / 2, a, a, u0, v0, u0 + 0.125f, v0 + 0.125f, b->colour, 0);
+    return 1;
 }
 
 static void draw_blips(const view *v, float pz)
@@ -469,11 +535,15 @@ static void draw_blips(const view *v, float pz)
     for (int pass = 0; pass < 2; pass++)   /* pickups first, mission targets on top */
         for (int i = 0; i < g_nblips; i++) {
             const blip *b = &g_blips[i];
-            if (b->keep_on_edge != pass)
+            if ((b->keep_on_edge != 0) != pass)
                 continue;
             float sx, sy;
             int in = to_screen(v, b->x, b->y, &sx, &sy);
             float d = base * b->size;
+            if (in && b->keep_on_edge == 2)
+                continue;   /* only on the rim (a gang phone arrow: the phone itself is drawn) */
+            if (!in && b->keep_on_edge && nav_on_map() && rim_arrow(v, b, d))
+                continue;
             if (!in) {
                 if (!b->keep_on_edge)
                     continue;
@@ -501,13 +571,25 @@ static void draw_blips(const view *v, float pz)
 uint32_t gta2_radar_arrows_hide(uint32_t mgr)
 {
     int mode = opt_get(OPT_NAV_ARROWS);
-    if (mode == 0)
+    if (mode == NAV_MAP && !opt_get(OPT_MINIMAP))
+        mode = NAV_PLAYER;
+    if (mode == NAV_OFF || mode == NAV_MAP)
         return 0xFFFFFFFFu;
-    if (mode == 1)
+    if (!wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
         return 0;
-    uint32_t ped = gta2_player_ped(), hidden = 0;
-    if (!ped || !wr_mem_valid(ped, 0x1B8) || !wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
-        return 0;
+    uint32_t hidden = 0;
+    for (int i = 0; i < ARROW_N_GAME; i++) {
+        uint32_t a = mgr + (uint32_t)i * ARROW_SIZE;
+        if (wr_rd8(a + 0x2D) && arrow_hidden_tutorial(a)) {
+            wr_wr8(a + 0x2D, 0);
+            hidden |= 1u << i;
+        }
+    }
+    if (mode != NAV_NEAR)
+        return hidden;
+    uint32_t ped = gta2_player_ped();
+    if (!ped || !wr_mem_valid(ped, 0x1B8))
+        return hidden;
     float px = q14(wr_rd32(ped + 0x1AC)), py = q14(wr_rd32(ped + 0x1B0));
     uint32_t car = wr_rd32(ped + 0x16C);
     if (car && wr_mem_valid(car, 0x54)) {
@@ -540,9 +622,7 @@ void gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden)
 /* ---- the player's arrow: drawn here once, ARROW_N turns side by side in one texture ----------- */
 
 #define ARROW_PX 48      /* one turn's square */
-#define ARROW_N  64      /* turns: 8 x 8 in a 384 x 384 texture */
 #define ARROW_SS 4       /* supersampling per axis */
-static wr_vk_texture *g_arrow;
 
 static int in_tri(float x, float y, const float *t)   /* t: 3 points */
 {
