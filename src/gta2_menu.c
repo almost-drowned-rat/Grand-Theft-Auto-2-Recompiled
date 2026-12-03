@@ -70,8 +70,8 @@ enum { SND_UP = 1, SND_DOWN = 2, SND_VALUE = 3, SND_SELECT = 5, SND_BACK = 6 };
 
 enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, VP_EXIT, VP_PAUSE, VP_QUIT, VP_RESTART,
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
-       VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA, VP_COUNT };
-enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
+       VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA, VP_BINDSEL, VP_COUNT };
+enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_BINDCOL /* BINDING 1 / 2 of one function (VP_BINDSEL) */, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
        L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */ };
 enum { ACT_UNLOCK_AREAS = 1, ACT_RESTART_NOW, ACT_RESTART_LATER, ACT_EXIT_NO, ACT_EXIT_YES, ACT_RESUME, ACT_QUIT_YES,
@@ -164,6 +164,11 @@ static const mline l_daynight[] = {
     { NULL, L_OPT, OPT_SUNRISE_SECS },
 };
 static const mline l_padview[] = { { "VIEW", L_PADVIEW, 0 } };
+/* A on a CUSTOM MAPPING line (maintainer 2026-12-03): the function's two bindings, A sets the chosen one, Y puts its
+ * default back - a second binding only shows on the mapping page once there is one */
+static const mline l_bindsel[] = { { "BINDING 1", L_BINDCOL, 0 }, { "BINDING 2", L_BINDCOL, 1 } };
+static char g_bindsel_title[48];
+static int g_bindsel_fn = -1;
 static int g_pv_car;   /* CONTROLLER LAYOUT shows IN A CAR */
 static mline l_overview[32];
 /* CUSTOM MAPPING (as option-p): DEVICE on top, then every function and its
@@ -263,6 +268,7 @@ static mpage g_pages[VP_COUNT] = {
     [VP_SPRINTBAR] = { "SPRINT", VP_GAMEPLAY, l_sprintbar, (int)(sizeof l_sprintbar / sizeof l_sprintbar[0]) },
     [VP_DAYNIGHT] = { "DAY / NIGHT", VP_GAMEPLAY, l_daynight, (int)(sizeof l_daynight / sizeof l_daynight[0]) },
     [VP_CAMERA]  = { "CAMERA", VP_GAMEPLAY, l_camera, (int)(sizeof l_camera / sizeof l_camera[0]) },
+    [VP_BINDSEL] = { g_bindsel_title, VP_MAPPING, l_bindsel, 2 },
     [VP_GORE]    = { "GORE", VP_GAMEPLAY, l_gore, (int)(sizeof l_gore / sizeof l_gore[0]) },
     [VP_PADVIEW] = { "CONTROLLER LAYOUT", VP_CONTROLS, l_padview, 1 },
     [VP_OVERVIEW] = { "CONTROL OVERVIEW", VP_CONTROLS, l_overview, 0 },
@@ -506,10 +512,9 @@ static void line_value(const mline *l, char *v, size_t cap)
             gta2_overview_value(l->arg, v, cap);
         break;
     case L_BIND: {
-        /* two bindings per function (maintainer 2026-12-03): "FIRST / SECOND"; on the cursor's line the one LEFT /
-         * RIGHT chose is in [ ] - A sets it, Y puts its default back */
+        /* two bindings per function (maintainer 2026-12-03): the second only when there is one */
         char b[2][48];
-        int col = gta2_bind_column_get(), cur = l == &g_pages[g_vp].l[g_cur];
+        int col = gta2_bind_column_get();
         for (int k = 0; k < 2; k++) {
             if (g_wait == l->arg && k == col && g_wait_first >= 0)
                 snprintf(b[k], sizeof b[k], "%s + ?", wr_pad_control_name(g_wait_first));
@@ -518,12 +523,15 @@ static void line_value(const mline *l, char *v, size_t cap)
             else
                 gta2_bind_value(g_map_keyboard, l->arg, k, b[k], sizeof b[k]);
         }
-        if (cur)
-            snprintf(v, cap, col ? "%s / [%s]" : "[%s] / %s", b[0], b[1]);
-        else
+        if (strcmp(b[1], "-"))
             snprintf(v, cap, "%s / %s", b[0], b[1]);
+        else
+            snprintf(v, cap, "%s", b[0]);
         break;
     }
+    case L_BINDCOL:
+        gta2_bind_value(g_map_keyboard, g_bindsel_fn, l->arg, v, cap);
+        break;
     default: break;
     }
 }
@@ -756,8 +764,13 @@ static void page_defaults(X86Ctx *ctx)
     case L_VOL: vol_set(ctx, l->arg, 127); break;
     case L_CHEAT: if (cheat_on(l->arg) != g_cheats[l->arg].def) cheat_set(l->arg, g_cheats[l->arg].def); break;
     case L_SHPARAM: gta2_shader_param_reset(l->arg); break;   /* Y: the preset's value */
-    case L_BIND:   /* this function's default button / key (the one that had it gets this one's, as a binding does) */
-        gta2_bind_default_one(g_map_keyboard, l->arg);
+    case L_BIND:   /* this function's default buttons / keys (the one that had one gets this one's, as a binding does) */
+    case L_BINDCOL:   /* the chosen binding only */
+        for (int k = 0; k < 2; k++)
+            if (l->kind == L_BIND || k == l->arg) {
+                gta2_bind_column(k);
+                gta2_bind_default_one(g_map_keyboard, l->kind == L_BIND ? l->arg : g_bindsel_fn);
+            }
         if (g_map_keyboard)
             wr_call_guest(ctx, FN_READ_CONTROLS, 0, NULL);
         break;
@@ -1093,8 +1106,15 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
                 go_back(ctx, f);   /* chosen: back to SHADERS */
             }
             wr_wr32(FE_SOUND, SND_SELECT);
-        } else if (l->kind == L_BIND) {
-            g_wait = l->arg;
+        } else if (l->kind == L_BIND) {   /* BINDING 1 / BINDING 2 first */
+            g_bindsel_fn = l->arg;
+            snprintf(g_bindsel_title, sizeof g_bindsel_title, "%s", gta2_bind_label(g_map_keyboard, l->arg));
+            open_vpage(VP_BINDSEL);
+            wr_wr32(FE_SOUND, SND_SELECT);
+        } else if (l->kind == L_BINDCOL) {   /* back on the mapping line, waiting for the press */
+            gta2_bind_column(l->arg);
+            go_back(ctx, f);
+            g_wait = g_bindsel_fn;
             g_wait_first = -1;
             g_wait_t0 = wr_time_ms();
             g_wait_pad_base = wr_pad_controls();
@@ -1142,9 +1162,6 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
         g_cur += right ? 5 : -5;   /* five at a time (maintainer 2026-11-26) */
         if (g_cur >= pg->n) g_cur = pg->n - 1;
         if (g_cur < 0) g_cur = 0;
-        wr_wr32(FE_SOUND, right ? SND_DOWN : SND_UP);
-    } else if ((left || right) && l->kind == L_BIND) {
-        gta2_bind_column(right ? 1 : 0);   /* the first / second binding */
         wr_wr32(FE_SOUND, right ? SND_DOWN : SND_UP);
     } else if (left || right) {
         change(ctx, l, right ? 1 : -1);
