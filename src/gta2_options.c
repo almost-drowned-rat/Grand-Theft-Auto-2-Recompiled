@@ -90,6 +90,8 @@ static const char *const v_arrows[] = { "0", "1", "near", "map", "both" };
  * is about the original on foot. Index CAM_DIST_1X = 1.0X (gta2_options.h). */
 static const char *const v_camdist[] = { "0.6", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
+static const char *const v_pback[] = { "dark", "clear" };   /* BORDER dropped (maintainer 2026-12-03) */
+static const char *const l_pback[] = { "DARK", "CLEAR" };
 static const char *const v_shape[] = { "square", "round" };
 static const char *const l_shape[] = { "SQUARE", "ROUND" };
 static const char *const v_aplace[] = { "rim", "distance" };
@@ -286,22 +288,25 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP]        = { "MINIMAP", "minimap", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MINIMAP_SIZE]   = { "SIZE", "minimap_size", 3, v_size, l_size, 0, apply_nothing },   /* SMALL (maintainer) */
     [OPT_MINIMAP_ZOOM]   = { "ZOOM", "minimap_zoom", 3, v_zoom, l_zoom, 0, apply_nothing },   /* NEAR */
-    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 2, v_shape, l_shape, 0, apply_nothing },   /* 2026-12-03 */
+    /* ROUND by default (maintainer 2026-12-03: "rund für minimap ist eigentlich standard") */
+    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 2, v_shape, l_shape, 1, apply_nothing },
     /* defaults = the maintainer's own settings (2026-11-27): 2.5 % from the left, 97.5 % down */
     [OPT_MINIMAP_X]      = { "POSITION X", "minimap_x", 41, v_pct, l_pct, 1, apply_nothing },
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },
     [OPT_PAUSE_MAP]      = { "PAUSE MAP", "minimap_pause_map", 2, v_onoff, l_onoff, 1, apply_nothing },
+    /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
+    [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 2, v_pback, l_pback, 1, apply_nothing },   /* CLEAR (maintainer 2026-12-03) */
     [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
     [OPT_ARROW_PLACE]    = { "MINIMAP ARROWS", "minimap_arrow_place", 2, v_aplace, l_aplace, 0, apply_nothing },
     [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */
     [OPT_BLIP_MISSIONS]  = { "MISSIONS", "minimap_missions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_BLIP_PLACES]    = { "CHURCHES + GARAGES", "minimap_places", 2, v_onoff, l_onoff, 1, apply_nothing },
-    /* TOKENS, POWER-UPS, KILL FRENZY, POLICE off by default (maintainer's own settings, 2026-11-27) */
-    [OPT_BLIP_TOKENS]    = { "TOKENS", "minimap_tokens", 2, v_onoff, l_onoff, 0, apply_nothing },
-    [OPT_BLIP_WEAPONS]   = { "WEAPONS", "minimap_weapons", 2, v_onoff, l_onoff, 0, apply_nothing },
-    [OPT_BLIP_BONUSES]   = { "POWER-UPS", "minimap_powerups", 2, v_onoff, l_onoff, 0, apply_nothing },
-    [OPT_BLIP_FRENZY]    = { "KILL FRENZY", "minimap_frenzy", 2, v_onoff, l_onoff, 0, apply_nothing },
-    [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 0, apply_nothing },
+    /* all symbols on by default (maintainer 2026-12-03: "players can switch them off if they like") */
+    [OPT_BLIP_TOKENS]    = { "TOKENS", "minimap_tokens", 2, v_onoff, l_onoff, 1, apply_nothing },
+    [OPT_BLIP_WEAPONS]   = { "WEAPONS", "minimap_weapons", 2, v_onoff, l_onoff, 1, apply_nothing },
+    [OPT_BLIP_BONUSES]   = { "POWER-UPS", "minimap_powerups", 2, v_onoff, l_onoff, 1, apply_nothing },
+    [OPT_BLIP_FRENZY]    = { "KILL FRENZY", "minimap_frenzy", 2, v_onoff, l_onoff, 1, apply_nothing },
+    [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
     [OPT_DAY_PRESET]     = { "PRESET", "day_preset", 4, v_dpreset, l_dpreset, 0, apply_day_preset },

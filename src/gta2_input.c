@@ -30,7 +30,9 @@ enum { ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_ATTACK, ACT_ENTER, ACT_JUMP, A
         * going round at the end - one button reaches every step */
        ACT_CAMERA, ACT_ZOOM_IN, ACT_ZOOM_OUT,
        /* ANALOGUE: attack with the weapon put away (gta2_punch_pressed) */
-       ACT_PUNCH };
+       ACT_PUNCH,
+       /* OPEN MAP (maintainer 2026-12-03): the pause menu's MAP page at once; read by the port (gta2_map_key_pressed) */
+       ACT_MAP };
 
 static const uint8_t k_default_dik[ACT_N] = { 0xC8, 0xD0, 0xCB, 0xCD, 0x1D, 0x1C, 0x39, 0x2C, 0x2D, 0x0F, 0x38, 0x36 };
 
@@ -137,6 +139,7 @@ enum { MF_SPRINT, MF_ATTACK, MF_JUMP, MF_ENTER, MF_PREV, MF_NEXT, MF_SP1, MF_SP2
        /* 2026-12-03 (maintainer): the camera in a car apart (L2 brakes there), and walking / steering by direction, so
         * every function is free to map; appended - the saved numbers of the slots before stay */
        MC_CAMERA, MF_WALK_UP, MF_WALK_DOWN, MF_WALK_LEFT, MF_WALK_RIGHT, MC_STEER_LEFT, MC_STEER_RIGHT,
+       MK_MAP,   /* OPEN MAP (maintainer 2026-12-03), on no button at first; appended */
        MS_N };
 #define MS_N_OLD 25   /* MS_N before 2026-12-03: KEYBOARD's own slots (KM_*) were stored after it */
 /* a binding of "the right stick, any direction" (MODERN's car ATTACK, issue #12 / PR #7): beside WR_PAD_N, below
@@ -179,6 +182,7 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MF_WALK_RIGHT] = { "WALK RIGHT", WR_PAD_LEFT_STICK_RIGHT, CTX_FOOT, ACT_RIGHT },
     [MC_STEER_LEFT] = { "STEER LEFT", WR_PAD_LEFT_STICK_LEFT, CTX_CAR, ACT_LEFT },
     [MC_STEER_RIGHT] = { "STEER RIGHT", WR_PAD_LEFT_STICK_RIGHT, CTX_CAR, ACT_RIGHT },
+    [MK_MAP] = { "OPEN MAP", -1, CTX_FOOT | CTX_CAR, ACT_MAP },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -534,7 +538,8 @@ const char *gta2_bind_label(int keyboard, int i)
     return i >= 0 && i < KB_N ? k_fn[kb_fn(i)].label : "";
 }
 
-static int is_cam_act(int a) { return a == ACT_CAMERA || a == ACT_ZOOM_IN || a == ACT_ZOOM_OUT; }
+/* the camera and OPEN MAP: read by the port, none by default (settings key_cam_<n>, n = act - ACT_CAMERA) */
+static int is_cam_act(int a) { return a == ACT_CAMERA || a == ACT_ZOOM_IN || a == ACT_ZOOM_OUT || a == ACT_MAP; }
 
 /* ---- CUSTOM MAPPING's lines in groups with a heading and an empty line between (maintainer 2026-11-27):
  * a row is a heading (head != NULL; "" = the empty line) or a binding index of gta2_bind_label / _value */
@@ -547,7 +552,8 @@ static const bind_row k_rows_modern[] = {
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
     B(MC_PREV), B(MC_NEXT), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
-    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT),
+    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
+    H("GAME"), B(MK_MAP),
 };
 static const bind_row k_rows_kmodern[] = {   /* KEYBOARD CUSTOM (kslot) */
     H("ON FOOT"), B(KM_UP), B(KM_DOWN), B(KM_LEFT), B(KM_RIGHT),
@@ -556,7 +562,7 @@ static const bind_row k_rows_kmodern[] = {   /* KEYBOARD CUSTOM (kslot) */
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
     B(MC_PREV), B(MC_NEXT), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
     H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
-    H("GAME"), B(KM_MENU),
+    H("GAME"), B(KM_MENU), B(MK_MAP),
 };
 static const bind_row k_rows_keys[] = {     /* keyboard lines (kb_fn) */
     H("MOVE"), B(0), B(1), B(2), B(3), H(""),
@@ -1121,6 +1127,20 @@ void gta2_camera_keys(void)
         opt_set(id, c);
 }
 
+/* OPEN MAP pressed (once per press; maintainer 2026-12-03): its button under CUSTOM, its key under KEYBOARD CUSTOM.
+ * Called every tick of the pause menu's step, open or not, so a press held over the menu is not counted twice. */
+int gta2_map_key_pressed(void)
+{
+    static int was = 1;
+    uint8_t kb[256];
+    wr_keys_keyboard_dik(kb);
+    uint8_t key = key_of(ACT_MAP);
+    int down = (key && (kb[key] & 0x80)) || (SCHEME_SLOTS() && slot_down(MK_MAP)) || (kb_custom() && kdown(kb, MK_MAP));
+    int edge = down && !was;
+    was = down;
+    return edge;
+}
+
 /* SPRINT held (GAMEPLAY SPRINT on): MODERN A, CLASSIC L3, CUSTOM its binding;
  * on the keyboard its key (Left Shift by default). */
 int gta2_sprint_pressed(void)
@@ -1490,6 +1510,7 @@ static const ov_row k_ov[] = {
     { "CAMERA IN A CAR", "-", "X", ACT_CAMERA, "-", MC_CAMERA + 1 },
     { "ZOOM IN", "-", "-", ACT_ZOOM_IN, "-", MK_ZIN + 1 },
     { "ZOOM OUT", "-", "-", ACT_ZOOM_OUT, "-", MK_ZOUT + 1 },
+    { "OPEN MAP", "-", "-", ACT_MAP, "-", MK_MAP + 1 },
 };
 
 /* a camera row's controller button and key under the schemes in use ("-" for none) */

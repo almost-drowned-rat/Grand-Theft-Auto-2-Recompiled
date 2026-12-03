@@ -27,6 +27,10 @@ extern "C" {
 #define GTA2MOD_API_VERSION 1
 #define GTA2MOD_ENTRY "gta2mod_entry"
 
+/* gta2mod_renderer.fx_light kinds */
+#define GTA2MOD_FX_FIRE 0          /* flames (a burning person): flickering */
+#define GTA2MOD_FX_EMBER 1         /* a glowing ember */
+
 /* A line on the mod's own page under RECOMP OPTIONS > MODS: a list of choices, stored in saves/settings.ini
  * under key. Keys are the mod's own: start them with the mod's folder name or another prefix of its own. */
 typedef struct gta2mod_option {
@@ -105,6 +109,16 @@ typedef struct gta2mod_renderer {
     void  (*port_atlas_quad)(void *atlas, float x, float y, float w, float h, float u0, float v0, float u1,
                              float v1, uint32_t rgba, int additive);
     void  (*port_image)(const uint32_t *rgba, uint32_t iw, uint32_t ih, float x, float y, float w, float h);
+    void  (*port_atlas_free)(void *atlas);         /* one from port_atlas_create (the minimap of the last level) */
+    /* the port's own world effects (ENHANCEMENTS: GORE, ENHANCED LIGHTING), in map coordinates (blocks: x east,
+     * y south, z up), for this frame only; rgba: R in the low byte */
+    void (*fx_light)(float x, float y, float z, float r, float g, float b, float radius, int kind); /* kind: FX_* */
+    void (*fx_ground_strip)(float ax, float ay, float az, float bx, float by, float bz, float width, float v0,
+                            float v1, int stage, uint32_t rgba);   /* a bloody tyre track: skid sprite 1067+stage */
+    void (*fx_puff)(float x, float y, float z, float size, float rot, uint32_t rgba);   /* smoke, alpha blended */
+    void (*fx_streak)(float ax, float ay, float az, float bx, float by, float bz, float width, uint32_t rgba); /* added */
+    /* F12: the frame as the player sees it to a .png at path; 1 = written */
+    int (*screenshot)(const char *path);
     int max_fps;                  /* the FRAME RATE it draws at most (RTX Remix: 30); 0 = any */
 } gta2mod_renderer;
 

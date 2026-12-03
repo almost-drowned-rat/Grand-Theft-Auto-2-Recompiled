@@ -71,6 +71,13 @@ static int g_npool;
 static float g_car_prev[CAR_N][2];
 static uint32_t g_car_prev_tick[CAR_N];
 static uint32_t g_car_from[CAR_N], g_car_from_tick[CAR_N];   /* the pool (index + 1) each car took blood from, when */
+/* each car's way over the last ~2 s (a place every 2 ticks): the pool comes when the person lies still, a fast car
+ * (the player's, maintainer 2026-12-03: "no tracks with my car") is past it by then - it took the blood on the way */
+#define HIST 32
+#define HIST_TICKS 75
+static float g_hist[CAR_N][HIST][2];
+static uint32_t g_hist_tick[CAR_N][HIST];
+static uint8_t g_hist_pos[CAR_N];
 static uint32_t g_rng = 0x2545F491u;
 
 static float rnd01(void)
@@ -188,6 +195,11 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     int trail = chance > 0.0f && rnd01() < chance;
     if (!trail)   /* (DRIFT is rolled on its own where the marks are made: gta2_bloodtracks_skid) */
         return;
+    static int logged;
+    if (mine && logged < 10) {
+        logged++;
+        wr_log("blood tracks: your car %08X, %.0f %% fresh", car, fresh * 100.0f);
+    }
     t->car = car;
     t->hit[0] = hx;
     t->hit[1] = hy;
@@ -265,13 +277,30 @@ void gta2_bloodtracks_pool(float x, float y, float z)
             continue;
         float dx = x - p.cx, dy = y - p.cy;
         float along = dx * p.fx + dy * p.fy, across = dx * p.sx + dy * p.sy;
-        if (fabsf(along) > p.half_len + 0.2f || fabsf(across) > p.half_w + 0.15f)
+        int on = fabsf(along) <= p.half_len + 0.2f && fabsf(across) <= p.half_w + 0.15f;
+        if (on) {
+            if (g_ticks - g_car_prev_tick[ci] > 3)
+                continue;   /* not seen a moment ago: no speed known */
+            float mx = p.cx - g_car_prev[ci][0], my = p.cy - g_car_prev[ci][1];
+            if (mx * mx + my * my < 0.0004f)
+                continue;   /* standing: a person shot next to it, not run over */
+        } else if (g_ticks - g_pool[k].born <= 2) {
+            /* a new pool behind it: did it drive over that place in the last ~2.5 s, and on since? */
+            int past = 0;
+            for (int h = 0; h < HIST && !past; h++) {
+                if (!g_hist_tick[ci][h] || g_ticks - g_hist_tick[ci][h] > HIST_TICKS)
+                    continue;
+                float hx = x - g_hist[ci][h][0], hy = y - g_hist[ci][h][1];
+                float gx = p.cx - g_hist[ci][h][0], gy = p.cy - g_hist[ci][h][1];
+                /* under it then (its heading now: a car seldom turns much in that time), and moved on since */
+                past = fabsf(hx * p.fx + hy * p.fy) <= p.half_len + 0.2f && fabsf(hx * p.sx + hy * p.sy) <= p.half_w + 0.2f &&
+                       gx * gx + gy * gy > 0.04f;
+            }
+            if (!past)
+                continue;
+        } else {
             continue;
-        if (g_ticks - g_car_prev_tick[ci] > 3)
-            continue;   /* not seen a moment ago: no speed known */
-        float mx = p.cx - g_car_prev[ci][0], my = p.cy - g_car_prev[ci][1];
-        if (mx * mx + my * my < 0.0004f)
-            continue;   /* standing: a person shot next to it, not run over */
+        }
         uint32_t key = (uint32_t)k + 1u;
         if (g_car_from[ci] == key && g_ticks - g_car_from_tick[ci] < 90)
             continue;   /* this pool's blood is already on its tyres */
@@ -308,6 +337,10 @@ static void cars_remember(void)
             g_car_prev[ci][0] = q14(wr_rd32(spr + 0x14));
             g_car_prev[ci][1] = q14(wr_rd32(spr + 0x18));
             g_car_prev_tick[ci] = g_ticks;
+            int h = g_hist_pos[ci] = (uint8_t)((g_hist_pos[ci] + 1) % HIST);
+            g_hist[ci][h][0] = g_car_prev[ci][0];
+            g_hist[ci][h][1] = g_car_prev[ci][1];
+            g_hist_tick[ci][h] = g_ticks;
         }
     }
 }

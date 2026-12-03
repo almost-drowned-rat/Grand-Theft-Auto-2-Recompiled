@@ -114,7 +114,7 @@ void gbh_daynight_world_end(void)
     /* ENHANCED LIGHTING: the car fires' smoke, embers and sparks over the world, under the glow */
     if (gbh_lighting_enhanced() && g_fit_frame == g_gfx.frames && fit_solve()) {
         gta2_carfire_draw();
-        {   /* the fires shimmer (the picture under the smoke, embers on top) */
+        if (!g_mod_r) {   /* the fires shimmer (the picture under the smoke, embers on top); a renderer mod: its own */
             float hz[24][5];
             int nh = gta2_carfire_haze(hz, 24);
             gbh_haze((const float (*)[5])hz, nh);
@@ -122,8 +122,9 @@ void gbh_daynight_world_end(void)
         gta2_fx_draw();   /* embers over the smoke */
     }
     g_dn_end_frame = g_gfx.frames;
-    /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
-    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
+    /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only); a renderer mod
+     * has its own */
+    if (!g_mod_r && gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
         gbh_bloom_world(g_split ? 0.5f : 0.0f, g_dark);
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
@@ -299,6 +300,7 @@ static int pipes_init(void)
 }
 
 extern float g_port_quad_scale, g_port_quad_tint, g_port_quad_alpha;
+extern uint32_t g_gta2_object_drawing;   /* gta2_manual.c sub_004BE060: the sprite object being drawn, or 0 */
 
 /* ---- batching --------------------------------------------------------------------------------- */
 
@@ -1191,6 +1193,11 @@ static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
 void gbh_ground_strip(float ax, float ay, float az, float bx, float by, float bz, float w, float v0, float v1,
                       int stage, uint32_t rgba)
 {
+    if (g_mod_r) {   /* a renderer mod draws it in its world */
+        if (g_mod_r->fx_ground_strip)
+            g_mod_r->fx_ground_strip(ax, ay, az, bx, by, bz, w, v0, v1, stage < 0 ? 0 : stage > 3 ? 3 : stage, rgba);
+        return;
+    }
     wr_vk_texture *t = skid_tex(stage < 0 ? 0 : stage > 3 ? 3 : stage);
     if (!t || (!g_tile.on && g_fit_ok <= 0))
         return;
@@ -1261,6 +1268,11 @@ static wr_vk_texture *puff_tex(void)
 /* a puff at map x, y, z: size (blocks across), turned by rot (radians), colour rgba (RGBA bytes, alpha = density) */
 void gbh_puff(float x, float y, float z, float size, float rot, uint32_t rgba)
 {
+    if (g_mod_r) {
+        if (g_mod_r->fx_puff)
+            g_mod_r->fx_puff(x, y, z, size, rot, rgba);
+        return;
+    }
     wr_vk_texture *t = puff_tex();
     if (!t || g_fit_ok <= 0)
         return;
@@ -1296,6 +1308,11 @@ static wr_vk_texture *g_streak;
 
 void gbh_streak(float ax, float ay, float az, float bx, float by, float bz, float width, uint32_t rgba)
 {
+    if (g_mod_r) {
+        if (g_mod_r->fx_streak)
+            g_mod_r->fx_streak(ax, ay, az, bx, by, bz, width, rgba);
+        return;
+    }
     if (!pipes_init() || g_fit_ok <= 0)
         return;
     if (!g_streak) {
@@ -1395,6 +1412,11 @@ void gbh_haze(const float (*src)[5], int n)
 /* a small short light from the port's effects (a burst of sparks): lit in the next world draw, as the game's glows */
 void gbh_fx_light(float x, float y, float z, float r, float g, float b, float rad)
 {
+    if (g_mod_r) {
+        if (g_mod_r->fx_light)
+            g_mod_r->fx_light(x, y, z, r, g, b, rad, GTA2MOD_FX_EMBER);
+        return;
+    }
     glow_push(x, y, z, r, g, b, rad, 0.1f, 2);
 }
 
@@ -1754,6 +1776,37 @@ static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts
     (void)z;
 }
 
+/* a renderer mod draws (no Vulkan here): what the port's own effects learn from the game's draws still has to be
+ * learnt - the blood pools that start bloody tyre tracks, the flames of burning cars and people, the explosions -
+ * so the effects (gta2_bloodtracks.c, gta2_carfire.c, gta2_fx.c) run and reach the mod through gbh_ground_strip,
+ * gbh_puff, gbh_streak and gbh_fx_light. A burning person's flames get a fire light of their own here: the mod's
+ * fire lights come from the game's particles, and a person on fire has none. */
+static void mod_fx_detect(gtex *t, const gvert *q, int n, uint32_t flags, uint32_t verts)
+{
+    int sp = tex_sprite(t);
+    if (sp < 0)
+        return;
+    if (sp >= 1048 && sp <= 1053 && (flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
+        float x = 0, y = 0, z = 0;
+        for (int i = 0; i < n; i++) {
+            x += rdf(verts + 0x80u + 0x20u * (uint32_t)i);
+            y += rdf(verts + 0x84u + 0x20u * (uint32_t)i);
+            z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
+        }
+        gta2_bloodtracks_pool(x / (float)n, y / (float)n, z / (float)n);
+    }
+    if (!gbh_lighting_enhanced())
+        return;
+    float fx, fy, fz, fs;
+    if (sp >= 877 && sp <= 896 && glow_at(q, n, &fx, &fy, &fz, &fs))
+        gta2_carfire_explosion(fx, fy, fz);
+    if (((sp >= 953 && sp <= 958) || (sp >= 821 && sp <= 828)) && glow_at(q, n, &fx, &fy, &fz, &fs)) {
+        gta2_carfire_note(fx, fy, fz, sp <= 828);
+        if (sp <= 828 && !gta2_carfire_on_car(fx, fy, fz) && g_mod_r->fx_light)   /* a person on fire */
+            g_mod_r->fx_light(fx, fy, fz + 0.15f, 1.0f, 0.5f, 0.14f, 2.2f, GTA2MOD_FX_FIRE);
+    }
+}
+
 static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t shade, int n, int quad)
 {
     if (g_trace < 0) {
@@ -1946,9 +1999,12 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     }
     if (g_globals)
         wr_wr32(g_globals, wr_rd32(g_globals) + (n == 3 ? 1u : 2u));
-    /* everything the game can see is done; no GPU (headless): no drawing */
-    if (!pipes_init())
+    /* everything the game can see is done; no GPU (headless, or a renderer mod draws): no drawing */
+    if (!pipes_init()) {
+        if (g_mod_r && quad && t)
+            mod_fx_detect(t, q, n, flags, verts);
         return;
+    }
     if (quad && t) {
         int sp = tex_sprite(t);
         if (sp >= 0) {
@@ -2029,8 +2085,21 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     if (quad && t && (flags & 0x8000u) && gbh_lighting_enhanced() && blend == BLEND_ALPHA && g_dn_end_frame != g_gfx.frames &&
         wr_mem_valid(verts + 0x80, 0x80)) {
         int sp = tex_sprite(t), ty = sp >= 0 ? sprite_type(sp) : -1;
-        if (ty == 0 || ty == 1) {   /* cars and people */
+        /* a car with a delta on (a door open: getting in or out) is drawn from a copy the game builds, which is no
+         * style sprite: what it is comes from the object being drawn (sub_004BE060), or its shade dropped out for
+         * as long as the door was open (maintainer 2026-12-03). One shade per object: the light layer drawn over a
+         * car's body is a copy too and must not get a second one. */
+        static uint32_t shaded_obj;
+        static uint64_t shaded_frame;
+        uint32_t obj = g_gta2_object_drawing;
+        if (ty < 0 && obj && wr_mem_valid(obj + 0x30, 4)) {
+            uint32_t base = wr_rd32(obj + 0x30);
+            ty = base == 2 ? 0 : base == 3 ? 1 : -1;
+        }
+        if ((ty == 0 || ty == 1) && !(obj && obj == shaded_obj && shaded_frame == g_gfx.frames)) {   /* cars, people */
             obj_shade(set, q, n, verts, ty == 0, lit);
+            shaded_obj = obj;
+            shaded_frame = g_gfx.frames;
         }
     }
     if (quad && t && (flags & 0x8000u) && blend == BLEND_ALPHA && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
@@ -2128,11 +2197,46 @@ WR_HANDLER(gbh_DrawTriangle)
     WR_RET(0, 4);
 }
 
+/* a quad to the renderer mod, with what the port changes on the way (GORE: bigger, drying pools - g_port_quad_*):
+ * the game's own 4 vertices are changed in place for the call and put back, so the mod sees what the port draws */
+static void mod_draw_quad(uint32_t flags, uint32_t tex, uint32_t verts, uint32_t shade, uint32_t ret)
+{
+    if ((g_port_quad_scale == 1.0f && g_port_quad_tint == 1.0f && g_port_quad_alpha == 1.0f) ||
+        !wr_mem_valid(verts, 0x80)) {
+        g_mod_r->draw_quad(flags, tex, verts, shade, ret);
+        return;
+    }
+    uint8_t saved[0x80];
+    memcpy(saved, wr_ptr(verts), sizeof saved);
+    float cx = 0, cy = 0;
+    for (int i = 0; i < 4; i++) {
+        cx += rdf(verts + 0x20u * (uint32_t)i) * 0.25f;
+        cy += rdf(verts + 0x20u * (uint32_t)i + 4) * 0.25f;
+    }
+    for (int i = 0; i < 4; i++) {
+        uint32_t v = verts + 0x20u * (uint32_t)i;
+        float x = rdf(v), y = rdf(v + 4);
+        x = cx + (x - cx) * g_port_quad_scale;
+        y = cy + (y - cy) * g_port_quad_scale;
+        memcpy(wr_ptr(v), &x, 4);
+        memcpy(wr_ptr(v + 4), &y, 4);
+        uint32_t c = wr_rd32(v + 0x10);   /* ARGB */
+        uint32_t b = (uint32_t)((float)(c & 0xFF) * g_port_quad_tint);
+        uint32_t g = (uint32_t)((float)(c >> 8 & 0xFF) * g_port_quad_tint);
+        uint32_t r = (uint32_t)((float)(c >> 16 & 0xFF) * g_port_quad_tint);
+        uint32_t a = (uint32_t)((float)(c >> 24) * g_port_quad_alpha);
+        c = a << 24 | r << 16 | g << 8 | b;
+        memcpy(wr_ptr(v + 0x10), &c, 4);
+    }
+    g_mod_r->draw_quad(flags, tex, verts, shade, ret);
+    memcpy(wr_ptr(verts), saved, sizeof saved);
+}
+
 WR_HANDLER(gbh_DrawQuad)
 {
     (void)base;
     if (g_mod_r && g_mod_r->draw_quad)   /* the return address tells the object draw's world sprites from 2D */
-        g_mod_r->draw_quad(WR_ARG(0), WR_ARG(1), WR_ARG(2), WR_ARG(3), MEM32(g_esp));
+        mod_draw_quad(WR_ARG(0), WR_ARG(1), WR_ARG(2), WR_ARG(3), MEM32(g_esp));
     draw_core(WR_ARG(0), WR_ARG(1), WR_ARG(2), WR_ARG(3), 4, 1);
     WR_RET(0, 4);
 }
@@ -2147,7 +2251,7 @@ WR_HANDLER(gbh_DrawTile)
         tile_uvs(&flags, verts);
     draw_core(flags, WR_ARG(1), verts, WR_ARG(3), 4, 1);
     /* a flat lid on the map: the bloody tyre tracks on it, right after it (gta2_bloodtracks.c) */
-    if ((flags & 0x8000u) && wr_mem_valid(verts, 0x100) && pipes_init()) {
+    if ((flags & 0x8000u) && wr_mem_valid(verts, 0x100) && (g_mod_r || pipes_init())) {
         float sx[4], sy[4], wx[4], wy[4], wz[4];
         for (int i = 0; i < 4; i++) {
             uint32_t v = verts + 0x20u * (uint32_t)i, wp = verts + 0x80u + 0x20u * (uint32_t)i;
@@ -2241,6 +2345,18 @@ void *gbh_port_atlas_create(const uint32_t *rgba, uint32_t w, uint32_t h)
     if (!pipes_init())
         return NULL;
     return wr_vk_texture_create(w, h, rgba, g_gfx.linear);
+}
+
+void gbh_port_atlas_free(void *atlas)
+{
+    if (!atlas)
+        return;
+    if (g_mod_r) {   /* the mod's handle, not a Vulkan texture */
+        if (g_mod_r->port_atlas_free)
+            g_mod_r->port_atlas_free(atlas);
+        return;
+    }
+    wr_vk_texture_destroy((wr_vk_texture *)atlas);
 }
 
 void gbh_port_atlas_quad(void *atlas, float x, float y, float w, float h, float u0, float v0, float u1, float v1,

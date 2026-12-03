@@ -46,6 +46,7 @@ float gta2_steer_axis(void);                 /* analogue steering -1..1 (CUSTOM:
 int  gta2_gas_on_rt(void);      /* gas is mapped to R2: the pedal is analogue (gta2_feel.c) */
 int  gta2_brake_on_lt(void);     /* brake / reverse is mapped to L2: analogue too */
 void gta2_camera_keys(void);   /* CAMERA KEYS: once per frame in play */
+int  gta2_map_key_pressed(void);   /* OPEN MAP: 1 on its press (every pause-menu step) */
 void gta2_keys_apply(void);
 /* CONTROL OVERVIEW rows: function, "controller   |   keyboard" for the schemes in use */
 int  gta2_overview_count(void);

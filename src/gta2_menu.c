@@ -123,8 +123,9 @@ static const mline l_root[] = {
     { "RENDERING", L_PAGE, VP_DISPLAY }, { "SHADERS", L_PAGE, VP_SHADERS },
     { "PERFORMANCE", L_PAGE, VP_PERF }, { "SOUND", L_PAGE, VP_SOUND },
     { "CONTROLS", L_PAGE, VP_CONTROLS }, { "ENHANCEMENTS", L_PAGE, VP_GAMEPLAY },
-    { "CHEATS", L_PAGE, VP_CHEATS },
+    /* MODS second to last, CHEATS last (maintainer 2026-12-03) */
     { "MODS", L_PAGE, VP_MODS },   /* mods/<folder>/mod.ini; code mods switched ON here (src/mods/gta2_mods.c) */
+    { "CHEATS", L_PAGE, VP_CHEATS },
 };
 static const mline l_sound[] = {
     { "MUSIC VOLUME", L_VOL, VOL_MUSIC }, { "EFFECTS VOLUME", L_VOL, VOL_SFX },
@@ -138,6 +139,7 @@ static const mline l_display[] = {
 #endif
     { NULL, L_OPT, OPT_RENDER_RES }, { NULL, L_OPT, OPT_TEXTURE_FILTER },
     { NULL, L_OPT, OPT_FRAME_RATE }, { NULL, L_OPT, OPT_ASPECT },   /* FRAME RATE before ASPECT RATIO (maintainer 2026-11-26) */
+    { NULL, L_OPT, OPT_PAUSE_BACK },
 };
 static const mline l_perf[] = {
     { NULL, L_OPT, OPT_VSYNC }, { NULL, L_OPT, OPT_PERF_FPS }, { NULL, L_OPT, OPT_PERF_FRAMETIME },
@@ -1570,13 +1572,14 @@ void gta2_pause_tick(X86Ctx *ctx)
         right = EDGE(0xCD), home = EDGE(0xC7);
 #undef EDGE
     memcpy(prev, st, sizeof prev);
+    int mapkey = gta2_map_key_pressed();   /* OPEN MAP: straight to the MAP page (maintainer 2026-12-03) */
     if (g_pause_open) {
         uint8_t held[4] = { st[0xC8], st[0xD0], st[0xCB], st[0xCD] };
         key_repeat(held, &up, &down, &left, &right);
     }
     if (!g_pause_open) {
         uint32_t player = gta2_player();
-        if (!esc || (player && wr_rd8(player + 0x78A)))
+        if ((!esc && !mapkey) || (player && wr_rd8(player + 0x78A)))
             return;
         if (wr_rd32(g) == 1)
             call_this(ctx, FN_PAUSE, g, 0, NULL);
@@ -1601,7 +1604,7 @@ void gta2_pause_tick(X86Ctx *ctx)
             g_pages[VP_PAUSE].n = n;
         }
         g_wr_input_captured = 1;
-        g_vp = VP_PAUSE;
+        g_vp = mapkey && !esc ? VP_MAP : VP_PAUSE;   /* BACK from it: the pause menu */
         g_cur = g_top = 0;
         return;
     }
@@ -1609,7 +1612,187 @@ void gta2_pause_tick(X86Ctx *ctx)
 }
 
 /* The game's PAUSED panel (sub_004C9FA0) stays hidden while the menu is open. */
-int gta2_pause_hide_panel(void) { return g_pause_open; }
+/* the game's PAUSED panel stays on F6 (maintainer 2026-12-03), but never comes with Esc: hidden while this menu is
+ * open, while the game is still paused from it (a close that does not resume), and 2 s after it closed (the panel
+ * stays up a moment after a pause ends) */
+int gta2_pause_hide_panel(void)
+{
+    static int from_menu;
+    static uint32_t last_open;
+    uint32_t now = wr_time_ms(), g = gta2_game();
+    if (g_pause_open) {
+        from_menu = 1;
+        last_open = now;
+        return 1;
+    }
+    if (from_menu && g && wr_mem_valid(g, 4) && wr_rd32(g) == 2)
+        return 1;
+    from_menu = 0;
+    return now - last_open < 2000;
+}
+
+/* ---- the game's own pause pieces in the port's pause menu (maintainer 2026-12-03) ------------------------------
+ * The game's PAUSED panel (sub_004C9FA0, F6 / F7 step its line) is hidden while the menu is open; two of its pieces
+ * come into the menu instead: its red PAUSED badge in place of the white title, and its gang lines ("<gang> Jobs
+ * Passed: n/m" with the gang's symbol) on the MAP page. Drawn with the game's own functions, so in every language. */
+#define FN_HUD_SPRITE 0x004C71B0u   /* (type, frame, Q14 x, Q14 y, u16 scale, int *mode, 0, 0, 0): centred */
+#define FN_GXT        0x004C23A0u   /* thiscall [0x671550] (const char *key) -> u16 * */
+#define FN_WSPRINTF   0x004D6D5Bu   /* (u16 *dst, u16 *fmt, ...) */
+#define FN_GANG_FIRST 0x0045DD60u   /* thiscall [0x5EB898] -> the first gang */
+#define FN_GANG_NEXT  0x0045DDB0u   /* thiscall [0x5EB898] -> the next */
+#define FN_GANG_NAME  0x0045DD20u   /* thiscall gang -> u16 * */
+static uint32_t g_wbuf, g_kbuf, g_modebuf;
+
+static void game_bufs(void)
+{
+    if (!g_wbuf) {
+        g_wbuf = wr_galloc(512);
+        g_kbuf = wr_galloc(16);
+        g_modebuf = wr_galloc(16);
+    }
+}
+
+static uint32_t gxt(X86Ctx *ctx, const char *key)
+{
+    game_bufs();
+    int i = 0;
+    for (; key[i] && i < 15; i++)
+        wr_wr8(g_kbuf + (uint32_t)i, (uint8_t)key[i]);
+    wr_wr8(g_kbuf + (uint32_t)i, 0);
+    uint32_t a[1] = { g_kbuf }, tab = wr_rd32(0x00671550u);
+    return tab ? call_this(ctx, FN_GXT, tab, 1, a) : 0;
+}
+
+static void put_wtext(X86Ctx *ctx, uint32_t s, int x, int y, uint16_t font, uint32_t scale)
+{
+    uint32_t a[5] = { s, (uint32_t)x << 14, (uint32_t)y << 14, font, scale };
+    wr_call_guest(ctx, FN_DRAW_TEXT, 5, a);
+}
+
+static int wtext_w(X86Ctx *ctx, uint32_t s, uint16_t font, uint32_t scale)
+{
+    uint32_t a[2] = { s, font };
+    return (int)((uint64_t)wr_call_guest(ctx, FN_TEXT_W, 2, a) * scale >> 14);
+}
+
+/* a HUD sprite (type 4 the objects', 6 the HUD's own) centred at (x, y) pixels of the game screen, scale Q14: the
+ * HUD's places are on a 480 lines high screen (docs/re/widescreen.md), and the HUD draw moves an x by where it is on
+ * a 640-wide one (gta2_manual.c hud_anchor), so the x handed in is the one that lands at x */
+void gta2_hud_sprite(X86Ctx *ctx, uint32_t type, uint32_t frame, float x, float y, uint32_t scale)
+{
+    if (!g_gfx.h)
+        return;
+    game_bufs();
+    float k = 480.0f / (float)g_gfx.h, hx = x * k, hy = y * k, extra = (float)g_gfx.w * k - 640.0f;
+    if (extra > 0.5f) {
+        float c = hx - extra / 2, r = hx - extra;
+        hx = c >= 213.0f && c < 427.0f ? c : r >= 427.0f ? r : hx;
+    }
+    wr_wr32(g_modebuf, 2);
+    uint32_t a[9] = { type, frame, (uint32_t)(int32_t)(hx * 16384.0f), (uint32_t)(int32_t)(hy * 16384.0f),
+                      (uint32_t)((float)scale * k), g_modebuf, 0, 0, 0 };
+    wr_call_guest(ctx, FN_HUD_SPRITE, 9, a);
+}
+#define hud_sprite(ctx, type, frame, x, y, scale) gta2_hud_sprite(ctx, type, frame, (float)(x), (float)(y), scale)
+
+/* the game's red PAUSED badge (sub_004C9FA0: three pieces 0x86 0x88 0x87 of sprite type 6, its "pause" text in
+ * font [0x672F20] over them), centred at (cx, cy), k times its size */
+static void pause_badge(X86Ctx *ctx, int cx, int cy, float k)
+{
+    uint32_t sc = (uint32_t)((float)wr_rd16(0x00672F98u) * k);
+    static const uint32_t piece[3] = { 0x86, 0x88, 0x87 };
+    for (int i = 0; i < 3; i++)
+        hud_sprite(ctx, 6, piece[i], cx + (int)((float)(i - 1) * 93.0f * k), cy, sc);
+    uint32_t s = gxt(ctx, "pause");
+    if (!s)
+        return;
+    uint16_t font = wr_rd16(0x00672F20u);
+    uint32_t tsc = (uint32_t)(16384.0f * k);
+    put_wtext(ctx, s, cx - wtext_w(ctx, s, font, tsc) / 2, cy - (int)(22.0f * k), font, tsc);
+}
+
+#define FN_HUD_FRAME  0x004C6E30u   /* thiscall [0x665B40] (id) -> a type 4 frame */
+#define FN_BONUS      0x00453A80u   /* thiscall 0x5EC070 (0x32) -> the bonus count */
+
+static uint32_t deref_or_0(uint32_t pp) { return pp && wr_mem_valid(pp, 4) ? wr_rd32(pp) : 0; }
+
+/* line k (0..6) of the game's pause panel (sub_004C9FA0, F6 / F7 step through them) into g_wbuf, with its symbol
+ * (sprite type and frame, type 0 = none): 0 score, 1..3 the gangs' jobs, 4 the missions, 5 the secrets ("psec"),
+ * 6 the bonuses ("pbon"). 0 when the line has nothing to say (no such gang, no game). */
+static int pause_line(X86Ctx *ctx, int k, uint32_t *type, uint32_t *frame)
+{
+    uint32_t p = wr_rd32(0x006644BCu);
+    if (!p || !wr_mem_valid(p + 0x310, 0x30))
+        return 0;
+    game_bufs();
+    *type = 0;
+    uint32_t a[5] = { g_wbuf, 0, 0, 0, 0 };
+    int n = 3;
+    if (k == 0) {
+        a[1] = gxt(ctx, "pscore");
+        a[2] = wr_rd32(p + 0x310);
+    } else if (k <= 3) {
+        uint32_t gm = wr_rd32(0x005EB898u);
+        if (!gm)
+            return 0;
+        uint32_t g = call_this(ctx, FN_GANG_FIRST, gm, 0, NULL);
+        for (int i = 1; i < k && g; i++)
+            g = call_this(ctx, FN_GANG_NEXT, gm, 0, NULL);
+        if (!g || !wr_mem_valid(g + 0x138, 1))
+            return 0;
+        a[1] = gxt(ctx, "pgmiss");
+        a[2] = call_this(ctx, FN_GANG_NAME, g, 0, NULL);
+        a[3] = deref_or_0(wr_rd32(p + 0x32C + 4u * (uint32_t)(k - 1)));
+        a[4] = wr_rd32(p + 0x31C + 4u * (uint32_t)(k - 1));
+        n = 5;
+        *type = 6;
+        *frame = wr_rd8(g + 0x138) + 0x3Fu;
+        if (!a[2])
+            return 0;
+    } else if (k == 4 || k == 5) {
+        a[1] = gxt(ctx, k == 4 ? "pmiss" : "psec");
+        a[2] = deref_or_0(wr_rd32(p + (k == 4 ? 0x328u : 0x338u)));
+        a[3] = wr_rd32(p + (k == 4 ? 0x314u : 0x318u));
+        n = 4;
+        if (k == 5) {
+            uint32_t ia[1] = { 0x11E }, hud = wr_rd32(0x00665B40u);
+            *type = 4;
+            *frame = hud ? call_this(ctx, FN_HUD_FRAME, hud, 1, ia) : 0;
+        }
+    } else if (k == 6) {
+        uint32_t ba[1] = { 0x32 }, ia[1] = { 0x10A }, hud = wr_rd32(0x00665B40u);
+        /* "Token " before the game's "Collected: %d/%d" (maintainer 2026-12-03: without the GTA2 logo beside it, what
+         * is collected was not clear); the format put together in g_wbuf's back half */
+        uint32_t src = gxt(ctx, "pbon"), fmt = g_wbuf + 256, o = 0;
+        if (src) {
+            for (const char *t = "Token "; *t; t++, o += 2)
+                wr_wr16(fmt + o, (uint16_t)*t);
+            for (uint32_t i = 0; o < 254; i += 2, o += 2) {
+                uint16_t c = wr_rd16(src + i);
+                wr_wr16(fmt + o, c);
+                if (!c)
+                    break;
+            }
+            wr_wr16(fmt + 254, 0);
+            /* the game's word starts with a capital; after "Token " a small one reads better only in English: kept */
+            src = fmt;
+        }
+        a[1] = src;
+        a[2] = call_this(ctx, FN_BONUS, 0x005EC070u, 1, ba);
+        a[3] = 0x32;   /* the 50 it asked about: sub_00453A80 leaves its argument on the stack, the format's total */
+        n = 4;
+        *type = 4;
+        *frame = hud ? call_this(ctx, FN_HUD_FRAME, hud, 1, ia) : 0;
+    } else {
+        return 0;
+    }
+    if (!a[1])
+        return 0;
+    wr_call_guest(ctx, FN_WSPRINTF, n, a);
+    if (*type && !*frame)
+        *type = 0;
+    return 1;
+}
 
 #define P_FONT  1      /* the level style's HUD font (fonts 3 and 4 do not exist in play: never use them) */
 #define P_HI    6      /* the "PAUSED" font for the title and the chosen line */
@@ -1628,20 +1811,44 @@ void gta2_pause_draw(X86Ctx *ctx)
         draw_padview(ctx, sw, sh, P_FONT, P_HI, P_FONT_SCALE * 5 / 8, P_HI_SCALE);
         return;
     }
-    gbh_port_rect(0, 0, (float)sw, (float)sh, 0xA0000000u);   /* dim the game */
+    int pback = opt_get(OPT_PAUSE_BACK);   /* 0 DARK, 1 CLEAR (maintainer 2026-12-03; BORDER dropped) */
+    if (pback == 0)
+        gbh_port_rect(0, 0, (float)sw, (float)sh, 0xA0000000u);   /* dim the game */
     if (g_vp == VP_MAP) {   /* PAUSE MAP: the district as big as the screen's height allows, the title above */
         /* the map on the left, the legend in the room to its right (maintainer 2026-11-27); 4:3 too */
         float s = (float)sh * 0.80f, y = (float)sh * 0.15f;
         float lw = (float)sw * 0.26f;                       /* the legend's column */
         float x = ((float)sw - s - lw) / 2;
-        if (!gta2_radar_draw_full(x, y, s)) {
+        if (!gta2_radar_draw_full(ctx, x, y, s)) {
             put_text(ctx, "NO MAP", (int)x, (int)y, P_FONT, P_FONT_SCALE);
         } else {
             float lx = x + s + (float)sw * 0.03f, ly = y + 10, d = (float)sh * 0.032f, step = (float)sh * 0.05f;
             const char *t;
-            for (int n = 0; (t = gta2_radar_legend(n, lx + d / 2, ly + (float)n * step, d)) != NULL; n++)
+            int n = 0;
+            for (; (t = gta2_radar_legend(ctx, n, lx + d / 2, ly + (float)n * step, d)) != NULL; n++)
                 put_text(ctx, t, (int)(lx + d * 1.6f), (int)(ly + (float)n * step - d * 0.6f), P_FONT,
                          P_FONT_SCALE * 5 / 8);
+            /* the game's pause list (F6 / F7 step through it there), all of it at once: score, the gangs' jobs,
+             * missions, secrets, bonuses with their symbols (maintainer 2026-12-03), a line's gap under the legend */
+            float gy = ly + (float)(n + 1) * step;
+            /* text only, from the legend's left edge (maintainer 2026-12-03: the symbols out, room for the words) */
+            int colw = (int)((float)sw - lx - (float)sw * 0.01f);
+            uint16_t gfont = wr_rd16(0x00672F24u);
+            /* seven lines in what is left of the screen's height under a long legend */
+            float lstep = step * 1.2f, room = (float)sh * 0.97f - gy;
+            if (lstep * 7.0f > room)
+                lstep = room / 7.0f;
+            for (int k = 0; k < 7; k++) {
+                uint32_t type, frame;
+                if (!pause_line(ctx, k, &type, &frame))
+                    continue;
+                uint32_t tsc = 0x2400;
+                int tw = wtext_w(ctx, g_wbuf, gfont, tsc);
+                if (tw > colw && tw > 0)
+                    tsc = (uint32_t)((uint64_t)tsc * (uint32_t)colw / (uint32_t)tw);
+                put_wtext(ctx, g_wbuf, (int)lx, (int)(gy - d * 0.6f), gfont, tsc);
+                gy += lstep;
+            }
         }
         put_text(ctx, "MAP", (int)x, (int)((float)sh * 0.02f), P_HI, P_HI_SCALE * 2);   /* over it, above it */
         return;
@@ -1650,21 +1857,28 @@ void gta2_pause_draw(X86Ctx *ctx)
     int wide = g_vp == VP_SHADERS || g_vp == VP_SHBROWSE || g_vp == VP_SHPARAMS ||
                g_vp == VP_OVERVIEW;   /* long preset names, three columns */
     int pw = wide ? (g_vp == VP_OVERVIEW ? 600 : 580) : 420, x0 = (sw - pw) / 2, xr = x0 + pw;
-    int y0 = sh / 2 - 110;
-    gbh_port_rect((float)(x0 - 20), (float)(y0 - 48), (float)(pw + 40), 300.0f, 0xC0201410u);
+    /* the PAUSED badge two lines above RESUME and the rest (maintainer 2026-12-03): the badge and the panel's top stay
+     * where they were, the lines go down (y0), the panel grows down */
+    int up = g_vp == VP_PAUSE ? 2 * 24 : 0;
+    int y0 = sh / 2 - 110 + up;
+    if (pback == 0)
+        gbh_port_rect((float)(x0 - 20), (float)(y0 - 48 - up), (float)(pw + 40), 300.0f + (float)up, 0xC0201410u);
     {   /* the title at its size, smaller when it would run out of the panel ("EXIT TO MAIN MENU?", maintainer 11-28) */
         uint32_t tsc = 0x4000;
         int tw = text_w(ctx, pg->title, P_HI, tsc);
         if (tw > pw + 20 && tw > 0)
             tsc = (uint32_t)((uint64_t)tsc * (uint32_t)(pw + 20) / (uint32_t)tw);
-        put_text(ctx, pg->title, x0, y0 - 38, P_HI, tsc);
+        if (g_vp == VP_PAUSE)   /* the game's red PAUSED badge in place of the white title (maintainer 2026-12-03) */
+            pause_badge(ctx, x0 + pw / 2, y0 - 24 - up, 0.55f);
+        else
+            put_text(ctx, pg->title, x0, y0 - 38, P_HI, tsc);
         if (g_vp == VP_PAUSE && opt_get(OPT_DAY_NIGHT)) {   /* DAY / NIGHT: the game's time of day (maintainer 2026-12-03) */
             double h = gta2_daynight_hour();
             int hh = (int)h % 24, mm = (int)((h - floor(h)) * 60.0);
             char tm[8];
             snprintf(tm, sizeof tm, "%02d:%02d", hh, mm);
             /* small, as a line's text (maintainer 2026-12-03), level with the title's foot */
-            put_text(ctx, tm, xr - text_w(ctx, tm, P_FONT, P_FONT_SCALE), y0 - 30, P_FONT, P_FONT_SCALE);
+            put_text(ctx, tm, xr - text_w(ctx, tm, P_FONT, P_FONT_SCALE), y0 - 30 - up, P_FONT, P_FONT_SCALE);
         }
     }
     char v[128];

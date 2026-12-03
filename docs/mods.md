@@ -88,6 +88,19 @@ the game's own arguments, plus the port's own 2D (menus, minimap, translated tex
 (HWND, or the X11 window); returning 0 there leaves drawing to the port as usual. `max_fps` caps the FRAME RATE
 option (0: any).
 
+The port's own world effects still come from the port, which learns them from the game's draws as always, and
+reach the mod as calls of this frame in map coordinates (blocks: x east, y south, z up):
+
+- `fx_ground_strip`: a bloody tyre track (ENHANCEMENTS > GORE), lying on the road;
+- `fx_puff`: a puff of smoke over a car fire, alpha blended;
+- `fx_streak`: an ember, added;
+- `fx_light`: a light, `GTA2MOD_FX_FIRE` for a burning person's flames (flickering), `GTA2MOD_FX_EMBER` for an
+  ember.
+
+A mod that leaves one of them NULL simply goes without that effect. The game's own blood pools and their drying
+(BIGGER POOLS, MORE BLOOD) are already in the quads `draw_quad` gets. F12 calls `screenshot` with the path of the
+capture's picture; the port writes the folder and its `info.txt` itself.
+
 Only one renderer mod draws: the first one ON by folder name. Another one is listed as ANOTHER MOD DRAWS THE GAME.
 
 ## Examples
@@ -97,7 +110,8 @@ Only one renderer mod draws: the first one ON by folder name. Another one is lis
 - [`examples/mods/rtx-remix/`](../examples/mods/rtx-remix/): RTX REMIX, a renderer mod - the graphics of
   [gta2-rtx-remix](https://github.com/gebdag/gta2-rtx-remix) by gebdag, in the 64-bit form 60plus made for this
   port. Windows and an NVIDIA RTX card; the Remix runtime comes from its own release (see its `package/README.txt`).
-  On any other card it stays loaded but does not draw: NEEDS AN NVIDIA RTX GPU.
+  On any other card it stays loaded but does not draw: NEEDS AN NVIDIA RTX GPU. Work in progress: not part of a
+  release yet.
 
 ## Building
 

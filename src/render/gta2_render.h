@@ -74,6 +74,7 @@ void gbh_port_image(const uint32_t *rgba, uint32_t iw, uint32_t ih, float x, flo
 void gbh_port_rect(float x, float y, float w, float h, uint32_t rgba);   /* rgba: R in the low byte */
 /* the port's glyph atlas (src/gta2_text.c): made once, quads modulated by a colour */
 void *gbh_port_atlas_create(const uint32_t *rgba, uint32_t w, uint32_t h);
+void gbh_port_atlas_free(void *atlas);   /* the Vulkan texture, or under a renderer mod the mod's handle */
 void gbh_port_atlas_quad(void *atlas, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
                          uint32_t rgba, int additive);
 void gbh_port_atlas_disc(void *atlas, float x, float y, float rad, float uc, float vc, float ur, uint32_t rgba);

@@ -89,6 +89,7 @@ enum {
     OPT_DRIFT_PLAYER,      /* the same for the player's car, on its own (maintainer 2026-12-03) */
     OPT_TRACKS_LEN,        /* RANDOM / SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_CAMERA_DISTANCE_CAR, /* as OPT_CAMERA_DISTANCE, in a car (issues #17, #18: on foot and in a car apart; no menu line) */
+    OPT_PAUSE_BACK,        /* DARK / CLEAR / BORDER: the pause menu's background (maintainer 2026-12-03) */
     OPT_COUNT
 };
 

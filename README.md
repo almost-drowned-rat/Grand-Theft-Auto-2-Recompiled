@@ -51,9 +51,13 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   - **Enhancements:** language, the minimap, a day / night cycle, a manual camera, and the settings of the old
     GTA 2 Manager (pedestrians, traffic, sprint), and GORE
   - **Cheats:** the game's own cheats as switches
-- **Minimap:** a radar drawn from the game's own map files - size, zoom and position of your choice, missions and
-  gang phones, churches, garages, tokens, weapons, power-ups, kill frenzies and police cars each on their own switch,
-  square or round, and a map of the whole district with a legend in the pause menu. The game's own navigation arrows
+- **Minimap and map:** a radar drawn from the game's own map files - size, zoom and position of your choice, round
+  (default) or square. Gang phones, tokens, weapons, power-ups and kill frenzies show the game's own pictures of
+  them, police cars the HUD's wanted head; missions, churches, garages and police each on their own switch (all on
+  by default). The pause menu's MAP page shows the whole district with a legend and the game's own progress list
+  (score, each gang's jobs, missions, kill frenzies, tokens collected) - also straight from play with the OPEN MAP
+  button of your choice (CUSTOM MAPPING > GAME). The pause menu carries the game's red PAUSED badge; its background
+  is clear (default) or dark. The game's own navigation arrows
   sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off; the
   first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS)
 - **Manual camera** (ENHANCEMENTS > CAMERA, off by default): a steady camera - one fixed height on foot and in a car
@@ -93,7 +97,9 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   [docs/re/lighting.md](docs/re/lighting.md)
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
-  Planned: mods that bring their own code, so new features no longer need a pull request
+  RECOMP OPTIONS > MODS lists them, switches each on or off and shows each mod's own options. A mod can bring its own
+  code (a `.dll` on Windows, a `.so` on Linux) through the mod API, so new features no longer need a pull request:
+  [docs/mods.md](docs/mods.md)
 - **MIXTAPE**, a radio station of your own: put your music (MP3, FLAC, Ogg Vorbis, WAV) into album folders under
   `media/`; it plays on like a radio station after the game's stations. All albums or one, in order or shuffled.
 - **Languages:** English and Spanish come with the game. The translations pack adds **German, French, Italian, Polish,

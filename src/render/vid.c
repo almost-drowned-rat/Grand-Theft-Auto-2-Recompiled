@@ -155,6 +155,23 @@ void gfx_flip(void)
     if (g_mod_r) {   /* the mod presented at gbh_EndScene */
         if (g_mod_r->flip)
             g_mod_r->flip();
+        if (g_wr_screenshot_request) {   /* F12: the capture folder as always, the picture from the mod */
+            g_wr_screenshot_request = 0;
+            char dir[1200], path[1300];
+            if (wr_capture_dir(g_gfx.frames, dir, sizeof dir)) {
+                snprintf(path, sizeof path, "%s/shown.png", dir);
+                int ok = g_mod_r->screenshot && g_mod_r->screenshot(path);
+                wr_log("F12 capture: %s (%s)", dir, ok ? "picture from the renderer mod" : "the renderer mod wrote none");
+                snprintf(path, sizeof path, "%s/info.txt", dir);
+                FILE *f = fopen(path, "w");
+                if (f) {
+                    fprintf(f, "frame %llu\ngame mode %ux%u\nrenderer: mod (shown.png = its picture)\n",
+                            (unsigned long long)g_gfx.frames, g_gfx.w, g_gfx.h);
+                    gbh_write_sprites(f);
+                    fclose(f);
+                }
+            }
+        }
         return;
     }
     if (!g_gfx.vk)

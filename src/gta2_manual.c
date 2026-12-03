@@ -738,6 +738,32 @@ void sub_00434B80(RECOMP_PARAMS)
     sub_00434B80_gen(ctx, base);
 }
 
+/* ---- the same for a ped's x, y (thiscall ped, (int *out), ret 4) ------------------------------------------------
+ * sub_00435C20 copies the body's x, y ([ped+0x168] +0x98 / +0x9C) without a test. sub_00490130 (0x004902DE) asked
+ * for a ped that had no body - in a car, or getting in / out - and the game read guest 0x98 (play test 2026-12-03,
+ * twice, with and without RTX). Without a body: the car sprite's x, y ([car+0x50] +0x14 / +0x18, the same Q14 world
+ * units) if it has one, else 0, 0. Logged (a few times) with the caller. */
+extern void sub_00435C20_gen(RECOMP_PARAMS);
+void sub_00435C20(RECOMP_PARAMS)
+{
+    uint32_t ped = ctx->r_ecx;
+    if (ped && !wr_rd32(ped + 0x168)) {
+        uint32_t out = wr_rd32(ctx->r_esp + 4), car = wr_rd32(ped + 0x16C), spr = car ? wr_rd32(car + 0x50) : 0;
+        static int logged;
+        if (logged < 5) {
+            logged++;
+            wr_log("ped place: ped %08X has no body (car %08X, caller %08X) - %s", ped, car, wr_rd32(ctx->r_esp),
+                   spr ? "the car's place" : "0, 0");
+        }
+        wr_wr32(out, spr ? wr_rd32(spr + 0x14) : 0);
+        wr_wr32(out + 4, spr ? wr_rd32(spr + 0x18) : 0);
+        ctx->r_eax = out;
+        ctx->r_esp += 8;   /* ret 4 */
+        return;
+    }
+    sub_00435C20_gen(ctx, base);
+}
+
 /* ---- the pause menu over the HUD ---------------------------------------------------------- */
 extern void sub_004CA440_gen(RECOMP_PARAMS);
 void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
@@ -1248,11 +1274,16 @@ static void light_log(uint32_t spr)
     last_a4 = a4;
 }
 
+/* the sprite object sub_004BE060 is drawing (0 outside it): gbh.c reads what it is (car / person) where the picture
+ * alone does not say - a car with a door open is drawn from a copy the game builds with the delta in it */
+uint32_t g_gta2_object_drawing;
+
 void sub_004BE060(RECOMP_PARAMS)   /* draws one sprite through gbh_DrawQuad (thiscall sprite) */
 {
     g_gta2_sprite_draws++;
     float sc, ti, al;
     uint32_t spr = ctx->r_ecx;
+    g_gta2_object_drawing = spr;
     if (gta2_mods_any_hooks())   /* MODS: the sprite object being drawn (RTX Remix: world sprites in 3D) */
         gta2_mods_object_draw(spr);
     light_log(spr);
@@ -1292,6 +1323,7 @@ void sub_004BE060(RECOMP_PARAMS)   /* draws one sprite through gbh_DrawQuad (thi
     if (lights_car)
         MEM32(lights_car + 8) = lights_saved;   /* the real lights back */
     g_lamp_patch = 0;
+    g_gta2_object_drawing = 0;
     if (gta2_mods_any_hooks())
         gta2_mods_object_draw(0);   /* MODS: the draw is over */
 }
