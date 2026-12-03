@@ -49,6 +49,7 @@ static int g_tick_init;
 typedef struct painter {
     uint32_t car;                     /* 0 = free */
     float blood, blood0;              /* blood left on its tyres / at the start */
+    float fresh;                      /* how fresh the blood it took was, 0..1 (the pool's age, the cars before) */
     float len;                        /* blocks until it is used up, this time */
     float hit[3];                     /* where the person was hit (the blood pool) */
     float hit_f[2];                   /* the car's forward then */
@@ -62,7 +63,7 @@ static uint32_t g_track_next = 1;
 
 /* the blood pools seen (map position): a new one under a moving car = a person run over */
 #define NPOOL 128
-typedef struct pool { float x, y, z; uint32_t seen; } pool;
+typedef struct pool { float x, y, z; uint32_t seen, born; int cars; } pool;   /* born: first seen; cars: tracks taken from it */
 static pool g_pool[NPOOL];
 static int g_npool;
 /* each car's position a frame ago (index in the car pool): moving or not */
@@ -166,7 +167,8 @@ static int car_index(uint32_t cars, uint32_t c)
     return o % 0xBCu == 0 && o / 0xBCu < CAR_N ? (int)(o / 0xBCu) : -1;
 }
 
-static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, float hz)
+static int g_count_painting(void);
+static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, float hz, float fresh)
 {
     painter *t = NULL;
     for (int i = 0; i < NPAINT; i++) {
@@ -189,10 +191,11 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     t->hit[1] = hy;
     t->hit[2] = hz;
     t->blood = t->blood0 = 0.6f + 0.4f * rnd01();
+    t->fresh = fresh;
     /* GORE > TRACK LENGTH (blocks): RANDOM anything from short to long, else about that length */
     static const float tlen[4] = { 0.0f, 1.5f, 3.0f, 6.0f };
     int lc = opt_get(OPT_TRACKS_LEN);
-    t->len = lc ? tlen[lc] * (0.85f + 0.3f * rnd01()) : LEN_MIN + (6.5f - LEN_MIN) * rnd01();
+    t->len = (0.35f + 0.65f * fresh) * (lc ? tlen[lc] * (0.85f + 0.3f * rnd01()) : LEN_MIN + (6.5f - LEN_MIN) * rnd01());
     t->track_base = g_track_next;
     g_track_next += 4;
     for (int i = 0; i < 4; i++) {
@@ -217,6 +220,14 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     t->hit_f[1] = p->fy;
 }
 
+static int g_count_painting(void)
+{
+    int n = 0;
+    for (int i = 0; i < NPAINT; i++)
+        n += g_paint[i].car != 0;
+    return n;
+}
+
 /* render/gbh.c: a blood pool sprite (1048..1053) drawn at map x, y, z (its centre) */
 void gta2_bloodtracks_pool(float x, float y, float z)
 {
@@ -235,7 +246,7 @@ void gta2_bloodtracks_pool(float x, float y, float z)
             for (int i = 1; i < NPOOL; i++)
                 if (g_pool[i].seen < g_pool[k].seen)
                     k = i;
-        g_pool[k] = (pool){ x, y, z, g_ticks };
+        g_pool[k] = (pool){ x, y, z, g_ticks, g_ticks, 0 };
     }
     /* every moving car on it, each with its own tracks (a person run over by several cars: one set per car); a
      * car takes blood from one pool once (it stays on it for some frames) */
@@ -264,7 +275,16 @@ void gta2_bloodtracks_pool(float x, float y, float z)
             continue;   /* this pool's blood is already on its tyres */
         g_car_from[ci] = key;
         g_car_from_tick[ci] = g_ticks;
-        start_painter(c, &p, x, y, z);
+        /* (maintainer 2026-12-03) only the first car gets fresh blood: each one after takes less (0.6x each), and an
+         * older pool less too (drying over ~40 s, never below a trace) */
+        float age = (float)(g_ticks - g_pool[k].born) / 1200.0f;
+        float fresh = powf(0.6f, (float)g_pool[k].cars) * (age > 0.8f ? 0.2f : 1.0f - age);
+        if (fresh < 0.08f)
+            continue;   /* nothing left to take */
+        int before = g_count_painting();
+        start_painter(c, &p, x, y, z, fresh);
+        if (g_count_painting() > before)
+            g_pool[k].cars++;
     }
 }
 
@@ -326,7 +346,7 @@ static void painter_update(painter *t)
             n = 40;
         for (int k = 1; k <= n; k++) {
             float f = (float)k / (float)n;
-            float s = t->blood / t->blood0;   /* 1 = fresh blood on the tyre .. 0 = used up */
+            float s = t->blood / t->blood0 * t->fresh;   /* 1 = fresh blood on the tyre .. 0 = used up / old */
             /* the sprite's stage: solid while there is plenty, then worn out (the game's own four stages) */
             uint8_t stage = s > 0.7f ? 0 : s > 0.45f ? 1 : s > 0.2f ? 2 : 3;
             t->row[i] = (uint8_t)((t->row[i] + 1) % 6);
