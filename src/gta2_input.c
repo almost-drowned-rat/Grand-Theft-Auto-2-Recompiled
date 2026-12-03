@@ -1081,8 +1081,11 @@ static void kbm_hook(uint8_t st[256])
     int driving = gta2_player_driving();
     /* the raw letters of this layout are not the game's keys */
     static const uint8_t taken[] = { 0x11, 0x1E, 0x1F, 0x20, 0x12, 0x10, 0x13, 0x21, 0x22, 0x2E, 0x39 };
+    uint8_t kb[256];
+    wr_keys_keyboard_dik(kb);   /* issue #17: only what the keyboard holds is taken out - the controller's keys stay */
     for (size_t i = 0; i < sizeof taken; i++)
-        st[taken[i]] = 0;
+        if (kb[taken[i]] & 0x80)
+            st[taken[i]] = 0;
     if (driving) {
         st[0xCB] = st[0xCD] = 0;   /* arrows left / right: the radio */
         if (key_down(k, n, SDL_SCANCODE_W)) st[key_of(ACT_UP)] = 0x80;
@@ -1123,13 +1126,17 @@ static void kmod_hook(uint8_t st[256])
 {
     if (!kmod_active())
         return;
+    /* issue #17: the state holds the controller's keys too (wr_pad_dik, before this hook): only the keys the keyboard
+     * itself holds are taken out and read as KEYBOARD CUSTOM's - before, every game key was cleared, so the
+     * controller lost its buttons as soon as a key had been mapped (which switches to KEYBOARD CUSTOM) */
     uint8_t raw[256];
-    memcpy(raw, st, sizeof raw);
+    wr_keys_keyboard_dik(raw);
     kbind_load();
     for (int a = 0; a < ACT_N; a++)
-        st[key_of(a)] = 0;
+        if (raw[key_of(a)] & 0x80)
+            st[key_of(a)] = 0;
     for (int i = 0; i < KS_N; i++)
-        if (g_kbind[i])
+        if (g_kbind[i] && (raw[g_kbind[i]] & 0x80))
             st[g_kbind[i]] = 0;
     int driving = gta2_player_driving(), ctx = driving ? CTX_CAR : CTX_FOOT;
     for (int i = 0; i < KS_N; i++) {
