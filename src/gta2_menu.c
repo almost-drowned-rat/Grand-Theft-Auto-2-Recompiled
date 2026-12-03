@@ -35,6 +35,7 @@
 #include <ctype.h>
 #include "gta2_shaders.h"
 #include "gta2_gameplay.h"
+#include "mods/gta2_mods.h"
 #include "platform/wr_platform.h"
 #include "wr.h"
 
@@ -72,10 +73,13 @@ enum { SND_UP = 1, SND_DOWN = 2, SND_VALUE = 3, SND_SELECT = 5, SND_BACK = 6 };
 
 enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, VP_EXIT, VP_PAUSE, VP_QUIT, VP_RESTART,
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
-       VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA, VP_COUNT };
+       VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA,
+       VP_MODS, VP_MOD, VP_MODRESTART, VP_COUNT };
 enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
-       L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */ };
+       L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */,
+       L_MODENT /* MODS: a mod (arg = its index), opens its page */, L_MODON /* the mod's ON / OFF (code mods) */,
+       L_MODOPT /* a line of the mod's own (arg = mod << 8 | option) */ };
 enum { ACT_UNLOCK_AREAS = 1, ACT_RESTART_NOW, ACT_RESTART_LATER, ACT_EXIT_NO, ACT_EXIT_YES, ACT_RESUME, ACT_QUIT_YES,
        ACT_RESTART_YES, ACT_NO, ACT_QUITPROG_YES, ACT_TEST_PICTURE, ACT_DEBUG_SINK, ACT_DEBUG_BACK };
 enum { VOL_MUSIC, VOL_SFX };
@@ -120,6 +124,7 @@ static const mline l_root[] = {
     { "PERFORMANCE", L_PAGE, VP_PERF }, { "SOUND", L_PAGE, VP_SOUND },
     { "CONTROLS", L_PAGE, VP_CONTROLS }, { "ENHANCEMENTS", L_PAGE, VP_GAMEPLAY },
     { "CHEATS", L_PAGE, VP_CHEATS },
+    { "MODS", L_PAGE, VP_MODS },   /* mods/<folder>/mod.ini; code mods switched ON here (src/mods/gta2_mods.c) */
 };
 static const mline l_sound[] = {
     { "MUSIC VOLUME", L_VOL, VOL_MUSIC }, { "EFFECTS VOLUME", L_VOL, VOL_SFX },
@@ -183,6 +188,10 @@ int g_gta2_test_grab;
 static mline l_shparams[128];
 static mline l_browse[1024];
 static char g_browse_title[64] = "SHADER PACKS";
+/* MODS (src/mods/gta2_mods.c): the list, then one mod's page (its switch, state, info lines, its own lines) */
+static mline l_mods[66], l_mod[48];
+static char g_mod_title[48] = "MOD", g_mod_state[64];
+static int g_mod_sel;
 static const gta2_shader_item *g_browse_items;
 /* ENHANCEMENTS (was GAMEPLAY, renamed by the maintainer 2026-11-27; VP_GAMEPLAY keeps its name in the code) */
 /* Its order (maintainer 2026-11-27): LANGUAGE, MINIMAP, MANUAL CAMERA, then the rest; no CAMERA DISTANCE line
@@ -284,6 +293,9 @@ static mpage g_pages[VP_COUNT] = {
     [VP_QUITPROG] = { "EXIT GAME?", VP_PAUSE, l_quitprog, 2 },
     [VP_QUIT]    = { "EXIT TO MAIN MENU?", VP_PAUSE, l_quit, 2 },
     [VP_RESTART] = { "RESTART AREA?", VP_PAUSE, l_restart, 2 },
+    [VP_MODS]    = { "MODS", VP_ROOT, l_mods, 0 },
+    [VP_MOD]     = { g_mod_title, VP_MODS, l_mod, 0 },
+    [VP_MODRESTART] = { "RESTART?", VP_MODS, l_lang_restart, 2 },   /* a mod switched: RESTART NOW / LATER */
 };
 
 /* ---- state --------------------------------------------------------------------------------- */
@@ -496,6 +508,11 @@ static void line_value(const mline *l, char *v, size_t cap)
     case L_MTMODE:
         snprintf(v, cap, "%s", strcmp(wr_settings_get("mixtape_mode", "order"), "shuffle") ? "IN ORDER" : "SHUFFLE");
         break;
+    case L_MODENT:   /* a mod with code: ON / OFF (as it will be at the next start); a data mod: just its page */
+        snprintf(v, cap, "%s", gta2_mods_has_code(l->arg) ? (gta2_mods_on(l->arg) ? "ON" : "OFF") : ">");
+        break;
+    case L_MODON: snprintf(v, cap, "%s", gta2_mods_on(l->arg) ? "ON" : "OFF"); break;
+    case L_MODOPT: snprintf(v, cap, "%s", gta2_mods_opt_choice(l->arg >> 8, l->arg & 0xFF)); break;
     case L_SAVE: {   /* why a save is refused now (empty = allowed) */
         const char *why = gta2_saveany_refusal();
         snprintf(v, cap, "%s", why ? why : "");
@@ -593,8 +610,56 @@ static void build_overview_page(void)
     g_pages[VP_OVERVIEW].n = n;
 }
 
+/* MODS: one line per mod (none: a line saying where they go) */
+static void build_mods_page(void)
+{
+    int n = 0, max = (int)(sizeof l_mods / sizeof l_mods[0]);
+    for (int i = 0; i < gta2_mods_count() && n < max; i++)
+        l_mods[n++] = (mline){ gta2_mods_name(i), L_MODENT, i };
+    if (!n) {
+        l_mods[n++] = (mline){ "NO MODS IN THE MODS FOLDER", L_ACTION, 0 };
+        l_mods[n++] = (mline){ "ONE FOLDER PER MOD,", L_HEAD, 0 };
+        l_mods[n++] = (mline){ "WITH A MOD.INI IN IT", L_HEAD, 0 };
+    }
+    g_pages[VP_MODS].n = n;
+}
+
+static void mod_state_line(void)
+{
+    snprintf(g_mod_state, sizeof g_mod_state, "%s", gta2_mods_status(g_mod_sel));
+}
+
+/* a mod's page: ON / OFF (mods with code for this system), its state, VERSION / BY / description, its own lines */
+static void build_mod_page(int m)
+{
+    static char info[8][64];
+    int n = 0, max = (int)(sizeof l_mod / sizeof l_mod[0]);
+    g_mod_sel = m;
+    snprintf(g_mod_title, sizeof g_mod_title, "%s", gta2_mods_name(m));
+    mod_state_line();
+    if (gta2_mods_has_code(m))
+        l_mod[n++] = (mline){ "MOD", L_MODON, m };
+    l_mod[n++] = (mline){ g_mod_state, L_HEAD, 0 };
+    for (int k = 0; k < 8 && n < max; k++) {
+        const char *s = gta2_mods_info(m, k);
+        if (!s)
+            break;
+        snprintf(info[k], sizeof info[k], "%s", s);
+        l_mod[n++] = (mline){ info[k], L_HEAD, 0 };
+    }
+    if (gta2_mods_opt_count(m) && n < max)
+        l_mod[n++] = (mline){ "", L_HEAD, 0 };
+    for (int o = 0; o < gta2_mods_opt_count(m) && n < max; o++)
+        l_mod[n++] = (mline){ NULL, L_MODOPT, m << 8 | o };
+    if (n == 1)   /* a data mod: only its state - one line to stand on */
+        l_mod[n++] = (mline){ "BACK", L_BACK, 0 };
+    g_pages[VP_MOD].n = n;
+}
+
 static const char *line_label(const mline *l)
 {
+    if (l->kind == L_MODOPT)
+        return gta2_mods_opt_label(l->arg >> 8, l->arg & 0xFF);
     if (l->kind == L_OPT)
         return opt_label(l->arg);
     if (l->kind == L_BIND)
@@ -672,6 +737,8 @@ static void open_vpage(int vp)
     controls_sync();
     if (vp == VP_MAPPING)
         build_mapping_page();   /* CUSTOM's functions by situation (issue #12) */
+    if (vp == VP_MODS)
+        build_mods_page();
     g_cur_of[g_vp] = g_cur;
     g_vp = vp;
     g_cur = 0;
@@ -760,6 +827,8 @@ static void page_defaults(X86Ctx *ctx)
     case L_VOL: vol_set(ctx, l->arg, 127); break;
     case L_CHEAT: if (cheat_on(l->arg) != g_cheats[l->arg].def) cheat_set(l->arg, g_cheats[l->arg].def); break;
     case L_SHPARAM: gta2_shader_param_reset(l->arg); break;   /* Y: the preset's value */
+    case L_MODON: gta2_mods_set_on(l->arg, 0); mod_state_line(); break;   /* code mods are OFF by default */
+    case L_MODOPT: gta2_mods_opt_default(l->arg >> 8, l->arg & 0xFF); mod_state_line(); break;
     case L_BIND:   /* this function's default buttons / keys (the one that had one gets this one's, as a binding does) */
         for (int k = 0; k < 2; k++) {
             gta2_bind_column(k);
@@ -823,6 +892,11 @@ static void go_back(X86Ctx *ctx, uint32_t f)
     int parent = g_pages[g_vp].parent;
     if (g_vp == VP_GAMEPLAY && g_lang_start >= 0 && g_lang_sel != g_lang_start) {   /* the pop-up RESTART? */
         open_vpage(VP_LANG);
+        wr_wr32(FE_SOUND, SND_SELECT);
+        return;
+    }
+    if (g_vp == VP_MOD && gta2_mods_restart_pending()) {   /* a mod switched: RESTART? (asked again each time) */
+        open_vpage(VP_MODRESTART);
         wr_wr32(FE_SOUND, SND_SELECT);
         return;
     }
@@ -928,6 +1002,11 @@ static void change(X86Ctx *ctx, const mline *l, int d)
     case L_SHON: gta2_shader_set_on(!gta2_shader_on()); break;
     case L_SHRES: gta2_shader_set_resolution(gta2_shader_resolution() + d); break;
     case L_SHPARAM: gta2_shader_param_step(l->arg, d); break;
+    case L_MODON:
+        gta2_mods_set_on(l->arg, !gta2_mods_on(l->arg));   /* from the next start (the RESTART? on leaving) */
+        mod_state_line();
+        break;
+    case L_MODOPT: gta2_mods_opt_step(l->arg >> 8, l->arg & 0xFF, d); mod_state_line(); break;
     default: return;
     }
     wr_wr32(FE_SOUND, d > 0 ? SND_VALUE : SND_VALUE + 1);
@@ -1077,6 +1156,10 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
     } else if (enter) {
         if (l->kind == L_PAGE || l->kind == L_SUBPAGE) {
             open_vpage(l->arg);
+            wr_wr32(FE_SOUND, SND_SELECT);
+        } else if (l->kind == L_MODENT) {
+            build_mod_page(l->arg);
+            open_vpage(VP_MOD);
             wr_wr32(FE_SOUND, SND_SELECT);
         } else if (l->kind == L_BACK) {
             go_back(ctx, f);
@@ -1399,11 +1482,13 @@ void gta2_menu_draw(X86Ctx *ctx)
         if (h2)
             put_text(ctx, h2, xl, Y_FIRST + 8 * Y_STEP, font, SCALE);
     }
-    if (g_vp == VP_LANG)
+    if (g_vp == VP_LANG || g_vp == VP_MODRESTART)
     {   /* two lines: one is too wide for the 4:3 page */
-        put_text(ctx, "THE NEW LANGUAGE", xl, Y_FIRST + 3 * Y_STEP, font, SCALE);
+        put_text(ctx, g_vp == VP_LANG ? "THE NEW LANGUAGE" : "THE MOD CHANGE", xl, Y_FIRST + 3 * Y_STEP, font, SCALE);
         put_text(ctx, "NEEDS A RESTART", xl, Y_FIRST + 4 * Y_STEP, font, SCALE);
     }
+    if (g_vp == VP_MOD)
+        mod_state_line();   /* a running mod's own state follows at once */
     sprint_bar_preview();
 }
 
@@ -1623,11 +1708,13 @@ void gta2_pause_draw(X86Ctx *ctx)
             put_text(ctx, why[k], x0, y0 + (pg->n + k) * 24 + 8, P_FONT, hs);
         }
     }
-    if (g_vp == VP_LANG)
+    if (g_vp == VP_LANG || g_vp == VP_MODRESTART)
     {
-        put_text(ctx, "THE NEW LANGUAGE", x0, y0 + 3 * 24, P_FONT, 0x4000);
+        put_text(ctx, g_vp == VP_LANG ? "THE NEW LANGUAGE" : "THE MOD CHANGE", x0, y0 + 3 * 24, P_FONT, 0x4000);
         put_text(ctx, "NEEDS A RESTART", x0, y0 + 4 * 24, P_FONT, 0x4000);
     }
+    if (g_vp == VP_MOD)
+        mod_state_line();
     sprint_bar_preview();
 }
 

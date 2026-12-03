@@ -71,6 +71,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_carfire.c
     src/gta2_fx.c
     src/gta2_saveany.c
+    src/mods/gta2_mods.c
     src/render/vid.c
     src/render/gbh.c
     src/render/bloom.c

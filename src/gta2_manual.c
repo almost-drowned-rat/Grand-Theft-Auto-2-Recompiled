@@ -18,6 +18,7 @@
 #include "gta2_state.h"
 #include "gta2_options.h"
 #include "gta2_saveany.h"
+#include "mods/gta2_mods.h"
 #include "platform/wr_platform.h"
 #include <stdio.h>
 
@@ -751,7 +752,12 @@ void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
     gbh_daynight_world_end();       /* DAY / NIGHT: the world is drawn - the HUD's sprites carry the same light flag */
     gta2_radar_draw(ctx);   /* MINIMAP: over the world, under all of the game's HUD (texts, bars, panels); reads the
                              * HUD (ecx) for the subtitle */
+    int mod_hooks = gta2_mods_any_hooks();   /* MODS: the HUD's draw (RTX Remix: its HUD layer) */
+    if (mod_hooks)
+        gta2_mods_hud_draw(1);
     sub_004CA440_gen(ctx, base);
+    if (mod_hooks)
+        gta2_mods_hud_draw(0);
     uint32_t eax = ctx->r_eax;
     gta2_radio_label_draw(ctx);   /* MIXTAPE: station + song for a moment */
     gta2_sprint_bar_draw();       /* SPRINT BAR: stamina, on foot */
@@ -1247,6 +1253,8 @@ void sub_004BE060(RECOMP_PARAMS)   /* draws one sprite through gbh_DrawQuad (thi
     g_gta2_sprite_draws++;
     float sc, ti, al;
     uint32_t spr = ctx->r_ecx;
+    if (gta2_mods_any_hooks())   /* MODS: the sprite object being drawn (RTX Remix: world sprites in 3D) */
+        gta2_mods_object_draw(spr);
     light_log(spr);
     uint32_t lights_saved = 0, lights_car = daylight_mask_begin(spr, &lights_saved);
     g_lamp_patch = 0;   /* painted headlamps follow the bits: DAY / NIGHT on, a car, not a pop-up car */
@@ -1284,6 +1292,8 @@ void sub_004BE060(RECOMP_PARAMS)   /* draws one sprite through gbh_DrawQuad (thi
     if (lights_car)
         MEM32(lights_car + 8) = lights_saved;   /* the real lights back */
     g_lamp_patch = 0;
+    if (gta2_mods_any_hooks())
+        gta2_mods_object_draw(0);   /* MODS: the draw is over */
 }
 
 /* 0x00421000 a sprite from the pool (ecx = pool, the free list at [pool]): FRAME RATE forgets what
@@ -1293,6 +1303,20 @@ void sub_00421000(RECOMP_PARAMS)
 {
     sub_00421000_gen(ctx, base);
     gta2_fps_sprite_born(ctx->r_eax);
+}
+
+/* 0x004411B0 the pedestrian death handler (thiscall ped): every death ends here. MODS see the ped before the
+ * handler runs (gta2-rtx-remix patched its first instructions for that); the game's registers are kept. */
+extern void sub_004411B0_gen(RECOMP_PARAMS);
+void sub_004411B0(RECOMP_PARAMS)
+{
+    if (gta2_mods_any_hooks()) {
+        uint32_t r[7] = { ctx->r_eax, ctx->r_ecx, ctx->r_edx, ctx->r_ebx, ctx->r_esi, ctx->r_edi, ctx->r_ebp };
+        gta2_mods_ped_death(ctx->r_ecx);
+        ctx->r_eax = r[0]; ctx->r_ecx = r[1]; ctx->r_edx = r[2]; ctx->r_ebx = r[3];
+        ctx->r_esi = r[4]; ctx->r_edi = r[5]; ctx->r_ebp = r[6];
+    }
+    sub_004411B0_gen(ctx, base);
 }
 
 /* ---- PEDESTRIANS 1x..4x (gta2_gameplay.c) ------------------------------------------------ */
