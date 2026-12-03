@@ -1165,13 +1165,18 @@ static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
     uint32_t amb = 0xFF000000u | (uint32_t)((float)b * a[2]) << 16 | (uint32_t)((float)g * a[1]) << 8 |
                    (uint32_t)((float)r * a[0]);
     if (gbh_lighting_enhanced()) {
+        /* (maintainer 2026-12-03: by day the lamps, headlights and the sun on top of the full daylight made the tracks
+         * glow) the lights only where it is dark: none at full ambient, all at night */
+        float dark = 1.0f - (a[0] + a[1] + a[2]) / 3.0f;
+        dark = dark < 0 ? 0 : dark > 1 ? 1 : dark;
+        uint32_t lr = (uint32_t)((float)r * dark), lg = (uint32_t)((float)g * dark), lb = (uint32_t)((float)b * dark);
         uint16_t l[32];
         pick_lights(wp, 4, l);
         for (int i = 0; i < 4; i++) {
             q[i].wx = wp[i][0];
             q[i].wy = wp[i][1];
             q[i].wz = wp[i][2];
-            q[i].base = 0xFF000000u | b << 16 | g << 8 | r;   /* blue in the high byte, as lit_base */
+            q[i].base = 0xFF000000u | lb << 16 | lg << 8 | lr;   /* blue in the high byte, as lit_base */
             q[i].amb = amb;
             memcpy(q[i].l, l, sizeof l);
         }
