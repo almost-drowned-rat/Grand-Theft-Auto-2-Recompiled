@@ -530,6 +530,13 @@ static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
     float ey = 0.5f * px * hypotf(uy * ARROW_LONG, ux * ARROW_WIDE);
     float hx = v->s / 2 - ex - RIM_GAP, hy = v->s / 2 - ey - RIM_GAP;
     float t = fminf(fabsf(ux) > 1e-4f ? hx / fabsf(ux) : 1e9f, fabsf(uy) > 1e-4f ? hy / fabsf(uy) : 1e9f);
+    if (opt_get(OPT_ARROW_PLACE) == 1) {
+        /* BY DISTANCE (maintainer 2026-12-03, to try): a near target's arrow further in (from 45 % of the way out
+         * just outside the map), a far one's at the rim (4 x the map's reach and more) - it slides as you get near */
+        float f = (m - v->r) / (3.0f * v->r);
+        f = f < 0 ? 0 : f > 1 ? 1 : f;
+        t *= 0.45f + 0.55f * f;
+    }
     *sx = v->x + v->s / 2 + ux * t;
     *sy = v->y + v->s / 2 + uy * t;
     return 1;
