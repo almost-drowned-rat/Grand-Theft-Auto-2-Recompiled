@@ -157,7 +157,7 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
 
 * **NAVIGATION ARROWS** `minimap_arrows`: OFF / AT PLAYER / NEAR TARGET / **ON MINIMAP** (default) / BOTH.
   ON MINIMAP keeps the game's own arrows (their texture, transparency and colour) but moves each one for the
-  draw (`sub_004C84C0` wrapper) to the minimap's rim, 17 HUD units inside, on the line from the map's middle to
+  draw (`sub_004C84C0` wrapper) to the minimap's rim, the turned arrow (about 15 x 7 HUD units at the default camera) 2 pixels inside, on the line from the map's middle to
   its target (+0x00/+0x04 = Q14 on the 480 lines high HUD; the game's angle +0x08 already points that way;
   logged 2026-12-03), and draws them twice (the see-through grey Zaibatsu arrow). A target inside the minimap:
   no arrow, a circle on the map. Placed from the minimap as drawn in the same frame (size, POSITION X / Y).

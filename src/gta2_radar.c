@@ -511,17 +511,27 @@ static wr_vk_texture *g_arrow;
 /* the minimap as drawn this frame (gta2_radar_draw): the game's own arrows go to its rim (gta2_radar_arrows_hide) */
 static view g_mm;
 static uint64_t g_mm_frame = ~0ull;
-#define RIM_IN 17.0f   /* HUD units (480 lines high) from the rim to an arrow's middle: the whole arrow inside the map */
+/* the game's arrow on the HUD (480 lines high; measured 2026-12-03 at the default camera): about 15 long along its
+ * direction, 7 wide; its edge RIM_GAP pixels inside the map (maintainer) */
+#define ARROW_LONG 15.0f
+#define ARROW_WIDE 7.0f
+#define RIM_GAP 2.0f
 
-/* a target outside the minimap: the place on its rim for the arrow, in pixels; 0 = the target is on the map */
+/* a target outside the minimap: the place for its arrow, on the line from the map's middle towards the target, the
+ * arrow (turned that way) RIM_GAP pixels inside the rim; 0 = the target is on the map */
 static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
 {
     float dx = tx - v->cx, dy = ty - v->cy, m = fmaxf(fabsf(dx), fabsf(dy));
     if (m < v->r || !g_gfx.h)
         return 0;
-    float h = v->s / 2 - RIM_IN * (float)g_gfx.h / 480.0f;
-    *sx = v->x + v->s / 2 + dx / m * h;
-    *sy = v->y + v->s / 2 + dy / m * h;
+    float l = sqrtf(dx * dx + dy * dy), ux = dx / l, uy = dy / l, px = (float)g_gfx.h / 480.0f;
+    /* the turned arrow's half size across x and y, in pixels */
+    float ex = (fabsf(ux) * ARROW_LONG + fabsf(uy) * ARROW_WIDE) * 0.5f * px;
+    float ey = (fabsf(uy) * ARROW_LONG + fabsf(ux) * ARROW_WIDE) * 0.5f * px;
+    float hx = v->s / 2 - ex - RIM_GAP, hy = v->s / 2 - ey - RIM_GAP;
+    float t = fminf(fabsf(ux) > 1e-4f ? hx / fabsf(ux) : 1e9f, fabsf(uy) > 1e-4f ? hy / fabsf(uy) : 1e9f);
+    *sx = v->x + v->s / 2 + ux * t;
+    *sy = v->y + v->s / 2 + uy * t;
     return 1;
 }
 
