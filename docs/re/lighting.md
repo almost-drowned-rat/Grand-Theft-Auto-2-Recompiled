@@ -1,7 +1,7 @@
 # GTA 2 ENHANCED LIGHTING
 
-Option **ENHANCEMENTS > LIGHTING** (`lighting` in settings.ini): `ORIGINAL` (default, the game's own
-per-vertex lighting, bit-exact) or `ENHANCED`. Everything below only runs with ENHANCED, except
+Option **ENHANCEMENTS > LIGHTING** (`lighting` in settings.ini): `ENHANCED` (default) or `ORIGINAL` (the game's own
+per-vertex lighting, bit-exact). Everything below only runs with ENHANCED, except
 BLOOD TRACKS, which has its own switch.
 
 The look was tuned in play tests with the maintainer (2026-12-02/03). The rule from those tests:

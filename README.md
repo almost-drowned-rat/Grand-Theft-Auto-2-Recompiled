@@ -77,6 +77,10 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
   alone for a moment
 - **Sprint** (ENHANCEMENTS > SPRINT): a short sprint with a stamina bar, two presets, the bar's place of your choice
+- **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
+  lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
+  shadows of pedestrians; ORIGINAL keeps the game's own look. **Blood tracks** (own switch, on): cars that drive
+  through blood leave bloody tyre tracks. Details: [docs/re/lighting.md](docs/re/lighting.md)
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
   Planned: mods that bring their own code, so new features no longer need a pull request

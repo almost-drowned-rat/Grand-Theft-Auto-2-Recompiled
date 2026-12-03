@@ -310,7 +310,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* defaults = the maintainer's own place (2026-11-28): 52.5 % across, 10 % down */
     [OPT_SPRINT_BAR_X]   = { "POSITION X", "sprint_bar_x", 41, v_pct, l_pct, 21, apply_nothing },
     [OPT_SPRINT_BAR_Y]   = { "POSITION Y", "sprint_bar_y", 41, v_pct, l_pct, 4, apply_nothing },
-    [OPT_LIGHTING]       = { "LIGHTING", "lighting", 2, v_lighting, l_lighting, 0, apply_nothing },
+    [OPT_LIGHTING]       = { "LIGHTING", "lighting", 2, v_lighting, l_lighting, 1, apply_nothing },   /* ENHANCED by default (maintainer 2026-12-03) */
 };
 
 static int find_choice(int id, const char *v)
