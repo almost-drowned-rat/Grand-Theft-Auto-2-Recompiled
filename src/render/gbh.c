@@ -120,7 +120,7 @@ static int dev_alt_off(const char *what)
     if (fr != g_gfx.frames) {
         fr = g_gfx.frames;
         const bool *ks = SDL_GetKeyboardState(NULL);
-        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F9, SDL_SCANCODE_F8 };
+        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8 };
         static const char *nm[4] = { "bloom", "ao", "shadow", "light" };
         for (int i = 0; i < 4; i++) {
             int d = ks && ks[sc[i]];
@@ -1731,7 +1731,12 @@ static int wall_at(int x, int y, int z, int face)
     if (wr_rd8(b + 0xB) >> 2)
         return 0;   /* a slope or a diagonal wall (slope type +0xB >> 2): a straight band does not fit it (maintainer
                      * 2026-12-02: half squares at the diagonal wall at the start) */
-    return map_block(x, y, z + 1) != 0;
+    /* the wall goes on up (the block above shows the same side) or ends in a roof on this block; an empty block
+     * above, a fence, a railing or a kerb edge is no wall (maintainer 2026-12-03: squares at kerbs) */
+    if (wr_rd16(b + 8) & 0x3FF)
+        return 1;
+    uint32_t a = map_block(x, y, z + 1);
+    return a && (wr_rd16(a + (uint32_t)face) & 0x3FF) != 0;
 }
 
 static int solid_at(int x, int y, int z)
