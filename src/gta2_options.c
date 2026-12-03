@@ -284,6 +284,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP]        = { "MINIMAP", "minimap", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MINIMAP_SIZE]   = { "SIZE", "minimap_size", 3, v_size, l_size, 0, apply_nothing },   /* SMALL (maintainer) */
     [OPT_MINIMAP_ZOOM]   = { "ZOOM", "minimap_zoom", 3, v_zoom, l_zoom, 0, apply_nothing },   /* NEAR */
+    [OPT_MINIMAP_ROTATE] = { "ROTATE", "minimap_rotate", 2, v_onoff, l_onoff, 0, apply_nothing },   /* to try (12-03) */
     /* defaults = the maintainer's own settings (2026-11-27): 2.5 % from the left, 97.5 % down */
     [OPT_MINIMAP_X]      = { "POSITION X", "minimap_x", 41, v_pct, l_pct, 1, apply_nothing },
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },

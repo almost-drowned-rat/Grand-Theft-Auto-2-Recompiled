@@ -2232,6 +2232,19 @@ void gbh_port_atlas_quad(void *atlas, float x, float y, float w, float h, float 
     emit(t->set, additive ? BLEND_ADD : BLEND_ALPHA, gv, 6);
 }
 
+/* the same with each corner's own texture place (x, y; then clockwise): a turned picture in a straight square */
+void gbh_port_atlas_quad_uv(void *atlas, float x, float y, float w, float h, const float u[4], const float v[4],
+                            uint32_t rgba)
+{
+    wr_vk_texture *t = atlas;
+    if (!t || !pipes_init())
+        return;
+    gvert q[4] = { { x, y, 1, u[0], v[0], rgba }, { x + w, y, 1, u[1], v[1], rgba },
+                   { x + w, y + h, 1, u[2], v[2], rgba }, { x, y + h, 1, u[3], v[3], rgba } };
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(t->set, BLEND_ALPHA, gv, 6);
+}
+
 /* The colours of a guest texture (a font glyph with its palette): the fill = the most used opaque
  * colour, the edge = the darkest colour used at least a tenth as often. 0 = not known yet. */
 int gbh_port_tex_colours(uint32_t va, uint32_t *fill, uint32_t *edge)
