@@ -103,10 +103,12 @@ Blood tracks:
   leave one set of tracks per car, each following its own wheels.
 - Only the first car gets fresh blood: each car after takes 0.6x of the one before, and an older pool
   gives less (drying over ~40 s). Less blood = paler, more worn, shorter tracks.
-- DRIFT: a drift mark (sprites 1075-1078) the game draws within 1.5 blocks of a blood pool is
-  matched to the car whose wheel is on it; that car rolls DRIFT YOUR CAR / DRIFT NPC CARS once per
-  pool. Its marks there are then remembered by place and drawn as a blood-coloured mask (an older
-  pool paler), drying like the tracks. Not tied to the car being on the pool when it appears.
+- DRIFT: a drift mark (sprites 1075-1078) the game draws within 2 blocks of a blood pool is matched
+  to the car whose wheel is on it; that car rolls DRIFT YOUR CAR / DRIFT NPC CARS once per pool.
+  The tyres take blood only once a wheel went through the pool (0.55 blocks of its centre): the
+  marks before stay black, the ones after come out of the pool in blood and fade into the mark's
+  own black with the distance from it (none by 2 blocks). Remembered by place, drying like the
+  tracks; an older pool paler.
 - The tracks use the game's skid sprites 1067-1070 in the pool's reddest common colour.
 - They are drawn right after their ground tile, so they grow while the car drives and later tiles
   do not cover them.

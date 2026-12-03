@@ -442,7 +442,8 @@ static void prepare(void)
  * (render/gbh.c asks for each skid mark sprite 1067..1070 on the map). A mark first seen under a bloody wheel is
  * remembered by its place and keeps its colour, drying as the tracks do. */
 #define NSKID 2048
-#define DRIFT_REACH 1.5f   /* blocks around the hit: the drift marks there turn bloody */
+#define DRIFT_REACH 2.0f   /* blocks around a pool: the drift marks out of it fade to none by here */
+#define DRIFT_WET   0.55f  /* a wheel this near the pool's centre goes through the blood */
 typedef struct bskid { int32_t kx, ky; uint32_t tick; float s; uint8_t used; } bskid;
 static bskid g_skid[NSKID];
 
@@ -469,6 +470,18 @@ static uint32_t blood_colour(uint32_t age, float s)
     return (uint32_t)(al * 255.0f) << 24 | b << 16 | g << 8 | r;
 }
 
+/* a drift mark's colour: blood that fades into the mark's own black as s falls (the mark stays as opaque) */
+static uint32_t drift_colour(uint32_t age, float s)
+{
+    uint32_t c = blood_colour(age, 1.0f);
+    if (!c)
+        return 0;
+    uint32_t o = c & 0xFF000000u;
+    for (int k = 0; k < 3; k++)
+        o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s) << (8 * k);
+    return o;
+}
+
 uint32_t gta2_bloodtracks_skid(float x, float y, float z)
 {
     if (!opt_get(OPT_BLOOD_TRACKS) || (!opt_get(OPT_DRIFT_BLOOD) && !opt_get(OPT_DRIFT_PLAYER)))
@@ -484,7 +497,7 @@ uint32_t gta2_bloodtracks_skid(float x, float y, float z)
                 b->used = 0;
                 return 0;
             }
-            return b->s > 0.0f ? blood_colour(age, b->s) : 0;
+            return b->s > 0.0f ? drift_colour(age, b->s) : 0;
         }
         if (free_at < 0 && (!b->used || g_ticks - b->tick >= FRESH_TICKS + DRY_TICKS + PALE_TICKS + GONE_TICKS))
             free_at = (int)((h + (uint32_t)k) & (NSKID - 1));
@@ -503,6 +516,7 @@ uint32_t gta2_bloodtracks_skid(float x, float y, float z)
     if (pk < 0)
         return 0;
     uint32_t cars = wr_rd32(CAR_POOL_PTR), car = 0;
+    int wet = 0;   /* one of its wheels is in the pool now */
     if (!cars || !wr_mem_valid(cars, 8))
         return 0;
     uint32_t c = wr_rd32(cars + 4);
@@ -516,11 +530,17 @@ uint32_t gta2_bloodtracks_skid(float x, float y, float z)
             if ((wx - x) * (wx - x) + (wy - y) * (wy - y) <= 0.5f * 0.5f)
                 car = c;
         }
+        for (int w = 0; car && w < 4; w++) {
+            float wx, wy;
+            wheel_at(&p, w, &wx, &wy);
+            float dx = wx - g_pool[pk].x, dy = wy - g_pool[pk].y;
+            wet |= dx * dx + dy * dy <= DRIFT_WET * DRIFT_WET;
+        }
     }
     if (!car)
         return 0;   /* a mark of before: not decided here */
     /* this car's roll for this pool */
-    static struct { uint32_t car, born; int pool, yes; float s; } roll[32];
+    static struct { uint32_t car, born; int pool, yes, wet; float s; } roll[32];
     static int roll_next;
     int r = -1;
     for (int i = 0; i < 32; i++)
@@ -538,12 +558,19 @@ uint32_t gta2_bloodtracks_skid(float x, float y, float z)
         roll[r].pool = pk;
         roll[r].born = g_pool[pk].born;
         roll[r].yes = ch > 0.0f && rnd01() < ch;
+        roll[r].wet = 0;
         roll[r].s = age > 0.8f ? 0.3f : 1.0f - 0.7f * age / 0.8f;   /* an older pool: paler */
     }
-    float sv = roll[r].yes ? roll[r].s : 0.0f;
+    /* (maintainer 2026-12-03: the marks come out of the pool) the tyres take blood only once through the pool: the
+     * marks before stay black; then full at the pool, fading with the distance from it, none by DRIFT_REACH */
+    roll[r].wet |= wet;
+    float d = sqrtf(best), fall = d <= DRIFT_WET ? 1.0f : 1.0f - (d - DRIFT_WET) / (DRIFT_REACH - DRIFT_WET);
+    float sv = roll[r].yes && roll[r].wet ? roll[r].s * fall * fall : 0.0f;
+    if (sv < 0.05f)
+        sv = 0.0f;
     if (free_at >= 0)
         g_skid[free_at] = (bskid){ kx, ky, g_ticks, sv, 1 };
-    return sv > 0.0f ? blood_colour(0, sv) : 0;
+    return sv > 0.0f ? drift_colour(0, sv) : 0;
 }
 
 /* render/gbh.c: a ground tile's lid was drawn - map block (bx, by) at height z; frame = the renderer's frame count */
