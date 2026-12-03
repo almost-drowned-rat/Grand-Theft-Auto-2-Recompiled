@@ -1261,7 +1261,7 @@ void sub_004416B0(RECOMP_PARAMS)   /* the ped manager's constructor: a new game 
 extern void sub_00403890_gen(RECOMP_PARAMS);
 void sub_00403890(RECOMP_PARAMS)   /* ped pool pop (thiscall pool): it had no test for an empty pool */
 {
-    if (!MEM32(ctx->r_ecx)) {
+    if (!MEM32(ctx->r_ecx) && !(ctx->r_ecx == MEM32(0x005E5BBCu) && gta2_peds_grow(ctx))) {
         static int n;
         if (n++ < 5)
             wr_log("pedestrians: ped pool empty - no new ped");
