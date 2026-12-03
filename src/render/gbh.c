@@ -1118,7 +1118,15 @@ static wr_vk_texture *skid_tex(int stage)
     uint32_t img[64 * 64];
     for (uint32_t y = 0; y < h; y++)
         for (uint32_t x = 0; x < w; x++)
-            img[y * w + x] = wr_rd8(px + y * 256u + x) ? 0xFFFFFFFFu : 0x00FFFFFFu;
+        {   /* the drift marks (8..): grainy as the bloody tracks (maintainer 2026-12-03: solid, they shone) */
+            int keep = 1;
+            if (stage >= 8) {
+                uint32_t hh = (x * 73856093u) ^ (y * 19349663u) ^ (uint32_t)stage * 83492791u;
+                hh ^= hh >> 13;
+                keep = hh % 10u < 6u;
+            }
+            img[y * w + x] = wr_rd8(px + y * 256u + x) && keep ? 0xFFFFFFFFu : 0x00FFFFFFu;
+        }
     g_skid[stage] = wr_vk_texture_create(w, h, img, g_gfx.linear);
     return g_skid[stage];
 }

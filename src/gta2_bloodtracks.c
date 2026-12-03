@@ -476,9 +476,10 @@ static uint32_t drift_colour(uint32_t age, float s)
     uint32_t c = blood_colour(age, 1.0f);
     if (!c)
         return 0;
-    uint32_t o = c & 0xFF000000u;
+    /* darker than the tracks: soaked into the rubber, not a wet line (maintainer 2026-12-03: too bright) */
+    uint32_t o = (uint32_t)((float)(c >> 24) * 0.85f) << 24;
     for (int k = 0; k < 3; k++)
-        o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s) << (8 * k);
+        o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s * 0.5f) << (8 * k);
     return o;
 }
 
