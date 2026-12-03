@@ -27,8 +27,8 @@ enum {
     OPT_PEDESTRIANS,       /* 1X / 2X / 3X / 4X (from the next game) */
     OPT_TRAFFIC,           /* 1X / 2X / 3X / 4X */
     OPT_SPRINT,            /* OFF / ON: the stamina sprint, every scheme (ENHANCEMENTS > SPRINT page; maintainer 2026-11-28) */
-    OPT_MORE_BLOOD,        /* OFF / ON: blood stays longer, dries, and the bodies stay with it */
-    OPT_BLOOD_TRACKS,      /* OFF / ON: now and then a car that runs someone over leaves bloody tyre tracks */
+    OPT_MORE_BLOOD,        /* OFF / ON (GORE > LONGER BLOOD): pools dry twice as slowly and end as pale stains */
+    OPT_BLOOD_TRACKS,      /* OFF / ON: cars that run someone over leave bloody tyre tracks (GORE page) */
     OPT_CAMERA_DISTANCE,   /* 0.6X .. 2.0X: the view closer / further out (issues #2, #13; docs/re/camera_distance.md) */
     OPT_MANUAL_CAMERA,     /* OFF / ON: the CAMERA / ZOOM IN / ZOOM OUT buttons step CAMERA DISTANCE in play */
     /* GAMEPLAY > MINIMAP (maintainer 2026-11-27: one page, an ON/OFF switch per element) */
@@ -77,6 +77,12 @@ enum {
     OPT_SPRINT_BAR_Y,      /* 0% .. 100%: the bar's top, top .. bottom (default 10%) */
     OPT_MOVEMENT,          /* CLASSIC / MODERN: how CONTROLLER CUSTOM walks (maintainer 2026-11-28, issue #12) */
     OPT_LIGHTING,          /* ORIGINAL / ENHANCED: the game's lights per pixel + the port's own (render/gbh.c, docs/re/lighting.md) */
+    /* ENHANCEMENTS > GORE (maintainer 2026-12-03: every part of MORE BLOOD on its own switch) */
+    OPT_KEEP_BODIES,       /* OFF / ON: the dead stay while the player is near */
+    OPT_BIG_POOLS,         /* OFF / ON: about one pool in four drawn bigger */
+    OPT_TRACKS_NPC,        /* OFF / 25% / 50% / 75% / ALWAYS: an NPC car leaves tracks after running someone over */
+    OPT_TRACKS_PLAYER,     /* the same for the player's car */
+    OPT_TRACKS_LEN,        /* SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_COUNT
 };
 

@@ -70,7 +70,7 @@ int gta2_body_before_tick(uint32_t ped)
 {
     new_game_check();
     int i = body_index(ped);
-    if (!opt_get(OPT_MORE_BLOOD) || !wr_mem_valid(ped, 0x280) || wr_rd32(ped + 0x278) != 9 ||
+    if (!opt_get(OPT_KEEP_BODIES) || !wr_mem_valid(ped, 0x280) || wr_rd32(ped + 0x278) != 9 ||
         wr_rd32(ped + 0x234) == 2) {   /* not dead (a reused slot), or already being removed */
         if (i >= 0)
             body_drop(i);
@@ -177,7 +177,8 @@ void gta2_blood_before_tick(uint32_t p)
 void gta2_sprite_look(uint32_t spr, float *scale, float *tint, float *alpha)
 {
     *scale = *tint = *alpha = 1.0f;
-    if (!opt_get(OPT_MORE_BLOOD) || !wr_mem_valid(spr, 0x24))
+    int big = opt_get(OPT_BIG_POOLS), longer = opt_get(OPT_MORE_BLOOD);
+    if ((!big && !longer) || !wr_mem_valid(spr, 0x24))
         return;
     uint32_t st = wr_rd32(0x00665B40u);
     if (!st)
@@ -188,8 +189,10 @@ void gta2_sprite_look(uint32_t spr, float *scale, float *tint, float *alpha)
     /* by chance (fixed per pool: from its position) the bigger pool */
     uint32_t h = wr_rd32(spr + 0x14) * 2654435761u ^ wr_rd32(spr + 0x18) * 40503u;
     h ^= h >> 15;
-    if ((h & 3) == 0)
+    if (big && (h & 3) == 0)
         *scale = 1.6f;
+    if (!longer)
+        return;
     int k = life_slot(spr, 0);
     if (k < 0)
         return;

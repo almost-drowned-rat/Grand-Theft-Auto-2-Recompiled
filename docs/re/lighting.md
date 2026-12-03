@@ -2,7 +2,7 @@
 
 Option **ENHANCEMENTS > LIGHTING** (`lighting` in settings.ini): `ENHANCED` (default) or `ORIGINAL` (the game's own
 per-vertex lighting, bit-exact). Everything below only runs with ENHANCED, except
-BLOOD TRACKS, which has its own switch.
+the blood (section 6), which has its own GORE page.
 
 The look was tuned in play tests with the maintainer (2026-12-02/03). The rule from those tests:
 light stays small and close to its source. Muzzle flashes and rockets do not light whole streets,
@@ -81,15 +81,27 @@ Drawn under a person's lit sprite. Car sprites don't reach this point (2026-12-0
 - Heat haze: `gbh_scene_copy` copies the world picture, then `gbh_haze` draws a wobbling 8x8 grid
   over each fire source.
 
-## 6. Blood
+## 6. Blood (ENHANCEMENTS > GORE)
 
-- **MORE BLOOD** (default ON) keeps the blood longer (enhancements.md).
-- **BLOOD TRACKS** (default ON, own switch): a car that drives through a blood pool now and then
-  (1 in 4) leaves bloody tyre tracks.
-  - The tracks use the game's skid sprites 1067-1070 in the pool's reddest common colour.
-  - They are drawn right after their ground tile, so they grow while the car drives and later tiles
-    do not cover them.
-  - They are lit like the ground, and they dry and fade as the pool does.
+Every part has its own line on the GORE page (maintainer 2026-12-03); they used to be one MORE BLOOD switch.
+
+| line | settings.ini | default | effect |
+|---|---|---|---|
+| KEEP BODIES | `keep_bodies` | ON | the dead stay while the player is near (enhancements.md) |
+| BIGGER POOLS | `bigger_pools` | ON | about one pool in four is drawn bigger |
+| LONGER BLOOD | `more_blood` | ON | pools dry twice as slowly and end as pale stains |
+| BLOOD TRACKS | `blood_tracks` | ON | bloody tyre tracks (below) |
+| TRACKS NPC CARS | `blood_tracks_npc` | ALWAYS | OFF / 25 % / 50 % / 75 % / ALWAYS per person an NPC car runs over |
+| TRACKS YOUR CAR | `blood_tracks_player` | 25 % | the same for the player's car |
+| TRACK LENGTH | `blood_tracks_length` | MEDIUM | SHORT / MEDIUM / LONG: how far the tyres stay bloody (x0.5 / 1 / 2) |
+
+Blood tracks:
+- Every moving car on a fresh pool rolls the chance once, so a person run over by several cars can
+  leave one set of tracks per car, each following its own wheels.
+- The tracks use the game's skid sprites 1067-1070 in the pool's reddest common colour.
+- They are drawn right after their ground tile, so they grow while the car drives and later tiles
+  do not cover them.
+- They are lit like the ground, and they dry and fade as the pool does (longer with LONGER BLOOD).
 
 ## 7. Tried and dropped
 

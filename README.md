@@ -49,7 +49,7 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
     `slang-shaders-master.zip` into `shader/` as it is (it is unpacked once to `data/shaders/`). Then pick a preset
     in RECOMP OPTIONS -> SHADERS -> SHADER SELECTION.
   - **Enhancements:** language, the minimap, a day / night cycle, a manual camera, and the settings of the old
-    GTA 2 Manager (pedestrians, traffic, sprint, more blood)
+    GTA 2 Manager (pedestrians, traffic, sprint), and GORE
   - **Cheats:** the game's own cheats as switches
 - **Minimap:** a radar drawn from the game's own map files - size, zoom and position of your choice, missions and
   gang phones, churches, garages, tokens, weapons, power-ups, kill frenzies and police cars each on their own switch,
@@ -79,8 +79,9 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 - **Sprint** (ENHANCEMENTS > SPRINT): a short sprint with a stamina bar, two presets, the bar's place of your choice
 - **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
   lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
-  shadows of pedestrians; ORIGINAL keeps the game's own look. **Blood tracks** (own switch, on): cars that drive
-  through blood leave bloody tyre tracks. Details: [docs/re/lighting.md](docs/re/lighting.md)
+  shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
+  bodies stay, bigger pools, longer-lasting blood, and bloody tyre tracks from cars that run someone over (NPC cars
+  and your own car each with their own chance, track length). Details: [docs/re/lighting.md](docs/re/lighting.md)
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
   Planned: mods that bring their own code, so new features no longer need a pull request

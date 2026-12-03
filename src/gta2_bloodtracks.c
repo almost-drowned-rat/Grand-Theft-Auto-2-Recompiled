@@ -178,17 +178,19 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     if (!t)
         return;
     g_rng ^= wr_time_ms() * 2654435761u;
-    /* (maintainer 2026-12-03) the NPCs' cars always leave bloody tracks after running someone over; the player's car
-     * now and then, as before: one in four (as often as MORE BLOOD's bigger pool, gta2_gameplay.c) */
+    /* GORE > TRACKS NPC CARS / TRACKS YOUR CAR (maintainer 2026-12-03; defaults ALWAYS / 25 %) */
     uint32_t ped = gta2_player_ped();
-    if (ped && wr_mem_valid(ped + 0x16C, 4) && wr_rd32(ped + 0x16C) == car && rnd01() > 0.25f)
+    int mine = ped && wr_mem_valid(ped + 0x16C, 4) && wr_rd32(ped + 0x16C) == car;
+    float chance = 0.25f * (float)opt_get(mine ? OPT_TRACKS_PLAYER : OPT_TRACKS_NPC);
+    if (chance <= 0.0f || rnd01() >= chance)
         return;
     t->car = car;
     t->hit[0] = hx;
     t->hit[1] = hy;
     t->hit[2] = hz;
     t->blood = t->blood0 = 0.6f + 0.4f * rnd01();
-    t->len = LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01();
+    static const float lscale[3] = { 0.5f, 1.0f, 2.0f };   /* GORE > TRACK LENGTH */
+    t->len = (LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01()) * lscale[opt_get(OPT_TRACKS_LEN)];
     t->track_base = g_track_next;
     g_track_next += 4;
     for (int i = 0; i < 4; i++) {
