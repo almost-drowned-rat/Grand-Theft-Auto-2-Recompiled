@@ -162,7 +162,7 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   logged 2026-12-03) (the see-through grey Zaibatsu arrow). A target inside the minimap:
   no arrow, a circle on the map. Placed from the minimap as drawn in the same frame (size, POSITION X / Y).
   With the MINIMAP off it falls back to AT PLAYER.
-* **SHAPE** `minimap_shape` (MINIMAP page): SQUARE (default) / ROUND - the map as a disc in the square
+* **SHAPE** `minimap_shape` (MINIMAP page): SQUARE / ROUND (default, maintainer 2026-12-03) - the map as a disc in the square
   (`gbh_port_atlas_disc`, a 64-piece fan), a ring as frame; blips in the disc only, edge blips and the rim
   arrows on the circle (the arrow's half length + RIM_GAP inside), so the arrows glide along it as the
   direction to their target turns.
