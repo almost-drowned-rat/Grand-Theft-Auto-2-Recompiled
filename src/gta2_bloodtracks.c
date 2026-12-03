@@ -50,6 +50,9 @@ typedef struct painter {
     uint32_t car;                     /* 0 = free */
     float blood, blood0;              /* blood left on its tyres / at the start */
     float fresh;                      /* how fresh the blood it took was, 0..1 (the pool's age, the cars before) */
+    int trail;                        /* draws its own tyre tracks (TRACKS ... chance) */
+    float dblood;                     /* DRIFT BLOOD: blood left for the game's own skid marks, 0 = none */
+    uint32_t t0;                      /* when it got the blood (tick) */
     float len;                        /* blocks until it is used up, this time */
     float hit[3];                     /* where the person was hit (the blood pool) */
     float hit_f[2];                   /* the car's forward then */
@@ -180,11 +183,15 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     if (!t)
         return;
     g_rng ^= wr_time_ms() * 2654435761u;
-    /* GORE > TRACKS NPC CARS / TRACKS YOUR CAR (maintainer 2026-12-03; defaults ALWAYS / 25 %) */
+    /* GORE > TRACKS NPC CARS / TRACKS YOUR CAR (maintainer 2026-12-03; defaults ALWAYS / 25 %), and on its own DRIFT
+     * BLOOD: the game's skid marks of this car turn bloody while it drifts (gta2_bloodtracks_skid) */
     uint32_t ped = gta2_player_ped();
     int mine = ped && wr_mem_valid(ped + 0x16C, 4) && wr_rd32(ped + 0x16C) == car;
-    float chance = 0.25f * (float)opt_get(mine ? OPT_TRACKS_PLAYER : OPT_TRACKS_NPC);
-    if (chance <= 0.0f || rnd01() >= chance)
+    float chance = 0.05f * (float)opt_get(mine ? OPT_TRACKS_PLAYER : OPT_TRACKS_NPC);
+    int trail = chance > 0.0f && rnd01() < chance;
+    float dch = 0.05f * (float)opt_get(OPT_DRIFT_BLOOD);
+    int drift = dch > 0.0f && rnd01() < dch;
+    if (!trail && !drift)
         return;
     t->car = car;
     t->hit[0] = hx;
@@ -192,6 +199,9 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     t->hit[2] = hz;
     t->blood = t->blood0 = 0.6f + 0.4f * rnd01();
     t->fresh = fresh;
+    t->trail = trail;
+    t->dblood = drift ? t->blood0 : 0.0f;
+    t->t0 = g_ticks;
     /* GORE > TRACK LENGTH (blocks): RANDOM anything from short to long, else about that length */
     static const float tlen[4] = { 0.0f, 1.5f, 3.0f, 6.0f };
     int lc = opt_get(OPT_TRACKS_LEN);
@@ -314,8 +324,16 @@ static void cars_remember(void)
 static void painter_update(painter *t)
 {
     car_pose p;
-    if (!t->car || t->blood <= 0.0f || !car_pose_of(t->car, &p)) {
+    if (!t->car || !car_pose_of(t->car, &p)) {
         t->car = 0;
+        return;
+    }
+    if (t->dblood > 0.0f && g_ticks - t->t0 > 600)
+        t->dblood = 0.0f;   /* DRIFT BLOOD: worn off after ~20 s without a drift */
+    if (!t->trail || t->blood <= 0.0f) {
+        t->trail = 0;
+        if (t->dblood <= 0.0f)
+            t->car = 0;
         return;
     }
     float moved = 0;
@@ -360,8 +378,11 @@ static void painter_update(painter *t)
             moved = d;   /* the distance the blood is worn off */
     }
     t->blood -= moved / t->len * t->blood0;
-    if (t->blood <= 0.0f)
-        t->car = 0;
+    if (t->blood <= 0.0f) {
+        t->trail = 0;
+        if (t->dblood <= 0.0f)
+            t->car = 0;
+    }
 }
 
 /* the segments to draw this frame, by the map block they lie on: each is drawn right after its ground tile (render/gbh.c
@@ -434,6 +455,78 @@ static void prepare(void)
         sg->next = g_bucket[h];
         g_bucket[h] = g_nseg++;
     }
+}
+
+/* ---- DRIFT BLOOD (maintainer 2026-12-03): the game's own skid marks of a car with blood on its tyres are drawn in blood
+ * (render/gbh.c asks for each skid mark sprite 1067..1070 on the map). A mark first seen under a bloody wheel is
+ * remembered by its place and keeps its colour, drying as the tracks do. */
+#define NSKID 2048
+typedef struct bskid { int32_t kx, ky; uint32_t tick; float s; uint8_t used; } bskid;
+static bskid g_skid[NSKID];
+
+static uint32_t blood_colour(uint32_t age, float s)
+{
+    uint32_t c = gbh_blood_rgba();
+    if (!c)
+        c = 0xFF0A0C8Cu;
+    float tint = 1.0f, al = 1.0f;
+    if (age >= FRESH_TICKS) {
+        float t = (float)(age - FRESH_TICKS) / (float)DRY_TICKS;
+        if (t > 1.0f) t = 1.0f;
+        tint = 1.0f - 0.45f * t;
+        al = 1.0f - 0.6f * t;
+    }
+    if (age >= FRESH_TICKS + DRY_TICKS + PALE_TICKS)
+        al *= 1.0f - (float)(age - FRESH_TICKS - DRY_TICKS - PALE_TICKS) / (float)GONE_TICKS;
+    al *= 0.55f + 0.45f * s;
+    if (al <= 0.01f)
+        return 0;
+    float kk = 0.78f * tint;
+    uint32_t r = (uint32_t)((float)(c & 0xFF) * kk), g = (uint32_t)((float)(c >> 8 & 0xFF) * kk),
+             b = (uint32_t)((float)(c >> 16 & 0xFF) * kk);
+    return (uint32_t)(al * 255.0f) << 24 | b << 16 | g << 8 | r;
+}
+
+uint32_t gta2_bloodtracks_skid(float x, float y, float z)
+{
+    if (!opt_get(OPT_BLOOD_TRACKS) || !opt_get(OPT_DRIFT_BLOOD))
+        return 0;
+    int32_t kx = (int32_t)floorf(x * 32.0f), ky = (int32_t)floorf(y * 32.0f);
+    uint32_t h = ((uint32_t)kx * 73856093u ^ (uint32_t)ky * 19349663u) & (NSKID - 1);
+    int free_at = -1;
+    for (int k = 0; k < 16; k++) {
+        bskid *b = &g_skid[(h + (uint32_t)k) & (NSKID - 1)];
+        if (b->used && b->kx == kx && b->ky == ky) {
+            uint32_t age = g_ticks - b->tick;
+            if (age >= FRESH_TICKS + DRY_TICKS + PALE_TICKS + GONE_TICKS) {
+                b->used = 0;
+                return 0;
+            }
+            return blood_colour(age, b->s);
+        }
+        if (free_at < 0 && (!b->used || g_ticks - b->tick >= FRESH_TICKS + DRY_TICKS + PALE_TICKS + GONE_TICKS))
+            free_at = (int)((h + (uint32_t)k) & (NSKID - 1));
+    }
+    /* new: under a wheel of a car with drift blood left? */
+    for (int i = 0; i < NPAINT; i++) {
+        painter *t = &g_paint[i];
+        car_pose p;
+        if (!t->car || t->dblood <= 0.0f || !car_pose_of(t->car, &p) || fabsf(p.cz - z) > 0.6f)
+            continue;
+        for (int w = 0; w < 4; w++) {
+            float wx, wy;
+            wheel_at(&p, w, &wx, &wy);
+            if ((wx - x) * (wx - x) + (wy - y) * (wy - y) > 0.45f * 0.45f)
+                continue;
+            float s = t->fresh * (t->dblood / t->blood0 > 0.3f ? 1.0f : t->dblood / t->blood0 / 0.3f);
+            t->dblood -= SPRITE_LEN / 4.0f / t->len * t->blood0;   /* four wheels mark at once */
+            t->t0 = g_ticks;   /* still drifting: the blood stays a while longer */
+            if (free_at >= 0)
+                g_skid[free_at] = (bskid){ kx, ky, g_ticks, s, 1 };
+            return blood_colour(0, s);
+        }
+    }
+    return 0;
 }
 
 /* render/gbh.c: a ground tile's lid was drawn - map block (bx, by) at height z; frame = the renderer's frame count */

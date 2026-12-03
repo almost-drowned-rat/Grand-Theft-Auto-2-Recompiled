@@ -189,7 +189,7 @@ void gta2_sprite_look(uint32_t spr, float *scale, float *tint, float *alpha)
     /* by chance (fixed per pool: from its position) the bigger pool */
     uint32_t h = wr_rd32(spr + 0x14) * 2654435761u ^ wr_rd32(spr + 0x18) * 40503u;
     h ^= h >> 15;
-    if (big && (h & 3) == 0)
+    if (big && (int)(h % 100u) < 5 * big)   /* GORE > BIGGER POOLS: that share of the pools, fixed per pool */
         *scale = 1.6f;
     if (!longer)
         return;

@@ -79,9 +79,10 @@ enum {
     OPT_LIGHTING,          /* ORIGINAL / ENHANCED: the game's lights per pixel + the port's own (render/gbh.c, docs/re/lighting.md) */
     /* ENHANCEMENTS > GORE (maintainer 2026-12-03: every part of MORE BLOOD on its own switch) */
     OPT_KEEP_BODIES,       /* OFF / ON: the dead stay while the player is near */
-    OPT_BIG_POOLS,         /* OFF / ON: about one pool in four drawn bigger */
-    OPT_TRACKS_NPC,        /* OFF / 25% / 50% / 75% / ALWAYS: an NPC car leaves tracks after running someone over */
+    OPT_BIG_POOLS,         /* OFF / 5% .. ALWAYS: the share of pools drawn bigger (25 %) */
+    OPT_TRACKS_NPC,        /* OFF / 5% .. ALWAYS: an NPC car leaves tracks after running someone over */
     OPT_TRACKS_PLAYER,     /* the same for the player's car */
+    OPT_DRIFT_BLOOD,       /* OFF / 5% .. ALWAYS: a car that ran someone over leaves its drift skid marks in blood */
     OPT_TRACKS_LEN,        /* RANDOM / SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_CAMERA_DISTANCE_CAR, /* as OPT_CAMERA_DISTANCE, in a car (issues #17, #18: on foot and in a car apart; no menu line) */
     OPT_COUNT

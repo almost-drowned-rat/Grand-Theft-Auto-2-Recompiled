@@ -207,7 +207,7 @@ static const mline l_camera[] = { { NULL, L_OPT, OPT_MANUAL_CAMERA }, { NULL, L_
 /* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */
 static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },
                                 { NULL, L_OPT, OPT_MORE_BLOOD }, { NULL, L_OPT, OPT_BLOOD_TRACKS },
-                                { NULL, L_OPT, OPT_TRACKS_NPC }, { NULL, L_OPT, OPT_TRACKS_PLAYER },
+                                { NULL, L_OPT, OPT_TRACKS_NPC }, { NULL, L_OPT, OPT_TRACKS_PLAYER }, { NULL, L_OPT, OPT_DRIFT_BLOOD },
                                 { NULL, L_OPT, OPT_TRACKS_LEN } };
 /* GAMEPLAY > MINIMAP (maintainer 2026-11-27): the radar's look, then an ON/OFF switch per element */
 static const mline l_minimap[] = {

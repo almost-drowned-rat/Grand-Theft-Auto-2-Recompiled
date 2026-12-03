@@ -1122,6 +1122,18 @@ static wr_vk_texture *skid_tex(int stage)
     return g_skid[stage];
 }
 
+/* colour c (RGBA bytes) x blood colour b per channel; with_alpha: the alpha x b's alpha too */
+static uint32_t tint_rgb(uint32_t c, uint32_t b, int with_alpha)
+{
+    uint32_t o = 0;
+    for (int k = 0; k < 3; k++)
+        o |= ((c >> (8 * k) & 0xFFu) * (b >> (8 * k) & 0xFFu) / 255u) << (8 * k);
+    uint32_t a = c >> 24;
+    if (with_alpha)
+        a = a * (b >> 24) / 255u;
+    return o | a << 24;
+}
+
 /* a port quad on the map in the night's light like the ground (maintainer 2026-12-02: unlit, the bloody tracks shone
  * pale at night): colour x (lights + ambient), as the game's ground texels */
 static void pick_lights(const float wp[4][3], int n, uint16_t out[32]);
@@ -1368,6 +1380,7 @@ void gbh_fx_light(float x, float y, float z, float r, float g, float b, float ra
 
 void gta2_bloodtracks_tile(uint64_t frame, int bx, int by, float z);   /* gta2_bloodtracks.c */
 void gta2_bloodtracks_pool(float x, float y, float z);
+uint32_t gta2_bloodtracks_skid(float x, float y, float z);   /* DRIFT BLOOD: a skid mark's blood colour, 0 = none */
 void gta2_carfire_note(float x, float y, float z, int big);      /* gta2_carfire.c */
 int gta2_carfire_on_car(float x, float y, float z);
 void gta2_carfire_explosion(float x, float y, float z);
@@ -1998,6 +2011,31 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         int sp = tex_sprite(t), ty = sp >= 0 ? sprite_type(sp) : -1;
         if (ty == 0 || ty == 1) {   /* cars and people */
             obj_shade(set, q, n, verts, ty == 0, lit);
+        }
+    }
+    if (quad && t && (flags & 0x8000u) && blend == BLEND_ALPHA && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
+        int sp = tex_sprite(t);
+        if (sp >= SKID_FIRST && sp <= SKID_FIRST + 3) {
+            /* DRIFT BLOOD (maintainer 2026-12-03): the game's skid mark under a bloody car's wheel in blood - its shape
+             * as a white mask, painted with the blood's colour, its light kept */
+            float x = 0, y = 0, z = 0;
+            for (int i = 0; i < n; i++) {
+                x += rdf(verts + 0x80u + 0x20u * (uint32_t)i);
+                y += rdf(verts + 0x84u + 0x20u * (uint32_t)i);
+                z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
+            }
+            uint32_t bc = gta2_bloodtracks_skid(x / (float)n, y / (float)n, z / (float)n);
+            wr_vk_texture *mt = bc ? skid_tex(sp - SKID_FIRST) : NULL;
+            if (mt) {
+                set = mt->set;
+                for (uint32_t i = 0; i < nv; i++) {
+                    gv[i].rgba = tint_rgb(gv[i].rgba, bc, 1);
+                    if (gv[i].base >> 24 >= 0x80u) {   /* lit (gbh.frag: base.a >= 0.5) */
+                        gv[i].base = tint_rgb(gv[i].base, bc, 0);
+                        gv[i].amb = tint_rgb(gv[i].amb, bc, 0);
+                    }
+                }
+            }
         }
     }
     emit(set, blend, gv, nv);

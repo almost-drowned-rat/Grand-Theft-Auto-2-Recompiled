@@ -65,8 +65,11 @@ static const char *const v_factor[] = { "1", "2", "3", "4" };
 static const char *const l_factor[] = { "1X", "2X", "3X", "4X" };
 static const char *const v_onoff[] = { "0", "1" };
 static const char *const l_onoff[] = { "OFF", "ON" };
-static const char *const v_chance[] = { "0", "25", "50", "75", "100" };
-static const char *const l_chance[] = { "OFF", "25%", "50%", "75%", "ALWAYS" };
+/* GORE's chances in 5 % steps (maintainer 2026-12-03); the values of before (0 / 25 / 50 / 75 / 100) stay valid */
+static const char *const v_chance[] = { "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65",
+                                        "70", "75", "80", "85", "90", "95", "100" };
+static const char *const l_chance[] = { "OFF", "5%", "10%", "15%", "20%", "25%", "30%", "35%", "40%", "45%", "50%",
+                                        "55%", "60%", "65%", "70%", "75%", "80%", "85%", "90%", "95%", "ALWAYS" };
 static const char *const v_tlen[] = { "random", "short", "medium", "long" };
 static const char *const l_tlen[] = { "RANDOM", "SHORT", "MEDIUM", "LONG" };
 static const char *const v_size[] = { "small", "medium", "large" };
@@ -261,9 +264,10 @@ static const optdef g_def[OPT_COUNT] = {
     /* GORE page (maintainer 2026-12-03): MORE BLOOD's parts apart, all on as MORE BLOOD was; the tracks: NPC cars
      * always, the player's car one in four */
     [OPT_KEEP_BODIES]    = { "KEEP BODIES", "keep_bodies", 2, v_onoff, l_onoff, 1, apply_nothing },
-    [OPT_BIG_POOLS]      = { "BIGGER POOLS", "bigger_pools", 2, v_onoff, l_onoff, 1, apply_nothing },
-    [OPT_TRACKS_NPC]     = { "TRACKS NPC CARS", "blood_tracks_npc", 5, v_chance, l_chance, 4, apply_nothing },
-    [OPT_TRACKS_PLAYER]  = { "TRACKS YOUR CAR", "blood_tracks_player", 5, v_chance, l_chance, 1, apply_nothing },
+    [OPT_BIG_POOLS]      = { "BIGGER POOLS", "bigger_pools_pct", 21, v_chance, l_chance, 5, apply_nothing },   /* 25 % */
+    [OPT_TRACKS_NPC]     = { "TRACKS NPC CARS", "blood_tracks_npc", 21, v_chance, l_chance, 20, apply_nothing },
+    [OPT_TRACKS_PLAYER]  = { "TRACKS YOUR CAR", "blood_tracks_player", 21, v_chance, l_chance, 5, apply_nothing },
+    [OPT_DRIFT_BLOOD]    = { "DRIFT BLOOD", "blood_drift", 21, v_chance, l_chance, 20, apply_nothing },
     [OPT_TRACKS_LEN]     = { "TRACK LENGTH", "blood_tracks_length", 4, v_tlen, l_tlen, 0, apply_nothing },
     /* its own switch, on by default (maintainer 2026-12-02) */
     [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 1, apply_nothing },
