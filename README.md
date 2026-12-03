@@ -53,21 +53,28 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   - **Cheats:** the game's own cheats as switches
 - **Minimap:** a radar drawn from the game's own map files - size, zoom and position of your choice, missions and
   gang phones, churches, garages, tokens, weapons, power-ups, kill frenzies and police cars each on their own switch,
-  the game's own arrows off / on / near the target, and a map of the whole district with a legend in the pause menu
-- **Manual camera** (off by default): a steady camera - one fixed height on foot and in a car (the far view of a fast
-  car), no automatic zoom, the car kept in the middle of the screen - zoomed step by step with a button of your choice
-  (LT in the modern layout), from 0.6X (close, about the game's own view on foot) through 0.8X and 1.0X out to 2.0X
+  square or round, and a map of the whole district with a legend in the pause menu. The game's own navigation arrows
+  sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off; the
+  first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS)
+- **Manual camera** (ENHANCEMENTS > CAMERA, off by default): a steady camera - one fixed height on foot and in a car
+  (the far view of a fast car), no automatic zoom, the car kept in the middle of the screen - zoomed step by step
+  with a button of your choice, from 0.6X (close, about the game's own view on foot) through 0.8X and 1.0X out to
+  2.0X. The distance on foot and the distance in a car are kept apart and saved: getting in or out, the camera
+  glides to the other one
 - **Day / night cycle** (off by default): day, sunset, night and sunrise over the game's own lighting - the street
   lamps light the city at night, the cars' headlights come on at dusk and go off in the day (sirens and brake lights
   stay), a lamp broken in a crash stays dark; a full day takes 24, 48 or 96 minutes, or set each phase's length
-  to the second yourself (a phase at 0:00 is skipped - e.g. only daylight)
+  to the second yourself (a phase at 0:00 is skipped - e.g. only daylight). A new game starts at 18:00, a loaded
+  save at a random hour; the pause menu shows the time
 - **Save anywhere** (off by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
   water or off the street) and LOAD GAME in the main menu bring you back exactly where you saved; the church saves
   work as before
 - **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions), a classic and a modern pad layout plus your
-  own mapping (the modern layout keeps its right-stick aiming, on foot and in a car mapped apart), three mapping
-  profiles beside the stock one, keyboard only or keyboard + mouse, and a keyboard mapping of your own in the same
-  layout (on foot and in a car apart); an illustrated controller layout and a control overview
+  own mapping. MODERN: gas and brake on the triggers, aiming with the right stick. CUSTOM: every function on foot and
+  in a car mapped apart, walking and steering too, and each function on up to two buttons (press a second button
+  and it is added; press again on a function with two and it is replaced) - e.g. walk with the d-pad and the stick;
+  three mapping profiles beside the stock one. Keyboard only or keyboard + mouse, and a keyboard mapping of your own
+  in the same way; an illustrated controller layout and a control overview
 - **Analogue controls** (by maverick-hunter), ENHANCEMENTS > ANALOGUE: steering with the stick (presets, dead zone,
   curve, smoothing), gas and brake on a stick or the triggers - the press sets the speed the car drives at (from each
   model's own top speed), the brake brakes as hard as you press - with their dead zone and full point, and walking
@@ -80,8 +87,10 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 - **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
   lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
   shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
-  blood on / off, bodies stay, bigger pools, longer-lasting blood, and bloody tyre tracks from cars that run someone over (NPC cars
-  and your own car each with their own chance, track length). Details: [docs/re/lighting.md](docs/re/lighting.md)
+  blood on / off, bodies stay, bigger pools, longer-lasting blood, bloody tyre tracks from every car that runs
+  someone over (fresh from the first car, less from each one after) and bloody drift marks out of the pool - NPC
+  cars and your own car each with their own chance in 5 % steps, track length. Details:
+  [docs/re/lighting.md](docs/re/lighting.md)
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
   Planned: mods that bring their own code, so new features no longer need a pull request
