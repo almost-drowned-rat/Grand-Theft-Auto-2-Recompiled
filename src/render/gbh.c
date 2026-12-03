@@ -110,7 +110,7 @@ static int dev_alt_off(const char *what)
     const char *a = getenv("GTA2_ALT");
     if (a && strcmp(a, what) == 0 && ((g_gfx.frames / 15) & 1))
         return 1;
-    /* dev GTA2_DEVKEYS=1: F5 bloom, F6 wall AO, F7 shadows, F8 per-pixel light (ORIGINAL colours) on / off */
+    /* dev GTA2_DEVKEYS=1: F5 bloom, F6 wall AO, F9 shadows (F7 pauses the game), F8 per-pixel light (ORIGINAL colours) on / off */
     static int on = -1, off[4], prev[4];
     static uint64_t fr;
     if (on < 0)
@@ -120,7 +120,7 @@ static int dev_alt_off(const char *what)
     if (fr != g_gfx.frames) {
         fr = g_gfx.frames;
         const bool *ks = SDL_GetKeyboardState(NULL);
-        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8 };
+        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F9, SDL_SCANCODE_F8 };
         static const char *nm[4] = { "bloom", "ao", "shadow", "light" };
         for (int i = 0; i < 4; i++) {
             int d = ks && ks[sc[i]];
@@ -2243,8 +2243,16 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
     if (quad && t && (flags & 0x8000u) && gbh_lighting_enhanced() && blend == BLEND_ALPHA && g_dn_end_frame != g_gfx.frames &&
         wr_mem_valid(verts + 0x80, 0x80)) {
         int sp = tex_sprite(t), ty = sp >= 0 ? sprite_type(sp) : -1;
-        if (ty == 0 || ty == 1)   /* cars and people */
+        if (ty == 0 || ty == 1) {   /* cars and people */
+            if (getenv("GTA2_SHADE_LOG")) {
+                static uint8_t seen[4096];
+                if (sp < 4096 && !seen[sp]) {
+                    seen[sp] = 1;
+                    wr_log("shade: sprite %d type %d %ux%u sprb %d %d %d", sp, ty, t->w, t->h, g_sprb[0], g_sprb[1], g_sprb[2]);
+                }
+            }
             obj_shade(set, q, n, verts, ty == 0, lit);
+        }
     }
     emit(set, blend, gv, nv);
     /* (maintainer 2026-12-02: burning people's fire looked dull and flat - glow like the flame thrower) the game's
