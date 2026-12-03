@@ -1578,7 +1578,8 @@ void gta2_pause_draw(X86Ctx *ctx)
             int hh = (int)h % 24, mm = (int)((h - floor(h)) * 60.0);
             char tm[8];
             snprintf(tm, sizeof tm, "%02d:%02d", hh, mm);
-            put_text(ctx, tm, xr - text_w(ctx, tm, P_HI, tsc), y0 - 38, P_HI, tsc);
+            /* small, as a line's text (maintainer 2026-12-03), level with the title's foot */
+            put_text(ctx, tm, xr - text_w(ctx, tm, P_FONT, P_FONT_SCALE), y0 - 30, P_FONT, P_FONT_SCALE);
         }
     }
     char v[128];

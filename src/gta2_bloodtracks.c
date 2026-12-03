@@ -461,6 +461,7 @@ static void prepare(void)
  * (render/gbh.c asks for each skid mark sprite 1067..1070 on the map). A mark first seen under a bloody wheel is
  * remembered by its place and keeps its colour, drying as the tracks do. */
 #define NSKID 2048
+#define DRIFT_REACH 1.5f   /* blocks around the hit: the drift marks there turn bloody */
 typedef struct bskid { int32_t kx, ky; uint32_t tick; float s; uint8_t used; } bskid;
 static bskid g_skid[NSKID];
 
@@ -512,6 +513,9 @@ uint32_t gta2_bloodtracks_skid(float x, float y, float z)
         painter *t = &g_paint[i];
         car_pose p;
         if (!t->car || t->dblood <= 0.0f || !car_pose_of(t->car, &p) || fabsf(p.cz - z) > 0.6f)
+            continue;
+        /* only where the person was hit (maintainer 2026-12-03: not on the road after, drifting on) */
+        if ((x - t->hit[0]) * (x - t->hit[0]) + (y - t->hit[1]) * (y - t->hit[1]) > DRIFT_REACH * DRIFT_REACH)
             continue;
         for (int w = 0; w < 4; w++) {
             float wx, wy;

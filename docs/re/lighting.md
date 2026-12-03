@@ -94,7 +94,7 @@ Every part has its own line on the GORE page (maintainer 2026-12-03); they used 
 | BLOOD TRACKS | `blood_tracks` | ON | bloody tyre tracks (below) |
 | TRACKS NPC CARS | `blood_tracks_npc` | ALWAYS | OFF / 5 % .. ALWAYS per person an NPC car runs over |
 | TRACKS YOUR CAR | `blood_tracks_player` | 25 % | the same for the player's car |
-| DRIFT NPC CARS | `blood_drift_npc` | ALWAYS | OFF / 5 % .. ALWAYS, rolled on its own (not tied to TRACKS): the car's drift skid marks (the game's own) are drawn in blood until the blood is worn off (~20 s without drifting) |
+| DRIFT NPC CARS | `blood_drift_npc` | ALWAYS | OFF / 5 % .. ALWAYS, rolled on its own (not tied to TRACKS): the drift skid marks (the game's own) the car makes within 1.5 blocks of the hit are drawn in blood |
 | DRIFT YOUR CAR | `blood_drift_player` | 25 % | the same for the player's car |
 | TRACK LENGTH | `blood_tracks_length` | RANDOM | RANDOM (1.2 .. 6.5 blocks) / SHORT (~1.5) / MEDIUM (~3) / LONG (~6): how far the tyres stay bloody |
 
