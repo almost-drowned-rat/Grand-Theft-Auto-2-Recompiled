@@ -28,6 +28,8 @@
 #include "render/gta2_render.h"
 #include "gta2_input.h"
 #include "gta2_padview.h"
+#include <math.h>
+#include "gta2_daynight.h"
 #include "gta2_mixtape.h"
 #include "gta2_radar.h"
 #include <ctype.h>
@@ -1571,6 +1573,13 @@ void gta2_pause_draw(X86Ctx *ctx)
         if (tw > pw + 20 && tw > 0)
             tsc = (uint32_t)((uint64_t)tsc * (uint32_t)(pw + 20) / (uint32_t)tw);
         put_text(ctx, pg->title, x0, y0 - 38, P_HI, tsc);
+        if (g_vp == VP_PAUSE && opt_get(OPT_DAY_NIGHT)) {   /* DAY / NIGHT: the game's time of day (maintainer 2026-12-03) */
+            double h = gta2_daynight_hour();
+            int hh = (int)h % 24, mm = (int)((h - floor(h)) * 60.0);
+            char tm[8];
+            snprintf(tm, sizeof tm, "%02d:%02d", hh, mm);
+            put_text(ctx, tm, xr - text_w(ctx, tm, P_HI, tsc), y0 - 38, P_HI, tsc);
+        }
     }
     char v[128];
     for (int i = g_top; i < pg->n && i < g_top + VISIBLE; i++) {

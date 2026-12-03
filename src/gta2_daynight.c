@@ -20,7 +20,7 @@
 
 uint32_t gta2_game_ticks(void);
 
-#define DN_START_HOUR 17.0   /* a new game: late afternoon, just before the sunset (maintainer 2026-12-03) */
+#define DN_START_HOUR 18.0   /* a new game: the sunset begins (maintainer 2026-12-03) */
 uint32_t gta2_game(void);
 extern uint8_t g_gta2_fe_bg;
 
