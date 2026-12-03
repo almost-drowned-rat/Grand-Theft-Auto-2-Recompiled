@@ -27,6 +27,8 @@ vec3 one(uint i, vec3 p, vec3 n)
     if (i == 0xFFFFu)
         return vec3(0.0);
     Light L = u_l.l[i];
+    if (L.spot.w < -15.0)   // the sun (gbh.c synth_begin): directional, spot.xyz = toward the sun; soft on the far side
+        return L.col_inv.rgb * clamp(dot(n, L.spot.xyz) * 0.8 + 0.2, 0.0, 1.0);
     vec3 d = p - L.pos_r.xyz;
     float dist = length(d);
     float f = max(L.pos_r.w - dist, 0.0) * L.col_inv.w;

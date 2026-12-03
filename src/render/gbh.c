@@ -93,6 +93,9 @@ static int g_trace = -1;   /* WR_GBH_TRACE=<frame>: every draw of that frame int
 void gbh_bloom_world(float split, float dark);   /* bloom.c */
 /* how dark the world is this frame: 1 night .. 0 full daylight, from the world's ambient (DAY / NIGHT's or the
  * level's own); the port's effects follow it so they fit every time of day (maintainer 2026-12-03) */
+/* the sun (ENHANCED with DAY / NIGHT, maintainer 2026-12-03: the day looked flat and empty): strength 0..1 and the
+ * direction toward it (map x east, y south, z up), set with the ambient; the ambient is lowered by what the sun adds */
+static float g_sun, g_sun_dir[3], g_sun_rgb[3];
 static float g_dark = 1.0f;
 static int g_split;                 /* dev GTA2_LIGHTING=3: split screen, ORIGINAL left, ENHANCED right */
 
@@ -1381,6 +1384,9 @@ static void synth_begin(void)
         return;
     if (getenv("GTA2_NOSYNTH"))   /* dev: the game's lights only */
         return;
+    if (g_sun > 0.01f)   /* directional (gbh.frag spot.w < -15); reaches everything, the sun's colour x strength */
+        gbh_synth_add(128.0f, 128.0f, 0.0f, g_sun_rgb[0], g_sun_rgb[1], g_sun_rgb[2], 0.52f * g_sun, 100000.0f,
+                      g_sun_dir[0], g_sun_dir[1], g_sun_dir[2], -20.0f);
     gta2_lights_world();
     const glow *G = g_glow[g_gcur];
     for (int i = 0; i < g_nglow[g_gcur]; i++) {
@@ -1673,8 +1679,8 @@ static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts
         int cnt = pass ? g_nsynth : g_nlights;
         for (int i = 0; i < cnt; i++) {
             light *L = &arr[i];
-            if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
-                continue;
+            if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f || L->cosc < -15.0f)
+                continue;   /* (not the sun) */
             float dx = x - L->x, dy = y - L->y, d = sqrtf(dx * dx + dy * dy);
             if (d >= L->radius || d < half * 0.9f + 0.1f)
                 continue;   /* out of reach, or its own lamp / a fire on it */
@@ -2543,8 +2549,37 @@ WR_HANDLER(gbh_SetAmbient)
     /* the world's ambient (0x00472132) only: the HUD sets its own 1.0 after the world (0x004C6DAE, sub_004C6D90) */
     g_dn = g_dn_end_frame != g_gfx.frames ? gta2_daynight_ambient(g_ambient, g_dn_amb) : 0;
     g_dn_frame = g_gfx.frames;
+    g_sun = 0;
+    if (g_dn && g_dn_end_frame != g_gfx.frames && gbh_lighting_enhanced()) {
+        /* the sun rises in the east at 06:00, stands south at noon (high, white), sets west at 18:00 (low, warm) */
+        double h = gta2_daynight_hour();
+        if (h > 6.0 && h < 18.0) {
+            float az = (float)((h - 6.0) / 12.0 * 3.14159265), el = sinf(az) * 1.05f;   /* 0 at the horizon .. ~1 */
+            float elev = 0.25f + 0.9f * el;   /* the sun's height (radians), never flat on the ground */
+            g_sun_dir[0] = cosf(az) * cosf(elev);
+            g_sun_dir[1] = sinf(az) * 0.35f * cosf(elev);   /* the camera looks down: mostly east-west */
+            g_sun_dir[2] = sinf(elev);
+            float l = sqrtf(g_sun_dir[0] * g_sun_dir[0] + g_sun_dir[1] * g_sun_dir[1] + g_sun_dir[2] * g_sun_dir[2]);
+            for (int c = 0; c < 3; c++)
+                g_sun_dir[c] /= l;
+            float k = el > 1 ? 1 : el;
+            g_sun = sqrtf(k);
+            g_sun_rgb[0] = 1.0f;   /* warm: golden low, slightly warm white high */
+            g_sun_rgb[1] = 0.78f + 0.16f * k;
+            g_sun_rgb[2] = 0.52f + 0.30f * k;
+            /* the ambient gives way to the sun: shade sides and the ground away from it get darker, the sunny ones
+             * stay as bright as before */
+            /* and the sky's light in the shade is a little cool: warm sun beside cool shade */
+            float keep = 1.0f - 0.40f * g_sun;
+            const float sky[3] = { 1.0f - 0.07f * g_sun, 1.0f - 0.02f * g_sun, 1.0f + 0.06f * g_sun };
+            for (int c = 0; c < 3; c++)
+                g_dn_amb[c] *= keep * sky[c];
+        }
+    }
     if (g_dn_end_frame != g_gfx.frames) {
         float lum = g_dn ? (g_dn_amb[0] + g_dn_amb[1] + g_dn_amb[2]) / 3.0f : g_ambient;
+        if (g_sun > 0)
+            lum /= 1.0f - 0.40f * g_sun;   /* the darkness from the whole light, sun included */
         float dk = (230.0f - lum) / 150.0f;   /* daylight 255 -> 0, sunset ~150 -> 0.5, a dim level / night -> 1 */
         g_dark = dk < 0 ? 0 : dk > 1 ? 1 : dk;
     }
