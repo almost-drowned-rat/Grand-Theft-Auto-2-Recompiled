@@ -178,7 +178,11 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     if (!t)
         return;
     g_rng ^= wr_time_ms() * 2654435761u;
-    /* always (maintainer 2026-12-03: every car, the NPCs' too, leaves bloody tracks after running someone over) */
+    /* (maintainer 2026-12-03) the NPCs' cars always leave bloody tracks after running someone over; the player's car
+     * now and then, as before: one in four (as often as MORE BLOOD's bigger pool, gta2_gameplay.c) */
+    uint32_t ped = gta2_player_ped();
+    if (ped && wr_mem_valid(ped + 0x16C, 4) && wr_rd32(ped + 0x16C) == car && rnd01() > 0.25f)
+        return;
     t->car = car;
     t->hit[0] = hx;
     t->hit[1] = hy;
