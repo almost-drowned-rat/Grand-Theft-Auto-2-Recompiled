@@ -382,12 +382,17 @@ static int bucket_of(int bx, int by) { return ((bx * 73856093) ^ (by * 19349663)
 /* (maintainer 2026-12-03: the tracks shone) the pool's reddest colour is a pure red (8D 00 00): with the day's light on
  * top it turned neon. Dried blood on the road is a dark brownish red: less bright, a little green and blue in it, and
  * all tracks (tyre tracks and drift marks) take it. 0 stays 0 (no pool drawn yet). */
-static uint32_t blood_tone(uint32_t c)
+static uint32_t blood_tone(uint32_t c, float fresh)
 {
     if (!c)
-        return 0;
+        c = 0xFF00008Du;   /* until a pool was drawn: its usual red */
+    /* fresh 0..1 (maintainer 2026-12-03): the first car through a new pool spreads fresh blood - a stronger, purer red;
+     * the cars after, an older pool and drying give the dark brownish one */
+    if (fresh < 0.0f) fresh = 0.0f;
+    if (fresh > 1.0f) fresh = 1.0f;
     float r = (float)(c & 0xFF);
-    uint32_t R = (uint32_t)(r * 0.62f), G = (uint32_t)(r * 0.09f), B = (uint32_t)(r * 0.07f);
+    uint32_t R = (uint32_t)(r * (0.62f + 0.33f * fresh)), G = (uint32_t)(r * (0.09f - 0.04f * fresh)),
+             B = (uint32_t)(r * (0.07f - 0.03f * fresh));
     return (c & 0xFF000000u) | B << 16 | G << 8 | R;
 }
 
@@ -414,9 +419,7 @@ static void prepare(void)
         g_count--;
     }
     /* (maintainer 2026-12-02) the blood pool's own red, a little darker */
-    uint32_t c = blood_tone(gbh_blood_rgba());
-    if (!c)
-        c = 0xFF08095Au;   /* until a pool was drawn: a dark blood red */
+    uint32_t raw = gbh_blood_rgba();
     for (int k = g_count - 1; k > 0; k--) {
         const pt *b = &g_pts[(g_head - k + NPTS) % NPTS];
         /* the same wheel's previous point (still in the ring: the same track) */
@@ -437,6 +440,8 @@ static void prepare(void)
         al *= b->a;
         if (al <= 0.01f || g_nseg >= NSEG)
             continue;
+        /* how fresh: the point's strength (0.55 + 0.45 x the car's blood x its freshness), less while drying */
+        uint32_t c = blood_tone(raw, (b->a - 0.55f) / 0.45f * (tint - 0.55f) / 0.45f);
         float kk = 0.78f * tint;
         uint32_t r = (uint32_t)((float)(c & 0xFF) * kk), g = (uint32_t)((float)(c >> 8 & 0xFF) * kk),
                  bl = (uint32_t)((float)(c >> 16 & 0xFF) * kk);
@@ -461,9 +466,6 @@ static bskid g_skid[NSKID];
 
 static uint32_t blood_colour(uint32_t age, float s)
 {
-    uint32_t c = blood_tone(gbh_blood_rgba());
-    if (!c)
-        c = 0xFF08095Au;
     float tint = 1.0f, al = 1.0f;
     if (age >= FRESH_TICKS) {
         float t = (float)(age - FRESH_TICKS) / (float)DRY_TICKS;
@@ -471,6 +473,7 @@ static uint32_t blood_colour(uint32_t age, float s)
         tint = 1.0f - 0.45f * t;
         al = 1.0f - 0.6f * t;
     }
+    uint32_t c = blood_tone(gbh_blood_rgba(), s * (tint - 0.55f) / 0.45f);
     if (age >= FRESH_TICKS + DRY_TICKS + PALE_TICKS)
         al *= 1.0f - (float)(age - FRESH_TICKS - DRY_TICKS - PALE_TICKS) / (float)GONE_TICKS;
     al *= 0.55f + 0.45f * s;
@@ -485,11 +488,11 @@ static uint32_t blood_colour(uint32_t age, float s)
 /* a drift mark's colour: blood that fades into the mark's own black as s falls (the mark stays as opaque) */
 static uint32_t drift_colour(uint32_t age, float s)
 {
-    uint32_t c = blood_colour(age, 1.0f);
-    if (!c)
+    uint32_t c = blood_colour(age, s), full = blood_colour(age, 1.0f);   /* the colour as fresh as s, the opacity whole */
+    if (!c || !full)
         return 0;
     /* darker than the tracks: soaked into the rubber, not a wet line (maintainer 2026-12-03: too bright) */
-    uint32_t o = (uint32_t)((float)(c >> 24) * 0.85f) << 24;
+    uint32_t o = (uint32_t)((float)(full >> 24) * 0.85f) << 24;
     for (int k = 0; k < 3; k++)
         o |= (uint32_t)((float)(c >> (8 * k) & 0xFFu) * s * 0.8f) << (8 * k);
     return o;
