@@ -83,6 +83,7 @@ enum {
     OPT_TRACKS_NPC,        /* OFF / 5% .. ALWAYS: an NPC car leaves tracks after running someone over */
     OPT_TRACKS_PLAYER,     /* the same for the player's car */
     OPT_DRIFT_BLOOD,       /* OFF / 5% .. ALWAYS: a car that ran someone over leaves its drift skid marks in blood */
+    OPT_DRIFT_PLAYER,      /* the same for the player's car, on its own (maintainer 2026-12-03) */
     OPT_TRACKS_LEN,        /* RANDOM / SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_CAMERA_DISTANCE_CAR, /* as OPT_CAMERA_DISTANCE, in a car (issues #17, #18: on foot and in a car apart; no menu line) */
     OPT_COUNT

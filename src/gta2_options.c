@@ -267,7 +267,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BIG_POOLS]      = { "BIGGER POOLS", "bigger_pools_pct", 21, v_chance, l_chance, 5, apply_nothing },   /* 25 % */
     [OPT_TRACKS_NPC]     = { "TRACKS NPC CARS", "blood_tracks_npc", 21, v_chance, l_chance, 20, apply_nothing },
     [OPT_TRACKS_PLAYER]  = { "TRACKS YOUR CAR", "blood_tracks_player", 21, v_chance, l_chance, 5, apply_nothing },
-    [OPT_DRIFT_BLOOD]    = { "DRIFT BLOOD", "blood_drift", 21, v_chance, l_chance, 20, apply_nothing },
+    [OPT_DRIFT_BLOOD]    = { "DRIFT NPC CARS", "blood_drift_npc", 21, v_chance, l_chance, 20, apply_nothing },
+    [OPT_DRIFT_PLAYER]   = { "DRIFT YOUR CAR", "blood_drift_player", 21, v_chance, l_chance, 5, apply_nothing },
     [OPT_TRACKS_LEN]     = { "TRACK LENGTH", "blood_tracks_length", 4, v_tlen, l_tlen, 0, apply_nothing },
     /* its own switch, on by default (maintainer 2026-12-02) */
     [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 1, apply_nothing },

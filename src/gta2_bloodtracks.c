@@ -189,7 +189,7 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     int mine = ped && wr_mem_valid(ped + 0x16C, 4) && wr_rd32(ped + 0x16C) == car;
     float chance = 0.05f * (float)opt_get(mine ? OPT_TRACKS_PLAYER : OPT_TRACKS_NPC);
     int trail = chance > 0.0f && rnd01() < chance;
-    float dch = 0.05f * (float)opt_get(OPT_DRIFT_BLOOD);
+    float dch = 0.05f * (float)opt_get(mine ? OPT_DRIFT_PLAYER : OPT_DRIFT_BLOOD);   /* independent of TRACKS */
     int drift = dch > 0.0f && rnd01() < dch;
     if (!trail && !drift)
         return;
@@ -489,7 +489,7 @@ static uint32_t blood_colour(uint32_t age, float s)
 
 uint32_t gta2_bloodtracks_skid(float x, float y, float z)
 {
-    if (!opt_get(OPT_BLOOD_TRACKS) || !opt_get(OPT_DRIFT_BLOOD))
+    if (!opt_get(OPT_BLOOD_TRACKS) || (!opt_get(OPT_DRIFT_BLOOD) && !opt_get(OPT_DRIFT_PLAYER)))
         return 0;
     int32_t kx = (int32_t)floorf(x * 32.0f), ky = (int32_t)floorf(y * 32.0f);
     uint32_t h = ((uint32_t)kx * 73856093u ^ (uint32_t)ky * 19349663u) & (NSKID - 1);
