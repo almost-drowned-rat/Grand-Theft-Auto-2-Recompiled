@@ -146,7 +146,7 @@ static void pass(VkCommandBuffer cmd, wr_vk_target *dst, VkPipeline pipe, VkDesc
 }
 
 /* the world is drawn: its glow onto the picture (split: 0 = everywhere, 0.5 = the right half only) */
-void gbh_bloom_world(float split)
+void gbh_bloom_world(float split, float dark)
 {
     VkCommandBuffer cmd = g_gfx.cmd;
     if (!cmd || !g_gfx.target || !g_gfx.in_target || !bloom_init() || !bloom_targets())
@@ -161,7 +161,11 @@ void gbh_bloom_world(float split)
     p.p0[0] = 1.0f / (float)g_gfx.tw;
     p.p0[1] = 1.0f / (float)g_gfx.th;
     p.p0[2] = 0;
-    p.p0[3] = 0.62f;   /* threshold on the brightest channel */
+    /* (maintainer 2026-12-03: fit every time of day) by day only the brightest things glow, and less: the threshold
+     * rises from 0.62 at night to 0.9 in full daylight, the strength falls to 40 % (dark = 1 night .. 0 day) */
+    if (dark < 0) dark = 0;
+    if (dark > 1) dark = 1;
+    p.p0[3] = 0.62f + 0.28f * (1.0f - dark);   /* threshold on the brightest channel */
     p.p1[3] = 0.3f;    /* soft knee */
     pass(cmd, g_a, g_copy, g_gfx.target->set, &p, g_bw, g_bh);
     /* 2. blur twice: A -> B (x), B -> A (y), the second round wider */
@@ -180,7 +184,7 @@ void gbh_bloom_world(float split)
         return;
     p.p0[2] = 2;
     p.p1[0] = split;
-    p.p1[2] = 0.6f;   /* strength */
+    p.p1[2] = 0.6f * (0.4f + 0.6f * dark);   /* strength */
     pass(cmd, NULL, g_add, g_a->set, &p, g_gfx.tw, g_gfx.th);
 }
 

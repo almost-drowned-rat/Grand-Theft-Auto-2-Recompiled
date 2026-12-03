@@ -90,7 +90,10 @@ static float g_dn_amb[3];
 static uint64_t g_dn_frame;   /* the frame it was set in: menus never call SetAmbient, so it must not linger */
 static uint64_t g_dn_end_frame = ~0ull;   /* world_end's frame: the HUD's own SetAmbient(1.0) stays untouched */
 static int g_trace = -1;   /* WR_GBH_TRACE=<frame>: every draw of that frame into the log */
-void gbh_bloom_world(float split);   /* bloom.c */
+void gbh_bloom_world(float split, float dark);   /* bloom.c */
+/* how dark the world is this frame: 1 night .. 0 full daylight, from the world's ambient (DAY / NIGHT's or the
+ * level's own); the port's effects follow it so they fit every time of day (maintainer 2026-12-03) */
+static float g_dark = 1.0f;
 static int g_split;                 /* dev GTA2_LIGHTING=3: split screen, ORIGINAL left, ENHANCED right */
 
 static uint64_t g_fit_frame;   /* (defined below) */
@@ -117,7 +120,7 @@ void gbh_daynight_world_end(void)
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
     if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
-        gbh_bloom_world(g_split ? 0.5f : 0.0f);
+        gbh_bloom_world(g_split ? 0.5f : 0.0f, g_dark);
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
 }
@@ -1659,7 +1662,8 @@ static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts
     shade_copy(set, q, 4, -cd, cd, cs, ca);
     shade_copy(set, q, 4, cd, -cd, cs, ca);
     shade_copy(set, q, 4, -cd, -cd, cs, ca);
-    if (!night)
+    /* no sun shadow by day: the game draws its own drop shadow (down-right), a second one doubled it (2026-12-03) */
+    if (!night || g_dark < 0.05f)
         return;
     /* the two strongest lights on it */
     light *best[2] = { NULL, NULL };
@@ -1698,6 +1702,7 @@ static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts
         float dx = x - L->x, dy = y - L->y, d = sqrtf(dx * dx + dy * dy);
         float a = bs[k] * 0.55f;
         if (a > 0.42f) a = 0.42f;
+        a *= g_dark;   /* the lamps' shadows fade in with the dusk */
         if (a < 0.03f)
             continue;
         /* the further from the light, the longer: a lamp right above makes a short one */
@@ -2538,6 +2543,11 @@ WR_HANDLER(gbh_SetAmbient)
     /* the world's ambient (0x00472132) only: the HUD sets its own 1.0 after the world (0x004C6DAE, sub_004C6D90) */
     g_dn = g_dn_end_frame != g_gfx.frames ? gta2_daynight_ambient(g_ambient, g_dn_amb) : 0;
     g_dn_frame = g_gfx.frames;
+    if (g_dn_end_frame != g_gfx.frames) {
+        float lum = g_dn ? (g_dn_amb[0] + g_dn_amb[1] + g_dn_amb[2]) / 3.0f : g_ambient;
+        float dk = (230.0f - lum) / 150.0f;   /* daylight 255 -> 0, sunset ~150 -> 0.5, a dim level / night -> 1 */
+        g_dark = dk < 0 ? 0 : dk > 1 ? 1 : dk;
+    }
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: SetAmbient %.1f -> day / night %d (%.0f %.0f %.0f)", g_ambient, g_dn, g_dn_amb[0],
                g_dn_amb[1], g_dn_amb[2]);
