@@ -82,7 +82,7 @@ enum {
     OPT_BIG_POOLS,         /* OFF / ON: about one pool in four drawn bigger */
     OPT_TRACKS_NPC,        /* OFF / 25% / 50% / 75% / ALWAYS: an NPC car leaves tracks after running someone over */
     OPT_TRACKS_PLAYER,     /* the same for the player's car */
-    OPT_TRACKS_LEN,        /* SHORT / MEDIUM / LONG: how far the tyres stay bloody */
+    OPT_TRACKS_LEN,        /* RANDOM / SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_COUNT
 };
 

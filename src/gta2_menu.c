@@ -109,6 +109,7 @@ static const cheat g_cheats[] = {
     { "NAKED PEDS",          "cheat_naked", 0x005EADA0u },
 };
 #define N_CHEATS ((int)(sizeof g_cheats / sizeof g_cheats[0]))
+#define CHEAT_BLOOD 15   /* g_cheats' BLOOD: its line is on ENHANCEMENTS > GORE, not on CHEATS (maintainer 2026-12-03) */
 
 /* Android: no DISPLAY MODE (always full screen; the maintainer's rule for every Android port); SHADERS there too
  * since 2026-11-26 (the APK carries librashader, packs come in through BACK > Settings > Shaders) */
@@ -199,7 +200,8 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
                                     { NULL, L_OPT, OPT_CAMERA_PAN },      /* PR #7: SPECIAL 2 + right stick */
                                     };
 /* ENHANCEMENTS > GORE (maintainer 2026-12-03): the bodies, the pools, the tracks - each on its own */
-static const mline l_gore[] = { { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },
+/* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */
+static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },
                                 { NULL, L_OPT, OPT_MORE_BLOOD }, { NULL, L_OPT, OPT_BLOOD_TRACKS },
                                 { NULL, L_OPT, OPT_TRACKS_NPC }, { NULL, L_OPT, OPT_TRACKS_PLAYER },
                                 { NULL, L_OPT, OPT_TRACKS_LEN } };
@@ -630,6 +632,8 @@ static void build_cheat_page(void)
     int n = 0;
     for (int i = 0; i < N_CHEATS; i++)
     {
+        if (i == CHEAT_BLOOD)
+            continue;   /* on the GORE page */
         l_cheats[n++] = (mline){ g_cheats[i].label, L_CHEAT, i };
         if (!strcmp(g_cheats[i].key, "cheat_flamethrower"))   /* port-only, with the other ENDLESS lines */
             l_cheats[n++] = (mline){ NULL, L_OPT, OPT_ENDLESS_SPRINT };

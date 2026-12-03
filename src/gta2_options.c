@@ -67,8 +67,8 @@ static const char *const v_onoff[] = { "0", "1" };
 static const char *const l_onoff[] = { "OFF", "ON" };
 static const char *const v_chance[] = { "0", "25", "50", "75", "100" };
 static const char *const l_chance[] = { "OFF", "25%", "50%", "75%", "ALWAYS" };
-static const char *const v_tlen[] = { "short", "medium", "long" };
-static const char *const l_tlen[] = { "SHORT", "MEDIUM", "LONG" };
+static const char *const v_tlen[] = { "random", "short", "medium", "long" };
+static const char *const l_tlen[] = { "RANDOM", "SHORT", "MEDIUM", "LONG" };
 static const char *const v_size[] = { "small", "medium", "large" };
 static const char *const l_size[] = { "SMALL", "MEDIUM", "LARGE" };
 static const char *const v_zoom[] = { "near", "medium", "far" };
@@ -264,7 +264,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BIG_POOLS]      = { "BIGGER POOLS", "bigger_pools", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_TRACKS_NPC]     = { "TRACKS NPC CARS", "blood_tracks_npc", 5, v_chance, l_chance, 4, apply_nothing },
     [OPT_TRACKS_PLAYER]  = { "TRACKS YOUR CAR", "blood_tracks_player", 5, v_chance, l_chance, 1, apply_nothing },
-    [OPT_TRACKS_LEN]     = { "TRACK LENGTH", "blood_tracks_length", 3, v_tlen, l_tlen, 1, apply_nothing },
+    [OPT_TRACKS_LEN]     = { "TRACK LENGTH", "blood_tracks_length", 4, v_tlen, l_tlen, 0, apply_nothing },
     /* its own switch, on by default (maintainer 2026-12-02) */
     [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* no menu line: the camera buttons step it, MANUAL CAMERA off means 1.0X (maintainer 2026-11-27) */

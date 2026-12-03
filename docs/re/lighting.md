@@ -87,13 +87,14 @@ Every part has its own line on the GORE page (maintainer 2026-12-03); they used 
 
 | line | settings.ini | default | effect |
 |---|---|---|---|
+| BLOOD | `cheat_blood` | ON | the game's own blood switch (do_blood 0x5EAD51, frontend.md): OFF = no blood pools at all, so no tracks either; was a line on CHEATS |
 | KEEP BODIES | `keep_bodies` | ON | the dead stay while the player is near (enhancements.md) |
 | BIGGER POOLS | `bigger_pools` | ON | about one pool in four is drawn bigger |
 | LONGER BLOOD | `more_blood` | ON | pools dry twice as slowly and end as pale stains |
 | BLOOD TRACKS | `blood_tracks` | ON | bloody tyre tracks (below) |
 | TRACKS NPC CARS | `blood_tracks_npc` | ALWAYS | OFF / 25 % / 50 % / 75 % / ALWAYS per person an NPC car runs over |
 | TRACKS YOUR CAR | `blood_tracks_player` | 25 % | the same for the player's car |
-| TRACK LENGTH | `blood_tracks_length` | MEDIUM | SHORT / MEDIUM / LONG: how far the tyres stay bloody (x0.5 / 1 / 2) |
+| TRACK LENGTH | `blood_tracks_length` | RANDOM | RANDOM (1.2 .. 6.5 blocks) / SHORT (~1.5) / MEDIUM (~3) / LONG (~6): how far the tyres stay bloody |
 
 Blood tracks:
 - Every moving car on a fresh pool rolls the chance once, so a person run over by several cars can

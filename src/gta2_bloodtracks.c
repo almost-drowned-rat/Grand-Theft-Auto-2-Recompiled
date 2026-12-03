@@ -189,8 +189,10 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     t->hit[1] = hy;
     t->hit[2] = hz;
     t->blood = t->blood0 = 0.6f + 0.4f * rnd01();
-    static const float lscale[3] = { 0.5f, 1.0f, 2.0f };   /* GORE > TRACK LENGTH */
-    t->len = (LEN_MIN + (LEN_MAX - LEN_MIN) * rnd01()) * lscale[opt_get(OPT_TRACKS_LEN)];
+    /* GORE > TRACK LENGTH (blocks): RANDOM anything from short to long, else about that length */
+    static const float tlen[4] = { 0.0f, 1.5f, 3.0f, 6.0f };
+    int lc = opt_get(OPT_TRACKS_LEN);
+    t->len = lc ? tlen[lc] * (0.85f + 0.3f * rnd01()) : LEN_MIN + (6.5f - LEN_MIN) * rnd01();
     t->track_base = g_track_next;
     g_track_next += 4;
     for (int i = 0; i < 4; i++) {

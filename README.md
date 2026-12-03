@@ -80,7 +80,7 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 - **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
   lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
   shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
-  bodies stay, bigger pools, longer-lasting blood, and bloody tyre tracks from cars that run someone over (NPC cars
+  blood on / off, bodies stay, bigger pools, longer-lasting blood, and bloody tyre tracks from cars that run someone over (NPC cars
   and your own car each with their own chance, track length). Details: [docs/re/lighting.md](docs/re/lighting.md)
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
