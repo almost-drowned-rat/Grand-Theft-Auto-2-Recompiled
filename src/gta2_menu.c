@@ -1174,11 +1174,13 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
 /* The game's menu input step (sub_004597C0): on page 12 the port takes every
  * key; returns 1 when it did (the caller then runs the original with all
  * edge flags cleared). */
+uint8_t g_gta2_fe_bg;   /* the frontend's last "start" value (fe+0xEDF4): 0x10 = a save is loaded (gta2_daynight.c) */
 int gta2_menu_input(X86Ctx *ctx)
 {
     uint32_t f = fe();
     if (!f)
         return 0;
+    g_gta2_fe_bg = wr_rd8(f + FE_BG);
     uint16_t page = wr_rd16(f + FE_PAGE);
     if (getenv("WR_MENU_LOG")) {
         static int n;
