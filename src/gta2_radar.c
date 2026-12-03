@@ -93,41 +93,18 @@ static int picture_ready(void)
 typedef struct {
     float x, y, s;          /* the square on the game screen */
     float cx, cy, r;        /* the view: centre (blocks) and half width (blocks) */
-    float rot;              /* ROTATE: the map turned by this (radians, the heading clockwise from north), 0 = north up */
 } view;
-
-/* a map offset (blocks) -> the square's offset (blocks, before scaling): turned back by rot */
-static void turn_to_screen(const view *v, float dx, float dy, float *ox, float *oy)
-{
-    float c = cosf(v->rot), sn = sinf(v->rot);
-    *ox = dx * c + dy * sn;
-    *oy = -dx * sn + dy * c;
-}
 
 static int to_screen(const view *v, float bx, float by, float *sx, float *sy)
 {
-    float ox = bx - v->cx, oy = by - v->cy;
-    if (v->rot != 0.0f)
-        turn_to_screen(v, ox, oy, &ox, &oy);
-    *sx = v->x + (ox + v->r) / (2 * v->r) * v->s;
-    *sy = v->y + (oy + v->r) / (2 * v->r) * v->s;
+    *sx = v->x + (bx - (v->cx - v->r)) / (2 * v->r) * v->s;
+    *sy = v->y + (by - (v->cy - v->r)) / (2 * v->r) * v->s;
     return *sx >= v->x && *sx <= v->x + v->s && *sy >= v->y && *sy <= v->y + v->s;
 }
 
 static void draw_map(const view *v)
 {
     gbh_port_rect(v->x, v->y, v->s, v->s, 0xFF000000u);
-    if (v->rot != 0.0f) {   /* ROTATE: the square straight, the map in it turned (each corner its own place) */
-        static const float co[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-        float c = cosf(v->rot), sn = sinf(v->rot), u[4], w[4];
-        for (int i = 0; i < 4; i++) {
-            float ox = co[i][0] * v->r, oy = co[i][1] * v->r;
-            u[i] = (v->cx + ox * c - oy * sn) / MAP_N;
-            w[i] = (v->cy + ox * sn + oy * c) / MAP_N;
-        }
-        gbh_port_atlas_quad_uv(g_tex, v->x, v->y, v->s, v->s, u, w, 0xFFFFFFFFu);
-        return;
-    }
     float b0x = fmaxf(v->cx - v->r, 0), b1x = fminf(v->cx + v->r, MAP_N);
     float b0y = fmaxf(v->cy - v->r, 0), b1y = fminf(v->cy + v->r, MAP_N);
     if (b1x <= b0x || b1y <= b0y)
@@ -544,10 +521,7 @@ static uint64_t g_mm_frame = ~0ull;
  * arrow (turned that way) RIM_GAP pixels inside the rim; 0 = the target is on the map */
 static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
 {
-    float dx = tx - v->cx, dy = ty - v->cy;
-    if (v->rot != 0.0f)
-        turn_to_screen(v, dx, dy, &dx, &dy);
-    float m = fmaxf(fabsf(dx), fabsf(dy));
+    float dx = tx - v->cx, dy = ty - v->cy, m = fmaxf(fabsf(dx), fabsf(dy));
     if (m < v->r || !g_gfx.h)
         return 0;
     float l = sqrtf(dx * dx + dy * dy), ux = dx / l, uy = dy / l, px = (float)g_gfx.h / 480.0f;
@@ -615,7 +589,6 @@ static void draw_blips(const view *v, float pz)
  * the game's angle already points that way. A target inside the minimap: no arrow (its circle is on the map). The
  * HUD's places are Q14 on a 480 lines high screen (docs/re/widescreen.md), the minimap in pixels. */
 static uint32_t g_moved, g_moved_xy[32][2];
-static uint16_t g_moved_ang[32];
 static uint32_t arrows_to_rim(uint32_t mgr)
 {
     if (g_mm_frame != g_gfx.frames || !g_gfx.h || !wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
@@ -638,9 +611,6 @@ static uint32_t arrows_to_rim(uint32_t mgr)
             hidden |= 1u << i;
             continue;
         }
-        g_moved_ang[i] = wr_rd16(a + 8);
-        if (v->rot != 0.0f)   /* the map turned: the arrow too (+8: 1440 a turn, counter-clockwise from north) */
-            wr_wr16(a + 8, (uint16_t)(((int)g_moved_ang[i] + (int)lroundf(v->rot * 1440.0f / 6.2831853f) % 1440 + 2880) % 1440));
         g_moved_xy[i][0] = wr_rd32(a);
         g_moved_xy[i][1] = wr_rd32(a + 4);
         g_moved |= 1u << i;
@@ -722,7 +692,6 @@ void gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden)
         if (g_moved & (1u << i)) {
             wr_wr32(mgr + (uint32_t)i * ARROW_SIZE, g_moved_xy[i][0]);
             wr_wr32(mgr + (uint32_t)i * ARROW_SIZE + 4, g_moved_xy[i][1]);
-            wr_wr16(mgr + (uint32_t)i * ARROW_SIZE + 8, g_moved_ang[i]);
         }
     g_moved = 0;
     for (int i = 0; i < ARROW_N_GAME; i++)
@@ -943,13 +912,11 @@ void gta2_radar_draw(X86Ctx *ctx)
     v.cx = px;
     v.cy = py;
     v.r = half[opt_get(OPT_MINIMAP_ZOOM)];
-    float heading = player_angle(ped);
-    v.rot = opt_get(OPT_MINIMAP_ROTATE) ? heading : 0.0f;
     g_mm = v;
     g_mm_frame = g_gfx.frames;
     collect_blips(pz);
     draw_map(&g_mm);
     draw_blips(&g_mm, pz);
-    draw_player(&g_mm, px, py, heading - g_mm.rot);
+    draw_player(&g_mm, px, py, player_angle(ped));
     draw_frame(&g_mm);
 }

@@ -162,11 +162,6 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   logged 2026-12-03) (the see-through grey Zaibatsu arrow). A target inside the minimap:
   no arrow, a circle on the map. Placed from the minimap as drawn in the same frame (size, POSITION X / Y).
   With the MINIMAP off it falls back to AT PLAYER.
-* **MINIMAP ARROWS** `minimap_arrow_place`: RIM (default) / BY DISTANCE (a near target's arrow further in:
-  45 % of the way out just outside the map, at the rim from 4 x the map's reach).
-* **ROTATE** `minimap_rotate` (MINIMAP page, default OFF): the square stays straight, the map in it turns with
-  the player's heading (each corner its own texture place, `gbh_port_atlas_quad_uv`); blips, rim arrows and the
-  game arrows' angle (+0x08, 1440 a turn counter-clockwise from north) turn with it, the player arrow points up.
 * **TUTORIAL ARROWS** `tutorial_arrows` (issue #14): the first district's three arrows to each gang's
   first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new
   game: arrows 0-2, one per gang, visible; the real gang phone arrows 3-11 colour 1-3, hidden). OFF hides
