@@ -768,11 +768,20 @@ void sub_004C84C0(RECOMP_PARAMS)
 {
     uint32_t mgr = ctx->r_ecx;
     uint32_t hidden = gta2_radar_arrows_hide(mgr);   /* bit i: arrow i hidden for this draw */
+    int gta2_radar_arrows_on_rim(void);
     if (hidden == 0xFFFFFFFFu) {
         ctx->r_esp += 4;   /* ret: no arrows */
         return;
     }
+    uint32_t esp = ctx->r_esp, ret = MEM32(esp);
     sub_004C84C0_gen(ctx, base);
+    if (gta2_radar_arrows_on_rim()) {   /* ON MINIMAP: once more, stronger on the map (thiscall, plain ret) */
+        ctx->r_esp -= 4;
+        MEM32(ctx->r_esp) = ret;
+        ctx->r_ecx = mgr;
+        sub_004C84C0_gen(ctx, base);
+    }
+    (void)esp;
     gta2_radar_arrows_restore(mgr, hidden);
 }
 

@@ -156,9 +156,11 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
 ### 2.2b The port's options (2026-12-03)
 
 * **NAVIGATION ARROWS** `minimap_arrows`: OFF / AT PLAYER / NEAR TARGET / **ON MINIMAP** (default) / BOTH.
-  ON MINIMAP skips the game's draw (`sub_004C84C0`) and draws every arrow the game shows (+0x2D) on the
-  minimap: a target inside it as a circle (gang phone arrows not - the phone is drawn), outside as an
-  arrow on the rim pointing to it, a gang's arrow in its gang's colour (name at gang+2; Loonies green, Yakuza blue-violet, Zaibatsu light grey as the sprites 1194-1196), a mission arrow magenta, flashing ones blink.
+  ON MINIMAP keeps the game's own arrows (their texture, transparency and colour) but moves each one for the
+  draw (`sub_004C84C0` wrapper) to the minimap's rim, 17 HUD units inside, on the line from the map's middle to
+  its target (+0x00/+0x04 = Q14 on the 480 lines high HUD; the game's angle +0x08 already points that way;
+  logged 2026-12-03), and draws them twice (the see-through grey Zaibatsu arrow). A target inside the minimap:
+  no arrow, a circle on the map. Placed from the minimap as drawn in the same frame (size, POSITION X / Y).
   With the MINIMAP off it falls back to AT PLAYER.
 * **TUTORIAL ARROWS** `tutorial_arrows` (issue #14): the first district's three arrows to each gang's
   first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new

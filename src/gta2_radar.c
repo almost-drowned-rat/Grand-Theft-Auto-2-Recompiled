@@ -508,21 +508,20 @@ static void collect_blips(float pz)
 static int arrow_ready(void);
 static wr_vk_texture *g_arrow;
 #define ARROW_N  64      /* turns: 8 x 8 in a 384 x 384 texture */
-/* NAVIGATION ARROWS ON MINIMAP: a target outside the map as an arrow on the rim, pointing to it, in its colour */
-static int rim_arrow(const view *v, const blip *b, float d)
+/* the minimap as drawn this frame (gta2_radar_draw): the game's own arrows go to its rim (gta2_radar_arrows_hide) */
+static view g_mm;
+static uint64_t g_mm_frame = ~0ull;
+#define RIM_IN 17.0f   /* HUD units (480 lines high) from the rim to an arrow's middle: the whole arrow inside the map */
+
+/* a target outside the minimap: the place on its rim for the arrow, in pixels; 0 = the target is on the map */
+static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
 {
-    if (!arrow_ready())
+    float dx = tx - v->cx, dy = ty - v->cy, m = fmaxf(fabsf(dx), fabsf(dy));
+    if (m < v->r || !g_gfx.h)
         return 0;
-    float dx = b->x - v->cx, dy = b->y - v->cy, l = sqrtf(dx * dx + dy * dy);
-    if (!(l > 1e-3f))
-        return 0;
-    float h = v->s / 2 - d * 0.55f, k = h / fmaxf(fabsf(dx / l), fabsf(dy / l));   /* to the square's rim */
-    float sx = v->x + v->s / 2 + dx / l * k, sy = v->y + v->s / 2 + dy / l * k;
-    float t = atan2f(dx, -dy) / 6.2831853f;   /* clockwise from north */
-    t -= floorf(t);
-    int n = (int)lroundf(t * ARROW_N) % ARROW_N;
-    float u0 = (float)(n % 8) / 8.0f, v0 = (float)(n / 8) / 8.0f, a = d * 1.1f;
-    gbh_port_atlas_quad(g_arrow, sx - a / 2, sy - a / 2, a, a, u0, v0, u0 + 0.125f, v0 + 0.125f, b->colour, 0);
+    float h = v->s / 2 - RIM_IN * (float)g_gfx.h / 480.0f;
+    *sx = v->x + v->s / 2 + dx / m * h;
+    *sy = v->y + v->s / 2 + dy / m * h;
     return 1;
 }
 
@@ -542,8 +541,8 @@ static void draw_blips(const view *v, float pz)
             float d = base * b->size;
             if (in && b->keep_on_edge == 2)
                 continue;   /* only on the rim (a gang phone arrow: the phone itself is drawn) */
-            if (!in && b->keep_on_edge && nav_on_map() && rim_arrow(v, b, d))
-                continue;
+            if (!in && b->keep_on_edge == 1 && nav_on_map() && v == &g_mm)
+                continue;   /* outside the minimap: the game's own arrow on its rim (gta2_radar_arrows_hide) */
             if (!in) {
                 if (!b->keep_on_edge)
                     continue;
@@ -568,13 +567,51 @@ static void draw_blips(const view *v, float pz)
 
 #define NEAR_BLOCKS 14.0f   /* NEAR TARGET: an arrow shows within about two screens of its target */
 
+/* ON MINIMAP (maintainer 2026-12-03: the game's own arrows - their see-through texture and colours): each arrow the game
+ * shows is moved for this draw to the minimap's rim, on the line from the map's middle (the player) towards its target;
+ * the game's angle already points that way. A target inside the minimap: no arrow (its circle is on the map). The
+ * HUD's places are Q14 on a 480 lines high screen (docs/re/widescreen.md), the minimap in pixels. */
+static uint32_t g_moved, g_moved_xy[32][2];
+static uint32_t arrows_to_rim(uint32_t mgr)
+{
+    if (g_mm_frame != g_gfx.frames || !g_gfx.h || !wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
+        return 0xFFFFFFFFu;   /* no minimap this frame (a subtitle over it): none */
+    float k = 480.0f / (float)g_gfx.h;   /* pixels -> HUD units */
+    const view *v = &g_mm;
+    uint32_t hidden = 0;
+    for (int i = 0; i < ARROW_N_GAME; i++) {
+        uint32_t a = mgr + (uint32_t)i * ARROW_SIZE, t = wr_rd32(a + 0x78);
+        if (!wr_rd8(a + 0x2D))
+            continue;
+        if (arrow_hidden_tutorial(a) || !t || !wr_mem_valid(t, 0x24)) {
+            wr_wr8(a + 0x2D, 0);
+            hidden |= 1u << i;
+            continue;
+        }
+        float sx, sy;
+        if (!rim_point(v, q14(wr_rd32(t + 0x14)), q14(wr_rd32(t + 0x18)), &sx, &sy)) {   /* on the map */
+            wr_wr8(a + 0x2D, 0);
+            hidden |= 1u << i;
+            continue;
+        }
+        g_moved_xy[i][0] = wr_rd32(a);
+        g_moved_xy[i][1] = wr_rd32(a + 4);
+        g_moved |= 1u << i;
+        wr_wr32(a, (uint32_t)(int32_t)lroundf(sx * k * 16384.0f));
+        wr_wr32(a + 4, (uint32_t)(int32_t)lroundf(sy * k * 16384.0f));
+    }
+    return hidden;
+}
+
 uint32_t gta2_radar_arrows_hide(uint32_t mgr)
 {
     int mode = opt_get(OPT_NAV_ARROWS);
     if (mode == NAV_MAP && !opt_get(OPT_MINIMAP))
         mode = NAV_PLAYER;
-    if (mode == NAV_OFF || mode == NAV_MAP)
+    if (mode == NAV_OFF)
         return 0xFFFFFFFFu;
+    if (mode == NAV_MAP)
+        return arrows_to_rim(mgr);
     if (!wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
         return 0;
     uint32_t hidden = 0;
@@ -612,8 +649,18 @@ uint32_t gta2_radar_arrows_hide(uint32_t mgr)
     return hidden;
 }
 
+/* arrows moved to the minimap's rim this draw: drawn twice (maintainer 2026-12-03: the game's see-through grey Zaibatsu
+ * arrow was hardly seen on the map) */
+int gta2_radar_arrows_on_rim(void) { return g_moved != 0; }
+
 void gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden)
 {
+    for (int i = 0; i < ARROW_N_GAME; i++)
+        if (g_moved & (1u << i)) {
+            wr_wr32(mgr + (uint32_t)i * ARROW_SIZE, g_moved_xy[i][0]);
+            wr_wr32(mgr + (uint32_t)i * ARROW_SIZE + 4, g_moved_xy[i][1]);
+        }
+    g_moved = 0;
     for (int i = 0; i < ARROW_N_GAME; i++)
         if (hidden & (1u << i))
             wr_wr8(mgr + (uint32_t)i * ARROW_SIZE + 0x2D, 1);
@@ -832,9 +879,11 @@ void gta2_radar_draw(X86Ctx *ctx)
     v.cx = px;
     v.cy = py;
     v.r = half[opt_get(OPT_MINIMAP_ZOOM)];
+    g_mm = v;
+    g_mm_frame = g_gfx.frames;
     collect_blips(pz);
-    draw_map(&v);
-    draw_blips(&v, pz);
-    draw_player(&v, px, py, player_angle(ped));
-    draw_frame(&v);
+    draw_map(&g_mm);
+    draw_blips(&g_mm, pz);
+    draw_player(&g_mm, px, py, player_angle(ped));
+    draw_frame(&g_mm);
 }
