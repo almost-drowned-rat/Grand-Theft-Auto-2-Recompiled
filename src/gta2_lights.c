@@ -99,8 +99,6 @@ static const lamp_pos *car_lamps(uint32_t sprite)
             L->have |= 1u << want[i];
     if (L->w > 0 && L->h > 0 && L->have)
         L->ok = 1;
-    if (getenv("GTA2_CAR_LOG"))
-        wr_log("lamps: sprite %u %.0fx%.0f have %05X", sprite, L->w, L->h, L->have);
     return L->ok > 0 ? L : NULL;
 }
 

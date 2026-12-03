@@ -191,6 +191,7 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
                                     { "DAY / NIGHT", L_PAGE, VP_DAYNIGHT },
                                     { "ANALOGUE", L_PAGE, VP_ANALOGUE },   /* PR #7: steering, pedals, walking */
                                     { NULL, L_OPT, OPT_PEDESTRIANS }, { NULL, L_OPT, OPT_TRAFFIC },
+                                    { NULL, L_OPT, OPT_LIGHTING },        /* ORIGINAL / ENHANCED (docs/re/lighting.md) */
                                     { NULL, L_OPT, OPT_MANUAL_CAMERA },   /* + the fixed camera (issue #6) */
                                     { NULL, L_OPT, OPT_SAVE_ANYWHERE },   /* SAVE GAME / LOAD GAME (issue #6) */
                                     { NULL, L_OPT, OPT_PUNCH },           /* PR #7: X on foot, CUSTOM MAPPING */

@@ -74,7 +74,7 @@ vec3 one(uint i, vec3 p, vec3 n)
 void main()
 {
     vec4 t = texture(u_tex, v_uv);
-    if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_amb.a > 0.995 && v_ndcx < 0.0) || (v_amb.a > 0.985 && v_amb.a < 0.995)) {   // unlit, or the dev split screen's left half
+    if (v_base.a < 0.5 || (v_amb.a < 0.999 && v_ndcx < 0.0)) {   // unlit, or the dev split screen's left half
         o_color = t * v_color;
         if (v_base.a > 0.2)   // the port's added flame glow (gbh.c, base alpha 0x40): only the sprite's own texels
             o_color.rgb *= t.a;
@@ -93,14 +93,6 @@ void main()
            + one(v_l5.x, v_wpos, n) + one(v_l5.y, v_wpos, n) + one(v_l5.z, v_wpos, n) + one(v_l5.w, v_wpos, n)
            + one(v_l6.x, v_wpos, n) + one(v_l6.y, v_wpos, n) + one(v_l6.z, v_wpos, n) + one(v_l6.w, v_wpos, n)
            + one(v_l7.x, v_wpos, n) + one(v_l7.y, v_wpos, n) + one(v_l7.z, v_wpos, n) + one(v_l7.w, v_wpos, n);
-    if (v_amb.a < 0.9) {   // dev GTA2_LIT_DEBUG=5 (ambient alpha 0xC0): the texture alone
-        o_color = vec4(t.rgb * 0.6, t.a);
-        return;
-    }
-    if (v_amb.a < 0.97) {   // dev GTA2_LIT_DEBUG=4 (ambient alpha 0xF0): the light sum alone
-        o_color = vec4(clamp(s * 0.5, 0.0, 1.0), 1.0);
-        return;
-    }
     vec3 c = clamp(v_base.rgb * s + v_amb.rgb, 0.0, 1.0);
     o_color = t * vec4(c, v_color.a);
     if (v_base.a < 0.9) {

@@ -23,7 +23,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <SDL3/SDL.h>
 
 static const uint32_t k_vs[] =
 #include "shaders/gbh_vert.spv.h"
@@ -58,7 +57,6 @@ typedef struct gtex {
     int dirty;
     uint64_t used_frame;
     float avg[3];              /* ENHANCED LIGHTING: mean colour of the visible texels (0..1), for glows */
-    int fire_logged;           /* dev GTA2_FIRE_LOG */
     int sprite;                /* ENHANCED LIGHTING: the style's sprite drawn (-1 none / not found), for pixels */
     uint32_t sprite_px;        /* the pixel pointer sprite was looked up for */
     int neon;                  /* ENHANCED LIGHTING: a lit sign (bright saturated colours on a dark ground) */
@@ -84,7 +82,6 @@ typedef struct light {
     uint64_t gpu_key;         /* ... of this frame */
 } light;
 static light g_lights[256];
-static int g_dev_tiles, g_dev_late, g_dev_resets;   /* dev GTA2_PICK_LOG: lights added after tiles were drawn */
 static int g_nlights;
 static float g_ambient = 51.0f;
 /* DAY / NIGHT (gta2_daynight.c): set per frame in gbh_SetAmbient; g_dn = the cycle changes this frame's light */
@@ -103,40 +100,6 @@ void gta2_fx_draw(void);        /* gta2_fx.c */
 int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c */
 void gbh_haze(const float (*src)[5], int n);
 
-/* dev GTA2_ALT=bloom|ao|shadow: that effect off in every other 15-frame block (dump with DUMP=15: neighbouring
- * pictures differ only in it) */
-static int dev_alt_off(const char *what)
-{
-    const char *a = getenv("GTA2_ALT");
-    if (a && strcmp(a, what) == 0 && ((g_gfx.frames / 15) & 1))
-        return 1;
-    /* dev GTA2_DEVKEYS=1: F5 bloom, F6 wall AO, F9 shadows (F7 pauses the game), F8 per-pixel light (ORIGINAL colours) on / off */
-    static int on = -1, off[4], prev[4];
-    static uint64_t fr;
-    if (on < 0)
-        on = getenv("GTA2_DEVKEYS") != NULL;
-    if (!on)
-        return 0;
-    if (fr != g_gfx.frames) {
-        fr = g_gfx.frames;
-        const bool *ks = SDL_GetKeyboardState(NULL);
-        const SDL_Scancode sc[4] = { SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8 };
-        static const char *nm[4] = { "bloom", "ao", "shadow", "light" };
-        for (int i = 0; i < 4; i++) {
-            int d = ks && ks[sc[i]];
-            if (d && !prev[i]) {
-                off[i] ^= 1;
-                wr_log("devkeys: %s %s", nm[i], off[i] ? "OFF" : "on");
-            }
-            prev[i] = d;
-        }
-    }
-    for (int i = 0; i < 4; i++)
-        if (strcmp(what, (const char *[]){ "bloom", "ao", "shadow", "light" }[i]) == 0)
-            return off[i];
-    return 0;
-}
-
 
 void gbh_daynight_world_end(void)
 {
@@ -153,7 +116,7 @@ void gbh_daynight_world_end(void)
     }
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only) */
-    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM") && !dev_alt_off("bloom"))
+    if (gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
         gbh_bloom_world(g_split ? 0.5f : 0.0f);
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
@@ -504,28 +467,6 @@ static void neon_classify(gtex *t, const uint32_t *rgba, uint32_t pitch, uint32_
     t->neon_rgb[0] = (float)(r / opaque);
     t->neon_rgb[1] = (float)(g / opaque);
     t->neon_rgb[2] = (float)(b / opaque);
-    static int dump = -1;
-    if (dump < 0)
-        dump = getenv("GTA2_NEON_DUMP") ? 1 : 0;
-    if (dump) {   /* dev: every texture taken as neon, data/neon/<texture>.ppm */
-        char path[1024];
-        snprintf(path, sizeof path, "%s/neon", g_wr_paths.data);
-        mkdir(path, 0755);
-        snprintf(path, sizeof path, "%s/neon/%08X.ppm", g_wr_paths.data, t->va);
-        FILE *f = fopen(path, "wb");
-        if (f) {
-            fprintf(f, "P6 %u %u 255\n", w, h);
-            for (uint32_t y = 0; y < h; y++)
-                for (uint32_t x = 0; x < w; x++) {
-                    uint32_t c = rgba[(size_t)y * pitch + x];
-                    uint8_t px[3] = { (uint8_t)c, (uint8_t)(c >> 8), (uint8_t)(c >> 16) };
-                    fwrite(px, 1, 3, f);
-                }
-            fclose(f);
-        }
-        wr_log("neon: tex %08X lit %u dark %u of %u, colour %.2f %.2f %.2f", t->va, lit, dark, opaque,
-               t->neon_rgb[0], t->neon_rgb[1], t->neon_rgb[2]);
-    }
 }
 
 static void tex_upload(gtex *t)
@@ -1178,7 +1119,6 @@ static wr_vk_texture *skid_tex(int stage)
 /* a port quad on the map in the night's light like the ground (maintainer 2026-12-02: unlit, the bloody tracks shone
  * pale at night): colour x (lights + ambient), as the game's ground texels */
 static void pick_lights(const float wp[4][3], int n, uint16_t out[32]);
-static int g_last_nb;   /* dev GTA2_LIT_DEBUG=3 */
 static void light_quad(gvert q[4], const float wp[4][3], uint32_t rgba)
 {
     int dn = g_dn && g_dn_frame == g_gfx.frames;
@@ -1511,12 +1451,7 @@ static void pick_one(pick *best, int *nb, light *L, const float mn[3], const flo
     float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
     float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
     float d2 = dx * dx + dy * dy + dz * dz;
-    static int all = -1;
-    if (all < 0)
-        all = getenv("GTA2_PICK_ALL") != NULL;
-    if (all)
-        d2 = 0;   /* dev: every polygon the same lights - tells pick seams from others */
-    else if (d2 >= L->radius2)
+    if (d2 >= L->radius2)
         return;
     float sc = L->intensity * (L->r + L->g + L->b + 0.05f) * (1.0f - sqrtf(d2) * L->inv_radius);
     int k;
@@ -1550,42 +1485,6 @@ static void pick_lights(const float wp[4][3], int n, uint16_t out[32])
         pick_one(best, &nb, &g_lights[i], mn, mx);
     for (int i = 0; i < g_nsynth; i++)
         pick_one(best, &nb, &g_synth[i], mn, mx);
-    if (getenv("GTA2_PICK_LOG")) {   /* dev: how many lights reach one polygon at most (more than NPICK = seams) */
-        static uint64_t fr;
-        static int mxl;
-        int c = 0;
-        for (int i = 0; i < g_nlights + g_nsynth; i++) {
-            light *L = i < g_nlights ? &g_lights[i] : &g_synth[i - g_nlights];
-            if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
-                continue;
-            float dx = L->x < mn[0] ? mn[0] - L->x : L->x > mx[0] ? L->x - mx[0] : 0.0f;
-            float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
-            float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
-            if (dx * dx + dy * dy + dz * dz < L->radius2)
-                c++;
-        }
-        if (c > mxl) {
-            mxl = c;
-            if (c > NPICK && (g_gfx.frames % 60) == 0)
-                for (int i = 0; i < g_nlights + g_nsynth; i++) {
-                    light *L = i < g_nlights ? &g_lights[i] : &g_synth[i - g_nlights];
-                    if ((L->packed & 0x30000u) != 0x10000u || L->intensity <= 0.0f)
-                        continue;
-                    float dx = L->x < mn[0] ? mn[0] - L->x : L->x > mx[0] ? L->x - mx[0] : 0.0f;
-                    float dy = L->y < mn[1] ? mn[1] - L->y : L->y > mx[1] ? L->y - mx[1] : 0.0f;
-                    float dz = L->z < mn[2] ? mn[2] - L->z : L->z > mx[2] ? L->z - mx[2] : 0.0f;
-                    if (dx * dx + dy * dy + dz * dz < L->radius2)
-                        wr_log("pick:  %s %d at %.2f %.2f %.2f r %.2f i %.2f rgb %.2f %.2f %.2f cos %.2f", i < g_nlights ? "game" : "synth", i, L->x, L->y, L->z, L->radius, L->intensity, L->r, L->g, L->b, L->cosc);
-                }
-        }
-        if (fr != g_gfx.frames) {
-            if ((g_gfx.frames % 60) == 0)
-                wr_log("pick: lights %d synth %d, at most %d reach one polygon", g_nlights, g_nsynth, mxl);
-            fr = g_gfx.frames;
-            mxl = 0;
-        }
-    }
-    g_last_nb = nb;
     for (int i = 0; i < NPICK; i++) {
         int g = i < nb ? light_gpu(best[i].L) : -1;
         out[i] = g < 0 ? 0xFFFFu : (uint16_t)g;
@@ -1691,131 +1590,6 @@ static void sprite_special(int cls, int sp, const gvert *q, int n, gvert *gv, ui
     }
 }
 
-/* the map's block at (x, y, z) (docs/re/minimap.md 1.2): its 12-byte info, 0 = air / outside */
-static uint32_t map_block(int x, int y, int z)
-{
-    if (x < 0 || y < 0 || x > 255 || y > 255 || z < 0 || z > 7)
-        return 0;
-    uint32_t m = wr_rd32(0x00662C08u);
-    if (!m || !wr_mem_valid(m, 4))
-        return 0;
-    uint32_t d = wr_rd32(m);
-    if (!d || !wr_mem_valid(d, 0x40010))
-        return 0;
-    uint32_t col = wr_rd32(d + 4u * (uint32_t)(y * 256 + x));
-    uint32_t cw = wr_rd32(d + 0x40008), bl = wr_rd32(d + 0x4000C);
-    if (!wr_mem_valid(cw + 4u * col, 4))
-        return 0;
-    uint32_t h = wr_rd8(cw + 4u * col), off = wr_rd8(cw + 4u * col + 1);
-    if ((uint32_t)z >= h || (uint32_t)z < off)
-        return 0;
-    uint32_t bi = wr_rd32(cw + 4u * (col + 1u + (uint32_t)z - off));
-    uint32_t b = bl + 12u * bi;
-    return wr_mem_valid(b, 12) ? b : 0;
-}
-
-/* ENHANCED LIGHTING ambient occlusion at the foot of walls: a ground tile next to a block that rises above it (a
- * building, a wall) gets a soft dark band along that side - the light from the open sky does not reach into the corner.
- * Drawn right after the tile (DrawTile), with its own projection (g_tile). A lid at height wz is the top of the block
- * on level wz - 1; a wall beside it = a block on level wz with a face or a lid (log 2026-12-02, GTA2_AO_LOG). */
-static wr_vk_texture *g_ramp;
-
-/* a real wall beside the tile (maintainer 2026-12-02: bands where no wall stood showed as squares): the neighbour column
- * has a block on level z with a face turned to the tile (face: +0 left, +2 right, +4 top, +6 bottom), and a block on
- * level z + 1 too - a building, not a kerb, a fence or an empty block */
-static int wall_at(int x, int y, int z, int face)
-{
-    uint32_t b = map_block(x, y, z);
-    if (!b || !(wr_rd16(b + (uint32_t)face) & 0x3FF))
-        return 0;
-    if (wr_rd8(b + 0xB) >> 2)
-        return 0;   /* a slope or a diagonal wall (slope type +0xB >> 2): a straight band does not fit it (maintainer
-                     * 2026-12-02: half squares at the diagonal wall at the start) */
-    /* the wall goes on up (the block above shows the same side) or ends in a roof on this block; an empty block
-     * above, a fence, a railing or a kerb edge is no wall (maintainer 2026-12-03: squares at kerbs) */
-    if (wr_rd16(b + 8) & 0x3FF)
-        return 1;
-    uint32_t a = map_block(x, y, z + 1);
-    return a && (wr_rd16(a + (uint32_t)face) & 0x3FF) != 0;
-}
-
-static int solid_at(int x, int y, int z)
-{
-    uint32_t b = map_block(x, y, z);
-    return b && (wr_rd16(b) | wr_rd16(b + 2) | wr_rd16(b + 4) | wr_rd16(b + 6) | (wr_rd16(b + 8) & 0x3FF)) != 0;
-}
-
-static void ao_band(int bx, int by, int side, float a)
-{
-    /* side 0 west (x-), 1 east (x+), 2 north (y-), 3 south (y+): the band's corners on the map, dark edge first */
-    const float W = 0.34f;
-    float x0 = (float)bx, y0 = (float)by, x1 = x0 + 1, y1 = y0 + 1, c[4][2];
-    switch (side) {
-    case 0: c[0][0] = x0; c[0][1] = y0; c[1][0] = x0; c[1][1] = y1; c[2][0] = x0 + W; c[2][1] = y1; c[3][0] = x0 + W; c[3][1] = y0; break;
-    case 1: c[0][0] = x1; c[0][1] = y1; c[1][0] = x1; c[1][1] = y0; c[2][0] = x1 - W; c[2][1] = y0; c[3][0] = x1 - W; c[3][1] = y1; break;
-    case 2: c[0][0] = x1; c[0][1] = y0; c[1][0] = x0; c[1][1] = y0; c[2][0] = x0; c[2][1] = y0 + W; c[3][0] = x1; c[3][1] = y0 + W; break;
-    default: c[0][0] = x0; c[0][1] = y1; c[1][0] = x1; c[1][1] = y1; c[2][0] = x1; c[2][1] = y1 - W; c[3][0] = x0; c[3][1] = y1 - W; break;
-    }
-    gvert q[4];
-    memset(q, 0, sizeof q);
-    const float v[4] = { 0, 0, 1, 1 }, u[4] = { 0, 1, 1, 0 };
-    uint32_t col = (uint32_t)(a * 255.0f) << 24;
-    for (int i = 0; i < 4; i++) {
-        q[i].x = g_tile.ox + g_tile.kx * c[i][0];
-        q[i].y = g_tile.oy + g_tile.ky * c[i][1];
-        q[i].w = g_tile.w;
-        q[i].u = u[i];
-        q[i].v = v[i];
-        q[i].rgba = col;
-        memset(q[i].l, 0xFF, sizeof q[i].l);
-    }
-    static int half = -1;   /* dev GTA2_AO_HALF=1: the right half only (a before / after in one picture) */
-    if (half < 0)
-        half = getenv("GTA2_AO_HALF") != NULL;
-    if (half && q[0].x < 384.0f)
-        return;
-    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
-    emit(g_ramp->set, BLEND_ALPHA, gv, 6);
-}
-
-static void wall_ao(int bx, int by, float wz)
-{
-    int z = (int)floorf(wz + 0.01f);
-    if (z < 1 || z > 7 || !pipes_init())
-        return;
-    if (!g_ramp) {
-        enum { S = 16 };
-        uint32_t img[S * S];
-        for (int y = 0; y < S; y++)
-            for (int x = 0; x < S; x++) {
-                float t = 1.0f - ((float)y + 0.5f) / S;   /* v 0 = the wall: dark .. 1: none */
-                img[y * S + x] = (uint32_t)(t * t * 255.0f) << 24;
-            }
-        g_ramp = wr_vk_texture_create(S, S, img, g_gfx.linear);
-        if (!g_ramp)
-            return;
-    }
-    if (solid_at(bx, by, z))
-        return;   /* something stands on this tile itself (it is under a roof / a bridge): leave it */
-    {
-        uint32_t g = map_block(bx, by, z - 1);
-        if (g && (wr_rd8(g + 0xB) >> 2))
-            return;   /* the ground tile itself is a slope or diagonal */
-    }
-    /* the neighbour west shows its right face, east its left, north its bottom, south its top */
-    const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 }, face[4] = { 2, 0, 6, 4 };
-    for (int sd = 0; sd < 4; sd++)
-        if (wall_at(bx + dx[sd], by + dy[sd], z, face[sd])) {
-            if (getenv("GTA2_AO_LOG") && (g_gfx.frames % 150) == 0) {
-                uint32_t b = map_block(bx + dx[sd], by + dy[sd], z), b2 = map_block(bx + dx[sd], by + dy[sd], z + 1);
-                wr_log("ao: tile %d %d z %d side %d: wall block faces %04X %04X %04X %04X lid %04X slope %02X | above lid %04X faces %04X %04X",
-                       bx, by, z, sd, wr_rd16(b), wr_rd16(b + 2), wr_rd16(b + 4), wr_rd16(b + 6), wr_rd16(b + 8), wr_rd8(b + 0xB),
-                       wr_rd16(b2 + 8), wr_rd16(b2), wr_rd16(b2 + 4));
-            }
-            ao_band(bx, by, sd, 0.3f);
-        }
-}
-
 /* ENHANCED LIGHTING: a car's or a person's shading on the ground, drawn just before its lit sprite (maintainer
  * 2026-12-02, "1-3 autonomous": shadows, ambient occlusion):
  *  - contact shade: its own silhouette, black, a little bigger and soft (four copies) - the ground darkens right
@@ -1851,7 +1625,7 @@ static void shade_copy(VkDescriptorSet set, const gvert *q, int n, float ox, flo
 
 static void obj_shade(VkDescriptorSet set, const gvert *q, int n, uint32_t verts, int car, int night)
 {
-    if (n != 4 || getenv("GTA2_NOSHADOW") || dev_alt_off("shadow"))
+    if (n != 4 || getenv("GTA2_NOSHADOW"))
         return;
     /* the object's map position and size (its draw carries them, +0x80) */
     float x = 0, y = 0, z = 0, x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
@@ -2050,13 +1824,7 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                 a[c] = a[c] < 0 ? 0 : a[c] > 255 ? 255 : a[c];
             lit_amb = 0xFF000000u | (uint32_t)a[2] << 16 | (uint32_t)a[1] << 8 | (uint32_t)a[0];
             if (g_split)
-                lit_amb &= 0xFEFFFFFFu;
-            else if (dev_alt_off("light"))
-                lit_amb = (lit_amb & 0xFFFFFFu) | 0xFC000000u;   /* dev F8: the game's own colours (gbh.frag) */
-            else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 4)
-                lit_amb = (lit_amb & 0xFFFFFFu) | 0xF0000000u;
-            else if (getenv("GTA2_LIT_DEBUG") && atoi(getenv("GTA2_LIT_DEBUG")) == 5)
-                lit_amb = (lit_amb & 0xFFFFFFu) | 0xC0000000u;   /* dev split screen: the left half shows the original colours */
+                lit_amb &= 0xFEFFFFFFu;   /* dev split screen: the left half shows the original colours */
             for (int i = 0; i < n; i++) {
                 uint32_t v = verts + 0x20u * (uint32_t)i, wp = verts + 0x80u + 0x20u * (uint32_t)i;
                 uint32_t c = wr_rd32(v + 0x10);   /* ARGB before the lights */
@@ -2069,14 +1837,6 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
                 lit_wp[i][2] = rdf(wp + 8);
             }
             pick_lights(lit_wp, n, lit_l);
-            if (getenv("GTA2_LIGHT_LOG") && g_gfx.frames == 150) {
-                static int nlog;
-                if (nlog++ < 6)
-                    wr_log("light: wp %.2f %.2f %.2f | lights %d synth %d | L0 %.2f %.2f %.2f r %.2f i %.2f type %X | picked %u %u amb %08X base %08X",
-                           lit_wp[0][0], lit_wp[0][1], lit_wp[0][2], g_nlights, g_nsynth, g_lights[0].x, g_lights[0].y,
-                           g_lights[0].z, g_lights[0].radius, g_lights[0].intensity, g_lights[0].packed >> 16,
-                           lit_l[0], lit_l[1], lit_amb, lit_base[0]);
-            }
         }
     }
     if (flags & 0x8000u) {
@@ -2109,18 +1869,6 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             q[i].amb = lit_amb;
             memcpy(q[i].l, lit_l, sizeof lit_l);
         }
-    }
-    {   /* dev GTA2_LIT_DEBUG=1: world polygons drawn without the per-pixel light at night in magenta, 2: the lit ones green */
-        static int dbg = -1;
-        if (dbg < 0)
-            dbg = getenv("GTA2_LIT_DEBUG") ? atoi(getenv("GTA2_LIT_DEBUG")) : 0;
-        if (dbg && gbh_lighting_enhanced() && g_dn_end_frame != g_gfx.frames && (g_ambient != 255.0f || g_dn) &&
-            (!t || tex_sprite(t) < 0) && ((dbg == 1 && !lit) || (dbg == 2 && lit) || (dbg == 3 && lit)))
-            for (int i = 0; i < n; i++) {
-                uint32_t k = (uint32_t)(g_last_nb * 24 > 255 ? 255 : g_last_nb * 24);
-                q[i].rgba = dbg == 1 ? 0xFFFF00FFu : dbg == 2 ? 0xFF00FF00u : 0xFF000000u | k << 16 | k << 8 | k;
-                q[i].base = 0;
-            }
     }
     if (lit && t && t->neon && n == 4)
         neon_add(t, lit_wp, q, n);
@@ -2233,29 +1981,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             glow_add(q, n, t, mx * (float)(c >> 24) / 255.0f * 1.5f, 1);
         else
             sprite_special(cls, sp, q, n, gv, nv, &blend, t, mx);
-        static int flog = -1;
-        if (flog < 0)
-            flog = getenv("GTA2_FIRE_LOG") ? 600 : 0;
-        if (flog > 0 && (fire_like(t) || blend == BLEND_ADD) && t->fire_logged != 1 && (c & 0xFFFFFFu)) {   /* not shadows (black) */   /* dev: which sprites look like fire */
-            t->fire_logged = 1;
-            flog--;
-            int sp = tex_sprite(t);
-            wr_log("fire: tex %08X sprite %d %ux%u flags %05X blend %d avg %.2f %.2f %.2f vcol %08X %s", texva, sp,
-                   t->w, t->h, flags, blend, t->avg[0], t->avg[1],
-                   t->avg[2], c, (flags & 0x8000u) ? "LIT (skipped)" : "light");
-        }
     }
     if (quad && t && (flags & 0x8000u) && gbh_lighting_enhanced() && blend == BLEND_ALPHA && g_dn_end_frame != g_gfx.frames &&
         wr_mem_valid(verts + 0x80, 0x80)) {
         int sp = tex_sprite(t), ty = sp >= 0 ? sprite_type(sp) : -1;
         if (ty == 0 || ty == 1) {   /* cars and people */
-            if (getenv("GTA2_SHADE_LOG")) {
-                static uint8_t seen[4096];
-                if (sp < 4096 && !seen[sp]) {
-                    seen[sp] = 1;
-                    wr_log("shade: sprite %d type %d %ux%u sprb %d %d %d", sp, ty, t->w, t->h, g_sprb[0], g_sprb[1], g_sprb[2]);
-                }
-            }
             obj_shade(set, q, n, verts, ty == 0, lit);
         }
     }
@@ -2331,7 +2061,6 @@ WR_HANDLER(gbh_DrawQuad)
 
 WR_HANDLER(gbh_DrawTile)
 {
-    g_dev_tiles++;
     (void)base;
     uint32_t flags = WR_ARG(0), verts = WR_ARG(2);
     if (wr_mem_valid(verts, 0x80))
@@ -2365,8 +2094,7 @@ WR_HANDLER(gbh_DrawTile)
             g_tile.w = 1.0f / rhw;
             g_tile.on = 1;
             gta2_bloodtracks_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
-            if (gbh_lighting_enhanced() && getenv("GTA2_AO") && !dev_alt_off("ao"))   /* off: tile squares (maintainer 2026-12-03); dev GTA2_AO=1 */
-                wall_ao((int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
+            /* (wall AO at the walls' feet was tried here and dropped, maintainer 2026-12-03: squares on the tiles) */
             g_tile.on = 0;
         }
     }
@@ -2795,11 +2523,6 @@ WR_HANDLER(gbh_EndLevel) { (void)base; WR_RET(0, 0); }
 WR_HANDLER(gbh_ResetLights)
 {
     (void)base;
-    if (getenv("GTA2_PICK_LOG") && (g_gfx.frames % 60) == 0)
-        wr_log("pick: reset after %d tiles, %d lights added late, resets %d", g_dev_tiles, g_dev_late, g_dev_resets);
-    if (g_dev_tiles) g_dev_resets++;
-    g_dev_tiles = 0;
-    g_dev_late = 0;
     g_nlights = 0;
     synth_begin();
     /* a world draw starts: the screen <-> map fit of its lit draws (glows, the port's ground decals) */
@@ -2825,8 +2548,6 @@ WR_HANDLER(gbh_AddLight)
 {
     (void)base;
     uint32_t p = WR_ARG(0);
-    if (g_dev_tiles)
-        g_dev_late++;
     if (g_nlights < 256 && wr_mem_valid(p, 0x14)) {
         light *L = &g_lights[g_nlights++];
         L->packed = wr_rd32(p);
