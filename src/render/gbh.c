@@ -1131,6 +1131,11 @@ static wr_vk_texture *skid_tex(int stage)
     return g_skid[stage];
 }
 
+/* the game's next draws as a silhouette in this colour (RGBA bytes, 0 = off): gta2_manual.c, the outline of the
+ * navigation arrows on the minimap */
+static uint32_t g_force_rgba;
+void gbh_force_colour(uint32_t rgba) { g_force_rgba = rgba; }
+
 /* colour c (RGBA bytes) x blood colour b per channel; with_alpha: the alpha x b's alpha too */
 static uint32_t tint_rgb(uint32_t c, uint32_t b, int with_alpha)
 {
@@ -2047,6 +2052,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             }
         }
     }
+    if (g_force_rgba)   /* gbh_force_colour: a silhouette in one colour (the minimap arrows' outline) */
+        for (uint32_t i = 0; i < nv; i++) {
+            gv[i].rgba = g_force_rgba;
+            gv[i].base = 0;
+        }
     emit(set, blend, gv, nv);
     /* (maintainer 2026-12-02: burning people's fire looked dull and flat - glow like the flame thrower) the game's
      * flame sprites (alpha blended) get their own colours added once more: the flame's core shines and blooms */

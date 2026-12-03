@@ -773,15 +773,30 @@ void sub_004C84C0(RECOMP_PARAMS)
         ctx->r_esp += 4;   /* ret: no arrows */
         return;
     }
-    uint32_t esp = ctx->r_esp, ret = MEM32(esp);
-    sub_004C84C0_gen(ctx, base);
-    if (gta2_radar_arrows_on_rim()) {   /* ON MINIMAP: once more, stronger on the map (thiscall, plain ret) */
-        ctx->r_esp -= 4;
-        MEM32(ctx->r_esp) = ret;
-        ctx->r_ecx = mgr;
+    uint32_t ret = MEM32(ctx->r_esp);
+    if (gta2_radar_arrows_on_rim()) {
+        /* ON MINIMAP (maintainer 2026-12-03): a thin dark outline - the arrows' shape in black, shifted by 1 pixel
+         * four ways - then the arrows three times over it (their colours back over the dark, the see-through grey one stronger); thiscall, plain ret */
+        static const float off[4][2] = { { -1.0f, 0 }, { 1.0f, 0 }, { 0, -1.0f }, { 0, 1.0f } };
+        void gbh_force_colour(uint32_t rgba);
+        void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy);
+        for (int k = 0; k < 7; k++) {
+            if (k < 4) {
+                gta2_radar_arrows_shift(mgr, off[k][0], off[k][1]);
+                gbh_force_colour(0x50000000u);   /* soft (maintainer: too hard and dark) */
+            } else if (k == 4) {
+                gta2_radar_arrows_shift(mgr, 0, 0);
+                gbh_force_colour(0);
+            }
+            if (k) {
+                ctx->r_esp -= 4;
+                MEM32(ctx->r_esp) = ret;
+                ctx->r_ecx = mgr;
+            }
+            sub_004C84C0_gen(ctx, base);
+        }
+    } else
         sub_004C84C0_gen(ctx, base);
-    }
-    (void)esp;
     gta2_radar_arrows_restore(mgr, hidden);
 }
 

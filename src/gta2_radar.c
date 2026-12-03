@@ -513,8 +513,8 @@ static view g_mm;
 static uint64_t g_mm_frame = ~0ull;
 /* the game's arrow on the HUD (480 lines high; measured 2026-12-03 at the default camera): about 15 long along its
  * direction, 7 wide; its edge RIM_GAP pixels inside the map (maintainer) */
-#define ARROW_LONG 15.0f
-#define ARROW_WIDE 7.0f
+#define ARROW_LONG 24.0f   /* (2026-12-03: 15 x 7 was too small - the arrows stuck out of the map) */
+#define ARROW_WIDE 10.0f
 #define RIM_GAP 2.0f
 
 /* a target outside the minimap: the place for its arrow, on the line from the map's middle towards the target, the
@@ -526,8 +526,8 @@ static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
         return 0;
     float l = sqrtf(dx * dx + dy * dy), ux = dx / l, uy = dy / l, px = (float)g_gfx.h / 480.0f;
     /* the turned arrow's half size across x and y, in pixels */
-    float ex = (fabsf(ux) * ARROW_LONG + fabsf(uy) * ARROW_WIDE) * 0.5f * px;
-    float ey = (fabsf(uy) * ARROW_LONG + fabsf(ux) * ARROW_WIDE) * 0.5f * px;
+    float ex = 0.5f * px * hypotf(ux * ARROW_LONG, uy * ARROW_WIDE);   /* an arrowhead, not a box: rounder */
+    float ey = 0.5f * px * hypotf(uy * ARROW_LONG, ux * ARROW_WIDE);
     float hx = v->s / 2 - ex - RIM_GAP, hy = v->s / 2 - ey - RIM_GAP;
     float t = fminf(fabsf(ux) > 1e-4f ? hx / fabsf(ux) : 1e9f, fabsf(uy) > 1e-4f ? hy / fabsf(uy) : 1e9f);
     *sx = v->x + v->s / 2 + ux * t;
@@ -662,6 +662,22 @@ uint32_t gta2_radar_arrows_hide(uint32_t mgr)
 /* arrows moved to the minimap's rim this draw: drawn twice (maintainer 2026-12-03: the game's see-through grey Zaibatsu
  * arrow was hardly seen on the map) */
 int gta2_radar_arrows_on_rim(void) { return g_moved != 0; }
+
+/* the moved arrows shifted by (dx, dy) pixels (their outline, drawn shifted in black; 0, 0 = back) */
+void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy)
+{
+    static float sx, sy;
+    int32_t ox = (int32_t)lroundf((dx - sx) * 480.0f / (float)g_gfx.h * 16384.0f);
+    int32_t oy = (int32_t)lroundf((dy - sy) * 480.0f / (float)g_gfx.h * 16384.0f);
+    sx = dx;
+    sy = dy;
+    for (int i = 0; i < ARROW_N_GAME; i++)
+        if (g_moved & (1u << i)) {
+            uint32_t a = mgr + (uint32_t)i * ARROW_SIZE;
+            wr_wr32(a, wr_rd32(a) + (uint32_t)ox);
+            wr_wr32(a + 4, wr_rd32(a + 4) + (uint32_t)oy);
+        }
+}
 
 void gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden)
 {
