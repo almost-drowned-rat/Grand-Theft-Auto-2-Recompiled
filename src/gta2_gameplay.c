@@ -404,7 +404,9 @@ void gta2_camera_distance_apply(void)
     static int applied = -1;
     /* the step the camera buttons set; MANUAL CAMERA off = the game's own distance (maintainer 2026-11-27:
      * no CAMERA DISTANCE line in the menu) */
-    int c = opt_get(OPT_MANUAL_CAMERA) ? opt_get(OPT_CAMERA_DISTANCE) : CAM_DIST_1X;
+    /* on foot and in a car each their own (issues #17, #18): getting in or out glides to the other one */
+    int c = opt_get(OPT_MANUAL_CAMERA) ? opt_get(gta2_player_driving() ? OPT_CAMERA_DISTANCE_CAR : OPT_CAMERA_DISTANCE)
+                                       : CAM_DIST_1X;
     if (c == applied || !wr_mem_valid(ZOOM_WALK, 4) || !wr_mem_valid(ZOOM_DEAD, 4) ||
         !wr_mem_valid(CHASE_ACCEL, 4) || !wr_mem_valid(CHASE_TOP, 4))
         return;

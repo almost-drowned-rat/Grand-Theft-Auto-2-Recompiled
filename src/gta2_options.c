@@ -268,7 +268,10 @@ static const optdef g_def[OPT_COUNT] = {
     /* its own switch, on by default (maintainer 2026-12-02) */
     [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* no menu line: the camera buttons step it, MANUAL CAMERA off means 1.0X (maintainer 2026-11-27) */
-    [OPT_CAMERA_DISTANCE] = { "CAMERA DISTANCE", "camera_distance", 7, v_camdist, l_camdist, CAM_DIST_1X, apply_nothing },
+    [OPT_CAMERA_DISTANCE] = { "DISTANCE ON FOOT", "camera_distance", 7, v_camdist, l_camdist, CAM_DIST_1X, apply_nothing },
+    /* issues #17 / #18: the car's own distance, the camera changes to it when the player gets in and out */
+    [OPT_CAMERA_DISTANCE_CAR] = { "DISTANCE IN A CAR", "camera_distance_car", 7, v_camdist, l_camdist, CAM_DIST_1X,
+                                  apply_nothing },
     /* off by default (maintainer 2026-11-27: a changed distance made the camera correct itself all the time) */
     [OPT_MANUAL_CAMERA]  = { "MANUAL CAMERA", "manual_camera", 2, v_onoff, l_onoff, 0, apply_nothing },
     [OPT_MINIMAP]        = { "MINIMAP", "minimap", 2, v_onoff, l_onoff, 1, apply_nothing },

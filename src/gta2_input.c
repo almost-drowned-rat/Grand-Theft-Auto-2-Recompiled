@@ -940,7 +940,8 @@ void gta2_camera_keys(void)
     }
     uint8_t kb[256];
     wr_keys_keyboard_dik(kb);
-    int c = opt_get(OPT_CAMERA_DISTANCE), n = opt_count(OPT_CAMERA_DISTANCE);
+    int id = gta2_player_driving() ? OPT_CAMERA_DISTANCE_CAR : OPT_CAMERA_DISTANCE;   /* issues #17, #18: apart */
+    int c = opt_get(id), n = opt_count(id);
     for (int k = 0; k < 3; k++) {
         int act = ACT_CAMERA + k, b = cam_pad_button(act);
         uint8_t key = key_of(act);
@@ -950,8 +951,8 @@ void gta2_camera_keys(void)
             c = act == ACT_ZOOM_IN ? (c + n - 1) % n : (c + 1) % n;
         was[k] = down;
     }
-    if (c != opt_get(OPT_CAMERA_DISTANCE))
-        opt_set(OPT_CAMERA_DISTANCE, c);
+    if (c != opt_get(id))
+        opt_set(id, c);
 }
 
 /* SPRINT held (GAMEPLAY SPRINT on): MODERN A, CLASSIC L3, CUSTOM its binding;
