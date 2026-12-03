@@ -764,40 +764,63 @@ extern void sub_004C9FA0_gen(RECOMP_PARAMS);
 /* The HUD's navigation arrows (thiscall arrow manager, plain ret; only drawing, docs/re/minimap.md 2.3):
  * NAVIGATION ARROWS decides which of the game's arrows show. */
 extern void sub_004C84C0_gen(RECOMP_PARAMS);
+/* one more run of the game's arrow draw (thiscall, plain ret): the return address pushed again */
+static void arrows_draw_again(RECOMP_PARAMS, uint32_t mgr, uint32_t ret)
+{
+    ctx->r_esp -= 4;
+    MEM32(ctx->r_esp) = ret;
+    ctx->r_ecx = mgr;
+    sub_004C84C0_gen(ctx, base);
+}
+
+/* the arrows moved to the minimap's rim (maintainer 2026-12-03): a thin dark outline - their shape in black, shifted by
+ * 1 pixel four ways - then the arrows three times over it (their colours back over the dark, the see-through grey one
+ * stronger). first: the game's own call (its return address still on the stack) is the first of them. */
+static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int first)
+{
+    static const float off[4][2] = { { -1.0f, 0 }, { 1.0f, 0 }, { 0, -1.0f }, { 0, 1.0f } };
+    void gbh_force_colour(uint32_t rgba);
+    void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy);
+    for (int k = 0; k < 7; k++) {
+        if (k < 4) {
+            gta2_radar_arrows_shift(mgr, off[k][0], off[k][1]);
+            gbh_force_colour(0x50000000u);   /* soft (maintainer: too hard and dark) */
+        } else if (k == 4) {
+            gta2_radar_arrows_shift(mgr, 0, 0);
+            gbh_force_colour(0);
+        }
+        if (k == 0 && first)
+            sub_004C84C0_gen(ctx, base);
+        else
+            arrows_draw_again(ctx, base, mgr, ret);
+    }
+}
+
 void sub_004C84C0(RECOMP_PARAMS)
 {
     uint32_t mgr = ctx->r_ecx;
     uint32_t hidden = gta2_radar_arrows_hide(mgr);   /* bit i: arrow i hidden for this draw */
     int gta2_radar_arrows_on_rim(void);
+    uint32_t gta2_radar_arrows_rim(uint32_t mgr);
     if (hidden == 0xFFFFFFFFu) {
         ctx->r_esp += 4;   /* ret: no arrows */
         return;
     }
     uint32_t ret = MEM32(ctx->r_esp);
-    if (gta2_radar_arrows_on_rim()) {
-        /* ON MINIMAP (maintainer 2026-12-03): a thin dark outline - the arrows' shape in black, shifted by 1 pixel
-         * four ways - then the arrows three times over it (their colours back over the dark, the see-through grey one stronger); thiscall, plain ret */
-        static const float off[4][2] = { { -1.0f, 0 }, { 1.0f, 0 }, { 0, -1.0f }, { 0, 1.0f } };
-        void gbh_force_colour(uint32_t rgba);
-        void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy);
-        for (int k = 0; k < 7; k++) {
-            if (k < 4) {
-                gta2_radar_arrows_shift(mgr, off[k][0], off[k][1]);
-                gbh_force_colour(0x50000000u);   /* soft (maintainer: too hard and dark) */
-            } else if (k == 4) {
-                gta2_radar_arrows_shift(mgr, 0, 0);
-                gbh_force_colour(0);
-            }
-            if (k) {
-                ctx->r_esp -= 4;
-                MEM32(ctx->r_esp) = ret;
-                ctx->r_ecx = mgr;
-            }
-            sub_004C84C0_gen(ctx, base);
-        }
-    } else
-        sub_004C84C0_gen(ctx, base);
+    if (gta2_radar_arrows_on_rim()) {   /* ON MINIMAP */
+        arrows_rim_draws(ctx, base, mgr, ret, 1);
+        gta2_radar_arrows_restore(mgr, hidden);
+        return;
+    }
+    sub_004C84C0_gen(ctx, base);   /* at the player */
     gta2_radar_arrows_restore(mgr, hidden);
+    /* BOTH: then on the minimap's rim too */
+    uint32_t h2 = gta2_radar_arrows_rim(mgr);
+    if (h2 == 0xFFFFFFFFu)
+        return;
+    if (gta2_radar_arrows_on_rim())
+        arrows_rim_draws(ctx, base, mgr, ret, 0);
+    gta2_radar_arrows_restore(mgr, h2);
 }
 
 void sub_004C9FA0(RECOMP_PARAMS)   /* the game's PAUSED panel (thiscall, plain ret) */

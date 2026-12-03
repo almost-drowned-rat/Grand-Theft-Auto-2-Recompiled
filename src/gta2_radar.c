@@ -620,6 +620,12 @@ static uint32_t arrows_to_rim(uint32_t mgr)
     return hidden;
 }
 
+/* BOTH: after the draw at the player, the arrows to the rim for a second one (0xFFFFFFFF = none) */
+uint32_t gta2_radar_arrows_rim(uint32_t mgr)
+{
+    return opt_get(OPT_NAV_ARROWS) == NAV_BOTH && opt_get(OPT_MINIMAP) ? arrows_to_rim(mgr) : 0xFFFFFFFFu;
+}
+
 uint32_t gta2_radar_arrows_hide(uint32_t mgr)
 {
     int mode = opt_get(OPT_NAV_ARROWS);
