@@ -625,6 +625,60 @@ static uint8_t key_of(int act)
 void gta2_bind_column(int col) { g_col = col ? 1 : 0; }   /* CUSTOM MAPPING: which binding a press sets */
 int gta2_bind_column_get(void) { return g_col; }
 
+/* CUSTOM MAPPING without a choice (maintainer 2026-12-03): a press on a function with one binding becomes its second, on one
+ * with two it replaces both. gta2_bind_begin picks the binding the press will set; gta2_bind_end afterwards clears the
+ * second (when replacing) and moves a lone second binding to the first place. */
+static int g_bind_replace;
+static void bind_put(int keyboard, int col, int i, int v)
+{
+    char key[24];
+    if (kb_modern(keyboard)) {
+        g_kbind[col][i] = (uint8_t)(v < 0 ? 0 : v);
+        pkey(key, sizeof key, col ? "kbind2" : "kbind", kstore(i));
+        wr_settings_set_int(key, g_kbind[col][i]);
+    } else {
+        g_mbind[col][i] = v;
+        pkey(key, sizeof key, col ? "mbind2" : "mbind", i);
+        wr_settings_set_int(key, v);
+    }
+}
+static int bind_get(int keyboard, int col, int i)
+{
+    if (kb_modern(keyboard)) {
+        kbind_load();
+        return g_kbind[col][i] ? g_kbind[col][i] : -1;
+    }
+    mbind_load();
+    return g_mbind[col][i];
+}
+void gta2_bind_begin(int keyboard, int i)
+{
+    g_col = 0;
+    g_bind_replace = 0;
+    if (stock() || i < 0 || i >= (kb_modern(keyboard) ? KS_N : keyboard ? 0 : MS_N))
+        return;
+    int a = bind_get(keyboard, 0, i), b = bind_get(keyboard, 1, i);
+    if (a >= 0 && b >= 0)
+        g_bind_replace = 1;   /* full: the press replaces both */
+    else if (a >= 0)
+        g_col = 1;            /* one: the press is the second */
+}
+void gta2_bind_end(int keyboard, int i)
+{
+    if (stock() || i < 0 || i >= (kb_modern(keyboard) ? KS_N : keyboard ? 0 : MS_N))
+        return;
+    if (g_bind_replace)
+        bind_put(keyboard, 1, i, -1);
+    int a = bind_get(keyboard, 0, i), b = bind_get(keyboard, 1, i);
+    if (a < 0 && b >= 0) {   /* the same button again, or the first one taken by another function */
+        bind_put(keyboard, 0, i, b);
+        bind_put(keyboard, 1, i, -1);
+    } else if (a >= 0 && a == b)
+        bind_put(keyboard, 1, i, -1);
+    g_bind_replace = 0;
+    g_col = 0;
+}
+
 void gta2_bind_value(int keyboard, int i, int col, char *out, size_t cap)
 {
     col = col ? 1 : 0;

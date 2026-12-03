@@ -19,6 +19,8 @@ const char *gta2_bind_label(int keyboard, int i);
 void gta2_bind_value(int keyboard, int i, int col, char *out, size_t cap);   /* col: the first / second binding */
 void gta2_bind_column(int col);     /* CUSTOM MAPPING: the binding (0 / 1) a press, Y sets */
 int  gta2_bind_column_get(void);
+void gta2_bind_begin(int keyboard, int i);   /* before waiting: the binding the press sets (2nd if there is one) */
+void gta2_bind_end(int keyboard, int i);     /* after the press (or cancel): tidies the two bindings */
 int  gta2_bind_set_pad(int i, int control);   /* 0: refused (MODERN: not one of its buttons); control may be a combination */
 int  gta2_bind_can_modify(int c);             /* c may be held first for a combination (a button or the d-pad) */
 int  gta2_bind_combo(int mod, int c);         /* the binding value "hold mod, press c" */
