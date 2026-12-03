@@ -2237,6 +2237,25 @@ void gbh_port_atlas_quad(void *atlas, float x, float y, float w, float h, float 
     emit(t->set, additive ? BLEND_ADD : BLEND_ALPHA, gv, 6);
 }
 
+/* a disc (centre x, y, radius rad, screen pixels) showing the atlas' disc around (uc, vc) of radius ur: a round picture
+ * (the ROUND minimap); atlas NULL = a plain disc in rgba */
+void gbh_port_atlas_disc(void *atlas, float x, float y, float rad, float uc, float vc, float ur, uint32_t rgba)
+{
+    wr_vk_texture *t = atlas ? atlas : g_white;
+    if (!t || !pipes_init())
+        return;
+    enum { N = 64 };
+    gvert gv[N * 3];
+    for (int i = 0; i < N; i++) {
+        float a0 = (float)i * 6.2831853f / N, a1 = (float)(i + 1) * 6.2831853f / N;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        gv[i * 3] = (gvert){ x, y, 1, uc, vc, rgba };
+        gv[i * 3 + 1] = (gvert){ x + c0 * rad, y + s0 * rad, 1, uc + c0 * ur, vc + s0 * ur, rgba };
+        gv[i * 3 + 2] = (gvert){ x + c1 * rad, y + s1 * rad, 1, uc + c1 * ur, vc + s1 * ur, rgba };
+    }
+    emit(t->set, BLEND_ALPHA, gv, N * 3);
+}
+
 /* The colours of a guest texture (a font glyph with its palette): the fill = the most used opaque
  * colour, the edge = the darkest colour used at least a tenth as often. 0 = not known yet. */
 int gbh_port_tex_colours(uint32_t va, uint32_t *fill, uint32_t *edge)

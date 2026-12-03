@@ -213,7 +213,7 @@ static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT
                                 { NULL, L_OPT, OPT_TRACKS_LEN } };
 /* GAMEPLAY > MINIMAP (maintainer 2026-11-27): the radar's look, then an ON/OFF switch per element */
 static const mline l_minimap[] = {
-    { NULL, L_OPT, OPT_MINIMAP }, { NULL, L_OPT, OPT_MINIMAP_SIZE }, { NULL, L_OPT, OPT_MINIMAP_ZOOM },
+    { NULL, L_OPT, OPT_MINIMAP }, { NULL, L_OPT, OPT_MINIMAP_SIZE }, { NULL, L_OPT, OPT_MINIMAP_ZOOM }, { NULL, L_OPT, OPT_MINIMAP_SHAPE },
     { NULL, L_OPT, OPT_MINIMAP_X }, { NULL, L_OPT, OPT_MINIMAP_Y },
     { NULL, L_OPT, OPT_PAUSE_MAP }, { NULL, L_OPT, OPT_NAV_ARROWS }, { NULL, L_OPT, OPT_ARROW_PLACE }, { NULL, L_OPT, OPT_TUTORIAL_ARROWS },
     { NULL, L_OPT, OPT_BLIP_MISSIONS }, { NULL, L_OPT, OPT_BLIP_PLACES }, { NULL, L_OPT, OPT_BLIP_TOKENS },

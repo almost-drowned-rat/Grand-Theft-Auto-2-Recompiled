@@ -35,6 +35,7 @@ enum {
     OPT_MINIMAP,           /* OFF / ON */
     OPT_MINIMAP_SIZE,      /* SMALL / MEDIUM / LARGE */
     OPT_MINIMAP_ZOOM,      /* NEAR / MEDIUM / FAR */
+    OPT_MINIMAP_SHAPE,     /* SQUARE / ROUND */
     OPT_MINIMAP_X,         /* 0% .. 100% in 2.5% steps: left .. right (maintainer: free position) */
     OPT_MINIMAP_Y,         /* 0% .. 100%: top .. bottom */
     OPT_PAUSE_MAP,         /* OFF / ON: MAP line in the pause menu, the whole district */

@@ -93,17 +93,28 @@ static int picture_ready(void)
 typedef struct {
     float x, y, s;          /* the square on the game screen */
     float cx, cy, r;        /* the view: centre (blocks) and half width (blocks) */
+    int round;              /* SHAPE ROUND: a disc of diameter s in the square (maintainer 2026-12-03) */
 } view;
 
 static int to_screen(const view *v, float bx, float by, float *sx, float *sy)
 {
     *sx = v->x + (bx - (v->cx - v->r)) / (2 * v->r) * v->s;
     *sy = v->y + (by - (v->cy - v->r)) / (2 * v->r) * v->s;
+    if (v->round) {
+        float dx = *sx - (v->x + v->s / 2), dy = *sy - (v->y + v->s / 2);
+        return dx * dx + dy * dy <= v->s * v->s / 4;
+    }
     return *sx >= v->x && *sx <= v->x + v->s && *sy >= v->y && *sy <= v->y + v->s;
 }
 
 static void draw_map(const view *v)
 {
+    if (v->round) {   /* ROUND: a black disc, the map's disc on it */
+        float c = v->s / 2;
+        gbh_port_atlas_disc(NULL, v->x + c, v->y + c, c, 0, 0, 0, 0xFF000000u);
+        gbh_port_atlas_disc(g_tex, v->x + c, v->y + c, c, v->cx / MAP_N, v->cy / MAP_N, v->r / MAP_N, 0xFFFFFFFFu);
+        return;
+    }
     gbh_port_rect(v->x, v->y, v->s, v->s, 0xFF000000u);
     float b0x = fmaxf(v->cx - v->r, 0), b1x = fminf(v->cx + v->r, MAP_N);
     float b0y = fmaxf(v->cy - v->r, 0), b1y = fminf(v->cy + v->r, MAP_N);
@@ -120,6 +131,15 @@ static void draw_frame(const view *v)
 {
     float t = fmaxf(1.0f, v->s / 90.0f);
     uint32_t c = 0xE0101010u;
+    if (v->round) {   /* a ring: small rects along the circle */
+        float cx = v->x + v->s / 2, cy = v->y + v->s / 2, rr = v->s / 2 + t / 2;
+        int n = (int)(v->s * 1.6f) + 32;
+        for (int i = 0; i < n; i++) {
+            float a = (float)i * 6.2831853f / (float)n;
+            gbh_port_rect(cx + cosf(a) * rr - t / 2 - 0.5f, cy + sinf(a) * rr - t / 2 - 0.5f, t + 1, t + 1, c);
+        }
+        return;
+    }
     gbh_port_rect(v->x - t, v->y - t, v->s + 2 * t, t, c);
     gbh_port_rect(v->x - t, v->y + v->s, v->s + 2 * t, t, c);
     gbh_port_rect(v->x - t, v->y, t, v->s, c);
@@ -522,9 +542,22 @@ static uint64_t g_mm_frame = ~0ull;
 static int rim_point(const view *v, float tx, float ty, float *sx, float *sy)
 {
     float dx = tx - v->cx, dy = ty - v->cy, m = fmaxf(fabsf(dx), fabsf(dy));
-    if (m < v->r || !g_gfx.h)
+    if ((v->round ? sqrtf(dx * dx + dy * dy) : m) < v->r || !g_gfx.h)
         return 0;
     float l = sqrtf(dx * dx + dy * dy), ux = dx / l, uy = dy / l, px = (float)g_gfx.h / 480.0f;
+    if (v->round) {   /* ROUND: on the circle, the arrow's length inside it - it glides along as the direction turns */
+        if (l < v->r)
+            return 0;
+        float t = v->s / 2 - 0.5f * px * ARROW_LONG - RIM_GAP;
+        if (opt_get(OPT_ARROW_PLACE) == 1) {
+            float f = (l - v->r) / (3.0f * v->r);
+            f = f < 0 ? 0 : f > 1 ? 1 : f;
+            t *= 0.45f + 0.55f * f;
+        }
+        *sx = v->x + v->s / 2 + ux * t;
+        *sy = v->y + v->s / 2 + uy * t;
+        return 1;
+    }
     /* the turned arrow's half size across x and y, in pixels */
     float ex = 0.5f * px * hypotf(ux * ARROW_LONG, uy * ARROW_WIDE);   /* an arrowhead, not a box: rounder */
     float ey = 0.5f * px * hypotf(uy * ARROW_LONG, ux * ARROW_WIDE);
@@ -565,8 +598,15 @@ static void draw_blips(const view *v, float pz)
                     continue;
                 /* outside: on the rim, towards it */
                 float h = d / 2;
-                sx = fminf(fmaxf(sx, v->x + h), v->x + v->s - h);
-                sy = fminf(fmaxf(sy, v->y + h), v->y + v->s - h);
+                if (v->round) {
+                    float cx = v->x + v->s / 2, cy = v->y + v->s / 2, dx = sx - cx, dy = sy - cy;
+                    float l = sqrtf(dx * dx + dy * dy), k = l > 1e-3f ? (v->s / 2 - h) / l : 0;
+                    sx = cx + dx * k;
+                    sy = cy + dy * k;
+                } else {
+                    sx = fminf(fmaxf(sx, v->x + h), v->x + v->s - h);
+                    sy = fminf(fmaxf(sy, v->y + h), v->y + v->s - h);
+                }
             }
             int shape = b->shape;
             if (b->keep_on_edge) {   /* height: above / below the player by more than one floor */
@@ -917,6 +957,7 @@ void gta2_radar_draw(X86Ctx *ctx)
         return;
     v.cx = px;
     v.cy = py;
+    v.round = opt_get(OPT_MINIMAP_SHAPE) == 1;
     v.r = half[opt_get(OPT_MINIMAP_ZOOM)];
     g_mm = v;
     g_mm_frame = g_gfx.frames;
