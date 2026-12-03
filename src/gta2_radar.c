@@ -513,9 +513,9 @@ static view g_mm;
 static uint64_t g_mm_frame = ~0ull;
 /* the game's arrow on the HUD (480 lines high; measured 2026-12-03 at the default camera): about 15 long along its
  * direction, 7 wide; its edge RIM_GAP pixels inside the map (maintainer) */
-#define ARROW_LONG 24.0f   /* (2026-12-03: 15 x 7 was too small - the arrows stuck out of the map) */
+#define ARROW_LONG 30.0f   /* (2026-12-03: 15 x 7, then 24 - the tips still touched the rim) */
 #define ARROW_WIDE 10.0f
-#define RIM_GAP 2.0f
+#define RIM_GAP 4.0f   /* (the tips touched the rim at 2) */
 
 /* a target outside the minimap: the place for its arrow, on the line from the map's middle towards the target, the
  * arrow (turned that way) RIM_GAP pixels inside the rim; 0 = the target is on the map */
