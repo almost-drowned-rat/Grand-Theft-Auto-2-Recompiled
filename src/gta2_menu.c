@@ -505,14 +505,25 @@ static void line_value(const mline *l, char *v, size_t cap)
         else
             gta2_overview_value(l->arg, v, cap);
         break;
-    case L_BIND:
-        if (g_wait == l->arg && g_wait_first >= 0)
-            snprintf(v, cap, "%s + ?", wr_pad_control_name(g_wait_first));
-        else if (g_wait == l->arg)
-            snprintf(v, cap, "%s", g_map_keyboard ? "PRESS A KEY" : "PRESS A BUTTON");
+    case L_BIND: {
+        /* two bindings per function (maintainer 2026-12-03): "FIRST / SECOND"; on the cursor's line the one LEFT /
+         * RIGHT chose is in [ ] - A sets it, Y puts its default back */
+        char b[2][48];
+        int col = gta2_bind_column_get(), cur = l == &g_pages[g_vp].l[g_cur];
+        for (int k = 0; k < 2; k++) {
+            if (g_wait == l->arg && k == col && g_wait_first >= 0)
+                snprintf(b[k], sizeof b[k], "%s + ?", wr_pad_control_name(g_wait_first));
+            else if (g_wait == l->arg && k == col)
+                snprintf(b[k], sizeof b[k], "%s", g_map_keyboard ? "PRESS A KEY" : "PRESS A BUTTON");
+            else
+                gta2_bind_value(g_map_keyboard, l->arg, k, b[k], sizeof b[k]);
+        }
+        if (cur)
+            snprintf(v, cap, col ? "%s / [%s]" : "[%s] / %s", b[0], b[1]);
         else
-            gta2_bind_value(g_map_keyboard, l->arg, v, cap);
+            snprintf(v, cap, "%s / %s", b[0], b[1]);
         break;
+    }
     default: break;
     }
 }
@@ -1131,6 +1142,9 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
         g_cur += right ? 5 : -5;   /* five at a time (maintainer 2026-11-26) */
         if (g_cur >= pg->n) g_cur = pg->n - 1;
         if (g_cur < 0) g_cur = 0;
+        wr_wr32(FE_SOUND, right ? SND_DOWN : SND_UP);
+    } else if ((left || right) && l->kind == L_BIND) {
+        gta2_bind_column(right ? 1 : 0);   /* the first / second binding */
         wr_wr32(FE_SOUND, right ? SND_DOWN : SND_UP);
     } else if (left || right) {
         change(ctx, l, right ? 1 : -1);
