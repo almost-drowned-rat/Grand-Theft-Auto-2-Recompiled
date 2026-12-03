@@ -45,7 +45,7 @@ static uint16_t g_last_tick16;
 static int g_tick_init;
 
 /* a car with blood on its tyres (any car: the player's and the traffic's, maintainer 2026-12-02) */
-#define NPAINT 8
+#define NPAINT 24   /* (maintainer 2026-12-03: every car that runs someone over leaves tracks) */
 typedef struct painter {
     uint32_t car;                     /* 0 = free */
     float blood, blood0;              /* blood left on its tyres / at the start */
@@ -69,6 +69,7 @@ static int g_npool;
 #define CAR_N 306
 static float g_car_prev[CAR_N][2];
 static uint32_t g_car_prev_tick[CAR_N];
+static uint32_t g_car_from[CAR_N], g_car_from_tick[CAR_N];   /* the pool (index + 1) each car took blood from, when */
 static uint32_t g_rng = 0x2545F491u;
 
 static float rnd01(void)
@@ -177,8 +178,7 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     if (!t)
         return;
     g_rng ^= wr_time_ms() * 2654435761u;
-    if (rnd01() > 0.25f)
-        return;   /* (maintainer 2026-12-02) as often as MORE BLOOD's bigger pool: one in four (gta2_gameplay.c) */
+    /* always (maintainer 2026-12-03: every car, the NPCs' too, leaves bloody tracks after running someone over) */
     t->car = car;
     t->hit[0] = hx;
     t->hit[1] = hy;
@@ -214,19 +214,23 @@ void gta2_bloodtracks_pool(float x, float y, float z)
 {
     if (!opt_get(OPT_BLOOD_TRACKS))
         return;
+    int k = -1;
     for (int i = 0; i < g_npool; i++)
         if (fabsf(g_pool[i].x - x) < 0.2f && fabsf(g_pool[i].y - y) < 0.2f && fabsf(g_pool[i].z - z) < 0.5f) {
             g_pool[i].seen = g_ticks;
-            return;
+            k = i;
+            break;
         }
-    /* new: remember it (the oldest seen goes) */
-    int k = g_npool < NPOOL ? g_npool++ : 0;
-    if (k == 0 && g_npool == NPOOL)
-        for (int i = 1; i < NPOOL; i++)
-            if (g_pool[i].seen < g_pool[k].seen)
-                k = i;
-    g_pool[k] = (pool){ x, y, z, g_ticks };
-    /* the moving car on it (the person was run over just now) */
+    if (k < 0) {   /* new: remember it (the oldest seen goes) */
+        k = g_npool < NPOOL ? g_npool++ : 0;
+        if (k == 0 && g_npool == NPOOL)
+            for (int i = 1; i < NPOOL; i++)
+                if (g_pool[i].seen < g_pool[k].seen)
+                    k = i;
+        g_pool[k] = (pool){ x, y, z, g_ticks };
+    }
+    /* every moving car on it, each with its own tracks (a person run over by several cars: one set per car); a
+     * car takes blood from one pool once (it stays on it for some frames) */
     uint32_t cars = wr_rd32(CAR_POOL_PTR);
     if (!cars || !wr_mem_valid(cars, 8))
         return;
@@ -247,8 +251,12 @@ void gta2_bloodtracks_pool(float x, float y, float z)
         float mx = p.cx - g_car_prev[ci][0], my = p.cy - g_car_prev[ci][1];
         if (mx * mx + my * my < 0.0004f)
             continue;   /* standing: a person shot next to it, not run over */
+        uint32_t key = (uint32_t)k + 1u;
+        if (g_car_from[ci] == key && g_ticks - g_car_from_tick[ci] < 90)
+            continue;   /* this pool's blood is already on its tyres */
+        g_car_from[ci] = key;
+        g_car_from_tick[ci] = g_ticks;
         start_painter(c, &p, x, y, z);
-        return;
     }
 }
 
