@@ -56,12 +56,13 @@ typedef struct {
 
 static const look k_look[WEATHER_KINDS] = {
     /*            amb   tint r g b            sun   rain  fall  wind   fog mid edge   bolts */
-    [WEATHER_CLEAR]    = { 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 0.00f, 0.30f, 0.000f, 0.00f, 0.00f, 0.0f },
-    [WEATHER_OVERCAST] = { 0.82f, 0.96f, 0.98f, 1.04f, 0.25f, 0.00f, 0.30f, 0.004f, 0.00f, 0.06f, 0.0f },
-    [WEATHER_FOG]      = { 0.86f, 0.98f, 1.00f, 1.03f, 0.15f, 0.00f, 0.30f, 0.000f, 0.22f, 0.80f, 0.0f },
-    [WEATHER_SHOWERS]  = { 0.76f, 0.95f, 0.97f, 1.04f, 0.30f, 0.40f, 0.30f, 0.006f, 0.03f, 0.18f, 0.0f },
-    [WEATHER_RAIN]     = { 0.66f, 0.92f, 0.96f, 1.05f, 0.05f, 0.80f, 0.32f, 0.010f, 0.06f, 0.28f, 0.0f },
-    [WEATHER_STORM]    = { 0.52f, 0.88f, 0.92f, 1.06f, 0.00f, 1.00f, 0.38f, 0.030f, 0.10f, 0.38f, 4.0f },
+    /* wind = the rain's slant sideways (blocks per block of fall) */
+    [WEATHER_CLEAR]    = { 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 0.00f, 0.30f, 0.00f, 0.00f, 0.00f, 0.0f },
+    [WEATHER_OVERCAST] = { 0.82f, 0.96f, 0.98f, 1.04f, 0.25f, 0.00f, 0.30f, 0.10f, 0.00f, 0.06f, 0.0f },
+    [WEATHER_FOG]      = { 0.86f, 0.98f, 1.00f, 1.03f, 0.15f, 0.00f, 0.30f, 0.00f, 0.22f, 0.80f, 0.0f },
+    [WEATHER_SHOWERS]  = { 0.76f, 0.95f, 0.97f, 1.04f, 0.30f, 0.40f, 0.30f, 0.22f, 0.03f, 0.18f, 0.0f },
+    [WEATHER_RAIN]     = { 0.66f, 0.92f, 0.96f, 1.05f, 0.05f, 0.80f, 0.32f, 0.32f, 0.06f, 0.28f, 0.0f },
+    [WEATHER_STORM]    = { 0.52f, 0.88f, 0.92f, 1.06f, 0.00f, 1.00f, 0.38f, 0.75f, 0.10f, 0.38f, 4.0f },
 };
 
 /* ---- the weather's state ------------------------------------------------------------------------------------- */
@@ -270,7 +271,7 @@ static double play_dt(void)
 
 /* ---- rain ----------------------------------------------------------------------------------------------------- */
 #define MAX_DROPS 2600
-#define MAX_SPLASH 600
+#define MAX_SPLASH 1600
 typedef struct { float x, y, z, ground, speed; } drop;
 typedef struct { float x, y, z, age; } splash;
 static drop g_drop[MAX_DROPS];
@@ -299,13 +300,21 @@ static float ground_at(float x, float y, float fallback)
     return (float)g_heights[iy * 256 + ix];
 }
 
+/* (maintainer 2026-12-04: "rain has wind and drops that land on the ground" - the first try, true perspective, made
+ * every streak point at the screen's middle and looked odd.) Now each drop has its landing point on the ground (a
+ * roof or the street) and a height above it; it is drawn on the ground's plane, shifted against its fall by the
+ * height along one slant for all drops - up the screen and toward the wind - so all streaks run parallel, fall onto
+ * their spot and splash there. */
+/* (maintainer 2026-12-04, second look: "they fly at 45 degrees through the air - they should pelt onto the ground")
+ * seen from above a drop is only a short, steep streak right before it hits: a low start, a small slant, a short
+ * streak that ends on its landing spot, and every drop splashes */
+#define RAIN_TOP 1.2f   /* blocks: the height a drop is seen from */
 static void drop_new(drop *d, const float r[4], float player_z, int anywhere_high)
 {
     d->x = r[0] + (r[2] - r[0]) * rnd01();
     d->y = r[1] + (r[3] - r[1]) * rnd01();
     d->ground = ground_at(d->x, d->y, player_z);
-    float top = d->ground > player_z ? d->ground : player_z;
-    d->z = top + (anywhere_high ? 0.2f + 5.0f * rnd01() : 4.5f + 0.7f * rnd01());
+    d->z = anywhere_high ? RAIN_TOP * rnd01() : RAIN_TOP * (1.0f + 0.15f * rnd01());   /* z = height above ground */
     d->speed = 0.85f + 0.3f * rnd01();
 }
 
@@ -314,25 +323,32 @@ static void rain_draw(double dt, float player_z)
     float r[4];
     if (!gbh_view_rect(player_z, r))
         return;
-    /* a margin: wind and the streaks' tops reach in from outside */
-    float mx = (r[2] - r[0]) * 0.12f, my = (r[3] - r[1]) * 0.12f;
-    r[0] -= mx; r[2] += mx; r[1] -= my; r[3] += my;
+    float ticks = (float)(dt * 30.0);
+    /* the slant: x by the wind (gusts sway it slowly), y = up the screen (smaller map y) */
+    static double gt;
+    gt += dt;
+    float gust = 1.0f + 0.35f * sinf((float)(gt / 6.8)) * sinf((float)(gt / 2.3) + 0.7f);
+    float sx = 0.5f * g_now.wind * gust, sy = -0.30f;
+    /* a margin: the drops come in from up-wind and from above the screen */
+    float mx = (r[2] - r[0]) * 0.08f, my = (r[3] - r[1]) * 0.08f;
+    r[0] -= mx + (sx > 0 ? 0 : -sx * RAIN_TOP);
+    r[2] += mx + (sx > 0 ? sx * RAIN_TOP : 0);
+    r[1] -= my;
+    r[3] += my - sy * RAIN_TOP;
     int want = (int)(g_now.rain * MAX_DROPS);
     while (g_ndrop < want)
         drop_new(&g_drop[g_ndrop++], r, player_z, 1);
     if (g_ndrop > want)
         g_ndrop = want;
-    float ticks = (float)(dt * 30.0);
     float scale = gbh_screen_scale();
     /* daylight: thin grey-blue streaks, added - by night the lamps make them shine more (the glow) */
-    uint32_t col = 0x00584C44u;   /* R 0x44 G 0x4C B 0x58 */
+    uint32_t col = 0x00645850u;   /* R 0x50 G 0x58 B 0x64 */
     for (int i = 0; i < g_ndrop; i++) {
         drop *d = &g_drop[i];
         float fall = g_now.fall * d->speed;
         d->z -= fall * ticks;
-        d->x += g_now.wind * ticks;
-        if (d->z <= d->ground) {
-            if (g_nsplash < MAX_SPLASH && rnd01() < 0.5f)
+        if (d->z <= 0) {
+            if (g_nsplash < MAX_SPLASH)
                 g_splash[g_nsplash++] = (splash){ d->x, d->y, d->ground + 0.02f, 0 };
             drop_new(d, r, player_z, 0);
             continue;
@@ -341,20 +357,22 @@ static void rain_draw(double dt, float player_z)
             drop_new(d, r, player_z, 1);
             continue;
         }
-        /* the streak: where the drop is and where it was a moment ago (motion blur of about 1.5 ticks) */
-        float len = fall * 1.6f;
-        gbh_streak(d->x, d->y, d->z, d->x - g_now.wind * 1.6f, d->y, d->z + len, 1.1f * scale, col);
+        /* the streak: the drop now and a moment ago (higher up the slant), about 2 ticks of fall */
+        float h0 = d->z, h1 = d->z + fall * 1.3f;
+        gbh_streak(d->x + sx * h0, d->y + sy * h0, d->ground, d->x + sx * h1, d->y + sy * h1, d->ground,
+                   1.1f * scale, col);
     }
-    /* splashes: a tiny ring that grows and fades in a few ticks */
+    /* splashes: a small bright spot that spreads and fades in a few ticks (maintainer 2026-12-04: better than a
+     * crown of spray lines, which was tried) */
     int k = 0;
     for (int i = 0; i < g_nsplash; i++) {
         splash *s = &g_splash[i];
         s->age += ticks;
-        if (s->age > 5.0f)
+        if (s->age > 6.0f)
             continue;
-        float f = 1.0f - s->age / 5.0f;
-        uint32_t a = (uint32_t)(f * 90.0f);
-        gbh_puff(s->x, s->y, s->z, 0.05f + 0.04f * s->age, 0, a << 24 | 0xE0D8D0u);
+        float f = 1.0f - s->age / 6.0f;
+        uint32_t a = (uint32_t)(f * f * 170.0f);
+        gbh_puff(s->x, s->y, s->z, 0.08f + 0.035f * s->age, s->x * 7.0f, a << 24 | 0xF0ECE8u);
         g_splash[k++] = *s;
     }
     g_nsplash = k;
