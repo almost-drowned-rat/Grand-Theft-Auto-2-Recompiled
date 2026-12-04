@@ -98,7 +98,7 @@ static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
 static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
 /* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
- * #21). Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
+ * #21, the default for new players); a saved choice stays. Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
 static const char *const v_dpreset[] = { "12min", "24min", "48min", "96min", "custom" };
 static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
@@ -312,7 +312,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
-    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 1, apply_day_preset },
+    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 0, apply_day_preset },
     /* numeric (values NULL): the choice is the number of seconds, shown M:SS */
     [OPT_DAY_SECS]       = { "DAY", "day_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(540), apply_day_secs },
     [OPT_SUNSET_SECS]    = { "SUNSET", "sunset_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(240), apply_day_secs },
@@ -404,7 +404,7 @@ void opt_load_all(void)
     {
         const char *dp = wr_settings_get("day_preset", NULL), *old = wr_settings_get("day_length", NULL);
         if (!dp)
-            g_val[OPT_DAY_PRESET] = old && !strcmp(old, "48") ? 2 : old && !strcmp(old, "96") ? 3 : 1;
+            g_val[OPT_DAY_PRESET] = !old ? 0 : !strcmp(old, "48") ? 2 : !strcmp(old, "96") ? 3 : 1;   /* none: 12 */
         else if (dp[0] >= '1' && dp[0] <= '3' && !dp[1])
             g_val[OPT_DAY_PRESET] = dp[0] - '0';
     }
