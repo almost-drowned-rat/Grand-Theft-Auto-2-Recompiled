@@ -41,6 +41,8 @@ void gbh_streak(float ax, float ay, float az, float bx, float by, float bz, floa
 void gbh_puff(float x, float y, float z, float size, float rot, uint32_t rgba);
 void gbh_screen_veil(float a_mid, float a_edge, uint32_t rgb);
 float gbh_screen_scale(void);
+void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, float rot, uint32_t rgba, int lit);
+void *gbh_port_atlas_create(const uint32_t *rgba, uint32_t w, uint32_t h);
 
 static const char *const k_name[WEATHER_KINDS] = { "CLEAR", "OVERCAST", "FOG", "SHOWERS", "RAIN", "STORM" };
 
@@ -272,8 +274,8 @@ static double play_dt(void)
 /* ---- rain ----------------------------------------------------------------------------------------------------- */
 #define MAX_DROPS 2600
 #define MAX_SPLASH 1600
-typedef struct { float x, y, z, ground, speed; } drop;
-typedef struct { float x, y, z, age; } splash;
+typedef struct { float x, y, z, ground, speed, len; uint32_t col; } drop;
+typedef struct { float x, y, z, age, size; uint8_t rings; } splash;
 static drop g_drop[MAX_DROPS];
 static int g_ndrop;
 static splash g_splash[MAX_SPLASH];
@@ -316,6 +318,57 @@ static void drop_new(drop *d, const float r[4], float player_z, int anywhere_hig
     d->ground = ground_at(d->x, d->y, player_z);
     d->z = anywhere_high ? RAIN_TOP * rnd01() : RAIN_TOP * (1.0f + 0.15f * rnd01());   /* z = height above ground */
     d->speed = 0.85f + 0.3f * rnd01();
+    /* (maintainer 2026-12-04, an idea from a reference pack - drawn here, nothing taken) not all drops alike: lengths
+     * vary, most are a dim blue-grey, some bright, nearly white - the ones that catch the light */
+    d->len = 0.6f + 0.8f * rnd01();
+    float b = rnd01();   /* RGBA (R low byte), alpha = how much it shows */
+    d->col = b < 0.22f ? 0xD0F0ECE8u : b < 0.6f ? 0x96D8CCC0u : 0x6CC0B0A0u;
+}
+
+/* (maintainer 2026-12-04: "rain is drop-shaped, but everything very fine and small") a drop: a round head at the bottom
+ * (v = 1), a thin tail tapering upward; made once */
+static void *drop_tex(void)
+{
+    static void *t;
+    static int tried;
+    if (t || tried)
+        return t;
+    tried = 1;
+    enum { W = 16, H = 48 };
+    static uint32_t img[W * H];
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            float u = ((float)x + 0.5f) / W * 2 - 1, v = ((float)y + 0.5f) / H;   /* v 0 top .. 1 bottom */
+            float hr = 1.0f, hc = 1.0f - hr * W / H;   /* the head: a circle at the bottom */
+            float dy = (v - hc) * H / W, dh = sqrtf(u * u + dy * dy);
+            float head = dh < hr ? 1.0f : expf(-(dh - hr) * (dh - hr) * 30.0f);
+            float width = v < hc ? v / hc * 0.75f : 0.0f;   /* the tail: wider toward the head */
+            float tail = width > 0 ? expf(-(u * u) / (width * width * 0.25f + 1e-4f)) * (0.3f + 0.7f * v / hc) : 0.0f;
+            float a = head > tail ? head : tail;
+            img[y * W + x] = (uint32_t)(a * 255.0f) << 24 | 0xFFFFFFu;
+        }
+    t = gbh_port_atlas_create(img, W, H);
+    return t;
+}
+
+/* the puddle ring: a thin soft ring, made once (an own picture; mods\weather\ring.png replaces it - later) */
+static void *ring_tex(void)
+{
+    static void *t;
+    static int tried;
+    if (t || tried)
+        return t;
+    tried = 1;
+    enum { S = 64 };
+    static uint32_t img[S * S];
+    for (int y = 0; y < S; y++)
+        for (int x = 0; x < S; x++) {
+            float u = ((float)x + 0.5f) / S * 2 - 1, v = ((float)y + 0.5f) / S * 2 - 1, d = sqrtf(u * u + v * v);
+            float e = (d - 0.78f) / 0.09f, a = expf(-e * e);   /* the ring at 0.78 of the radius */
+            img[y * S + x] = (uint32_t)(a * 255.0f) << 24 | 0xFFFFFFu;
+        }
+    t = gbh_port_atlas_create(img, S, S);
+    return t;
 }
 
 static void rain_draw(double dt, float player_z)
@@ -341,6 +394,8 @@ static void rain_draw(double dt, float player_z)
     if (g_ndrop > want)
         g_ndrop = want;
     float scale = gbh_screen_scale();
+    void *dtex = drop_tex();
+    float rot = atan2f(sx, -sy);   /* the picture's v axis (tail -> head) along the fall */
     /* daylight: thin grey-blue streaks, added - by night the lamps make them shine more (the glow) */
     uint32_t col = 0x00645850u;   /* R 0x50 G 0x58 B 0x64 */
     for (int i = 0; i < g_ndrop; i++) {
@@ -349,7 +404,8 @@ static void rain_draw(double dt, float player_z)
         d->z -= fall * ticks;
         if (d->z <= 0) {
             if (g_nsplash < MAX_SPLASH)
-                g_splash[g_nsplash++] = (splash){ d->x, d->y, d->ground + 0.02f, 0 };
+                g_splash[g_nsplash++] = (splash){ d->x, d->y, d->ground + 0.02f, 0, 0.7f + 0.6f * rnd01(),
+                                                  (uint8_t)(rnd01() < 0.4f ? (rnd01() < 0.25f ? 2 : 1) : 0) };
             drop_new(d, r, player_z, 0);
             continue;
         }
@@ -358,21 +414,35 @@ static void rain_draw(double dt, float player_z)
             continue;
         }
         /* the streak: the drop now and a moment ago (higher up the slant), about 2 ticks of fall */
-        float h0 = d->z, h1 = d->z + fall * 1.3f;
-        gbh_streak(d->x + sx * h0, d->y + sy * h0, d->ground, d->x + sx * h1, d->y + sy * h1, d->ground,
-                   1.1f * scale, col);
+        /* the drop: its head where it is now, its tail up the slant, small and fine */
+        float h = d->z + 0.05f * d->len, sl = sqrtf(sx * sx + sy * sy);
+        if (dtex)
+            gbh_map_sprite(dtex, d->x + sx * h, d->y + sy * h, d->ground, 0.012f, 0.055f * d->len * sl / 0.30f, rot,
+                           d->col, 0);
     }
-    /* splashes: a small bright spot that spreads and fades in a few ticks (maintainer 2026-12-04: better than a
-     * crown of spray lines, which was tried) */
+    (void)col;
+    (void)scale;
+    /* the impact: a short bright spot (maintainer: better than spray lines), then a thin ring that spreads and fades -
+     * now and then a second, smaller one behind it */
+    void *ring = ring_tex();
     int k = 0;
     for (int i = 0; i < g_nsplash; i++) {
         splash *s = &g_splash[i];
         s->age += ticks;
-        if (s->age > 6.0f)
+        if (s->age > 14.0f)
             continue;
-        float f = 1.0f - s->age / 6.0f;
-        uint32_t a = (uint32_t)(f * f * 170.0f);
-        gbh_puff(s->x, s->y, s->z, 0.08f + 0.035f * s->age, s->x * 7.0f, a << 24 | 0xF0ECE8u);
+        if (s->age < 4.0f) {
+            float f = 1.0f - s->age / 4.0f;
+            gbh_puff(s->x, s->y, s->z, 0.035f + 0.01f * s->age, s->x * 7.0f, (uint32_t)(f * f * 170.0f) << 24 | 0xF4F0ECu);
+        }
+        for (int j = 0; j < s->rings && ring; j++) {
+            float t = (s->age - 1.0f - 3.5f * (float)j) / 12.0f;   /* 0..1 over the ring's life */
+            if (t <= 0 || t >= 1)
+                continue;
+            float sz = s->size * (0.02f + 0.07f * sqrtf(t)) * (j ? 0.7f : 1.0f);   /* fine and small */
+            uint32_t a = (uint32_t)((1.0f - t) * (j ? 90.0f : 140.0f));
+            gbh_map_sprite(ring, s->x, s->y, s->z, sz, sz, 0, a << 24 | 0xDCD4CCu, 0);   /* unlit: the dark roofs hid it */
+        }
         g_splash[k++] = *s;
     }
     g_nsplash = k;

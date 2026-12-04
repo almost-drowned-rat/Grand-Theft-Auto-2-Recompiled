@@ -2361,6 +2361,41 @@ int gbh_view_rect(float z, float r[4])
     return 1;
 }
 
+/* a picture lying on the map (fog patches, cloud shadows, puddle rings): centre x, y at height z, w x h blocks, turned
+ * by rot; tex from gbh_port_atlas_create; rgba (RGBA bytes) modulates it. lit 1: the world's light falls on it (the
+ * ambient of the time of day, the lamps) as on a puff, 0: its colour as it is (a shadow) */
+void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, float rot, uint32_t rgba, int lit)
+{
+    wr_vk_texture *t = tex;
+    if (g_mod_r || !t || g_fit_ok <= 0 || !pipes_init())
+        return;
+    gvert c;
+    memset(&c, 0, sizeof c);
+    if (!map_to_screen(x, y, z, &c))
+        return;
+    const float cu[4] = { -1, 1, 1, -1 }, cv[4] = { -1, -1, 1, 1 }, u[4] = { 0, 1, 1, 0 }, v[4] = { 0, 0, 1, 1 };
+    float cs = cosf(rot), sn = sinf(rot), hw = w * 0.5f, hh = h * 0.5f;
+    gvert q[4];
+    float wp[4][3];
+    for (int i = 0; i < 4; i++) {
+        float mx = x + cu[i] * hw * cs - cv[i] * hh * sn, my = y + cu[i] * hw * sn + cv[i] * hh * cs;
+        memset(&q[i], 0, sizeof q[i]);
+        if (!map_to_screen(mx, my, z, &q[i]))
+            return;
+        q[i].u = u[i];
+        q[i].v = v[i];
+        q[i].rgba = rgba;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+        wp[i][0] = mx;
+        wp[i][1] = my;
+        wp[i][2] = z;
+    }
+    if (lit)
+        light_quad(q, wp, rgba);
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(t->set, BLEND_ALPHA, gv, 6);
+}
+
 /* the game screen against 640 pixels wide (line widths that look the same at every resolution) */
 float gbh_screen_scale(void) { return g_gfx.w ? (float)g_gfx.w / 640.0f : 1.0f; }
 
