@@ -74,14 +74,15 @@ enum { SND_UP = 1, SND_DOWN = 2, SND_VALUE = 3, SND_SELECT = 5, SND_BACK = 6 };
 enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, VP_EXIT, VP_PAUSE, VP_QUIT, VP_RESTART,
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
        VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA,
-       VP_MODS, VP_MOD, VP_MODRESTART, VP_COUNT };
+       VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_COUNT };
 enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
        L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */,
        L_MODENT /* MODS: a mod (arg = its index), opens its page */, L_MODON /* the mod's ON / OFF (code mods) */,
-       L_MODOPT /* a line of the mod's own (arg = mod << 8 | option) */ };
+       L_MODOPT /* a line of the mod's own (arg = mod << 8 | option) */,
+       L_SLOTSAVE /* SAVE GAME > a manual slot (arg 1..10) */, L_SLOTLOAD /* LOAD GAME > a slot (arg 0 = AUTOSAVE) */ };
 enum { ACT_UNLOCK_AREAS = 1, ACT_RESTART_NOW, ACT_RESTART_LATER, ACT_EXIT_NO, ACT_EXIT_YES, ACT_RESUME, ACT_QUIT_YES,
-       ACT_RESTART_YES, ACT_NO, ACT_QUITPROG_YES, ACT_TEST_PICTURE, ACT_DEBUG_SINK, ACT_DEBUG_BACK };
+       ACT_RESTART_YES, ACT_NO, ACT_QUITPROG_YES, ACT_TEST_PICTURE, ACT_DEBUG_SINK, ACT_DEBUG_BACK, ACT_OVERWRITE_YES };
 enum { VOL_MUSIC, VOL_SFX };
 enum { HOST_FRONTEND, HOST_PAUSE };
 static int g_host = HOST_FRONTEND;   /* where the menu is drawn: the frontend's page 12 or the pause menu */
@@ -265,6 +266,22 @@ static const mline l_map[] = { { "BACK", L_BACK, 0 } };
 static const mline l_quitprog[] = { { "NO", L_ACTION, ACT_NO }, { "YES", L_ACTION, ACT_QUITPROG_YES } };
 static const mline l_quit[] = { { "NO", L_ACTION, ACT_NO }, { "YES", L_ACTION, ACT_QUIT_YES } };
 static const mline l_restart[] = { { "NO", L_ACTION, ACT_NO }, { "YES", L_ACTION, ACT_RESTART_YES } };
+/* save slots (maintainer 2026-12-04): SAVE GAME opens SLOT 1-10 (a used one asks OVERWRITE?), LOAD GAME in the main
+ * menu AUTOSAVE + SLOT 1-10, each loadable on its own; the values say EMPTY or the district and when */
+static const mline l_saveslots[] = {
+    { "SAVE 1", L_SLOTSAVE, 1 }, { "SAVE 2", L_SLOTSAVE, 2 }, { "SAVE 3", L_SLOTSAVE, 3 }, { "SAVE 4", L_SLOTSAVE, 4 },
+    { "SAVE 5", L_SLOTSAVE, 5 }, { "SAVE 6", L_SLOTSAVE, 6 }, { "SAVE 7", L_SLOTSAVE, 7 }, { "SAVE 8", L_SLOTSAVE, 8 },
+    { "SAVE 9", L_SLOTSAVE, 9 }, { "SAVE 10", L_SLOTSAVE, 10 },
+};
+static const mline l_overwrite[] = { { "NO", L_ACTION, ACT_NO }, { "YES", L_ACTION, ACT_OVERWRITE_YES } };
+static const mline l_loadslots[] = {
+    { "AUTOSAVE", L_SLOTLOAD, 0 },
+    { "SAVE 1", L_SLOTLOAD, 1 }, { "SAVE 2", L_SLOTLOAD, 2 }, { "SAVE 3", L_SLOTLOAD, 3 }, { "SAVE 4", L_SLOTLOAD, 4 },
+    { "SAVE 5", L_SLOTLOAD, 5 }, { "SAVE 6", L_SLOTLOAD, 6 }, { "SAVE 7", L_SLOTLOAD, 7 }, { "SAVE 8", L_SLOTLOAD, 8 },
+    { "SAVE 9", L_SLOTLOAD, 9 }, { "SAVE 10", L_SLOTLOAD, 10 },
+};
+static int g_slot_pick;   /* OVERWRITE?: the slot asked about */
+static int g_main_n = 3;   /* the main menu's lines (4 with LOAD GAME): EXIT GAME is the last */
 
 static mpage g_pages[VP_COUNT] = {
     [VP_ROOT]    = { "RECOMP OPTIONS", -1, l_root, (int)(sizeof l_root / sizeof l_root[0]) },
@@ -298,6 +315,9 @@ static mpage g_pages[VP_COUNT] = {
     [VP_MODS]    = { "MODS", VP_ROOT, l_mods, 0 },
     [VP_MOD]     = { g_mod_title, VP_MODS, l_mod, 0 },
     [VP_MODRESTART] = { "RESTART?", VP_MODS, l_lang_restart, 2 },   /* a mod switched: RESTART NOW / LATER */
+    [VP_SAVESLOTS] = { "SAVE GAME", VP_PAUSE, l_saveslots, GTA2_SAVE_SLOTS },
+    [VP_OVERWRITE] = { "OVERWRITE?", VP_SAVESLOTS, l_overwrite, 2 },
+    [VP_LOADSLOTS] = { "LOAD GAME", -1, l_loadslots, GTA2_SAVE_SLOTS + 1 },
 };
 
 /* ---- state --------------------------------------------------------------------------------- */
@@ -414,7 +434,7 @@ static void upper_text(const char *s, char *out, size_t cap)
 static int g_dn_edit;   /* 0 = not editing, 1 = minutes, 2 = seconds (the current line) */
 static int dn_custom_line(const mline *l)
 {
-    return l->kind == L_OPT && l->arg >= OPT_DAY_SECS && l->arg <= OPT_SUNRISE_SECS && opt_get(OPT_DAY_PRESET) == 3;
+    return l->kind == L_OPT && l->arg >= OPT_DAY_SECS && l->arg <= OPT_SUNRISE_SECS && opt_get(OPT_DAY_PRESET) == DPRESET_CUSTOM;
 }
 /* the page's hint: how long a whole day lasts (the four lengths added up); CUSTOM also how the lengths work */
 static void dn_hint(const char **h0, const char **h1, const char **h2)
@@ -430,13 +450,13 @@ static void dn_hint(const char **h0, const char **h1, const char **h2)
         snprintf(b, sizeof b, "ONE PHASE FOR GOOD");
     else if (!secs)
         snprintf(b, sizeof b, "ALWAYS DAY");
-    else if (opt_get(OPT_DAY_PRESET) == 3)
+    else if (opt_get(OPT_DAY_PRESET) == DPRESET_CUSTOM)
         snprintf(b, sizeof b, "A DAY LASTS %d MIN %d S", secs / 60, secs % 60);
     else
         snprintf(b, sizeof b, "A DAY LASTS %d MINUTES", (secs + 30) / 60);
     *h0 = b;
     *h1 = *h2 = NULL;
-    if (opt_get(OPT_DAY_PRESET) == 3) {
+    if (opt_get(OPT_DAY_PRESET) == DPRESET_CUSTOM) {
         *h1 = g_dn_edit == 2 ? "OK WHEN DONE" : g_dn_edit ? "OK FOR SECONDS" : "OK SETS MIN AND S";
         *h2 = "0 KEEPS THAT PHASE";
     }
@@ -516,6 +536,8 @@ static void line_value(const mline *l, char *v, size_t cap)
         break;
     case L_MODON: snprintf(v, cap, "%s", gta2_mods_on(l->arg) ? "ON" : "OFF"); break;
     case L_MODOPT: snprintf(v, cap, "%s", gta2_mods_opt_choice(l->arg >> 8, l->arg & 0xFF)); break;
+    case L_SLOTSAVE:
+    case L_SLOTLOAD: gta2_saveany_slot_info(l->arg, v, cap); break;
     case L_SAVE: {   /* why a save is refused now (empty = allowed) */
         const char *why = gta2_saveany_refusal();
         snprintf(v, cap, "%s", why ? why : "");
@@ -780,7 +802,7 @@ void gta2_menu_frontend_built(uint32_t f)
      * when this profile has a save-anywhere save: items 1, 2 move down, the new item 1 is PLAY's copy with its own
      * text and the do-nothing action 0x10C (Enter on it is taken in gta2_menu_input). Page 0: u16 count at fe+0x122,
      * item i at fe+0x126 + i*0x82 (+4 y, +6 text, +0x80 action), cursor markers at fe+0xCAC + 6*i (x, y, visible). */
-    if (wr_rd16(f + 0x122) == 3 && !wr_rd32(0x00673E2Cu) && opt_get(OPT_SAVE_ANYWHERE) && gta2_saveany_exists()) {
+    if (wr_rd16(f + 0x122) == 3 && !wr_rd32(0x00673E2Cu) && opt_get(OPT_SAVE_ANYWHERE) && gta2_saveany_any()) {
         uint32_t it = f + 0x126, mk = f + 0xCAC;
         memmove(wr_ptr(it + 3 * 0x82), wr_ptr(it + 2 * 0x82), 0x82);
         memmove(wr_ptr(it + 2 * 0x82), wr_ptr(it + 1 * 0x82), 0x82);
@@ -796,6 +818,8 @@ void gta2_menu_frontend_built(uint32_t f)
         }
         wr_wr16(f + 0x122, 4);
     }
+    if (wr_rd16(f + 0x122) == 3 || wr_rd16(f + 0x122) == 4)
+        g_main_n = wr_rd16(f + 0x122);
     prepare_page(f);
 }
 
@@ -913,7 +937,7 @@ static void go_back(X86Ctx *ctx, uint32_t f)
     if (parent < 0) {   /* leave to the main menu, cursor on the line that led here */
         uint32_t a = 0;
         call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
-        g_post_cursor = g_vp == VP_EXIT ? 2 : 1;   /* set after the game's input step */
+        g_post_cursor = g_vp == VP_EXIT ? g_main_n - 1 : 1;   /* set after the game's input step (LOAD GAME: 1) */
         return;
     }
     g_vp = parent;
@@ -1204,11 +1228,30 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
             wr_wr32(FE_SOUND, SND_SELECT);
         } else if (l->kind == L_ACTION && l->arg == ACT_RESUME) {
             pause_close(ctx, 1);
-        } else if (l->kind == L_SAVE) {   /* SAVE GAME: saved -> back into the game, the HUD says "saved" */
-            if (gta2_saveany_save(ctx))
+        } else if (l->kind == L_SAVE) {   /* SAVE GAME: the slot page; refused: the reason is on the line */
+            if (gta2_saveany_refusal()) {
+                wr_wr32(FE_SOUND, SND_BACK);
+            } else {
+                open_vpage(VP_SAVESLOTS);
+                wr_wr32(FE_SOUND, SND_SELECT);
+            }
+        } else if (l->kind == L_SLOTSAVE || (l->kind == L_ACTION && l->arg == ACT_OVERWRITE_YES)) {
+            int s = l->kind == L_SLOTSAVE ? l->arg : g_slot_pick;
+            if (l->kind == L_SLOTSAVE && gta2_saveany_slot_used(s)) {   /* a used slot: OVERWRITE? (NO first) */
+                g_slot_pick = s;
+                open_vpage(VP_OVERWRITE);
+                g_cur = 0;
+                wr_wr32(FE_SOUND, SND_SELECT);
+            } else if (gta2_saveany_save(ctx, s)) {   /* saved -> back into the game, the HUD says "saved" */
                 pause_close(ctx, 1);
+            } else {
+                wr_wr32(FE_SOUND, SND_BACK);
+            }
+        } else if (l->kind == L_SLOTLOAD) {   /* an empty slot does nothing */
+            if (gta2_saveany_load(ctx, f, l->arg))
+                wr_wr32(FE_SOUND, SND_SELECT);
             else
-                wr_wr32(FE_SOUND, SND_BACK);   /* refused: the reason is on the line */
+                wr_wr32(FE_SOUND, SND_BACK);
         } else if (l->kind == L_ACTION && l->arg == ACT_NO) {
             go_back(ctx, f);
         } else if (l->kind == L_ACTION && (l->arg == ACT_QUIT_YES || l->arg == ACT_RESTART_YES)) {
@@ -1277,13 +1320,34 @@ int gta2_menu_input(X86Ctx *ctx)
             wr_log("menu: page %u edges %08X %08X", page, wr_rd32(f + FE_EDGE), wr_rd32(f + FE_EDGE + 4));
     }
     uint16_t n0 = page == 0 ? wr_rd16(f + 0x122) : 0;
-    if (n0 == 4 && wr_rd8(f + FE_EDGE + 4) && wr_rd16(f + FE_PAGES + 0xBC6) == 1) {   /* Enter on LOAD GAME */
+    if (n0 == 4 && wr_rd8(f + FE_EDGE + 4) && wr_rd16(f + FE_PAGES + 0xBC6) == 1) {   /* Enter on LOAD GAME: the slots */
         wr_wr8(f + FE_EDGE + 4, 0);
-        if (gta2_saveany_load(ctx, f))
-            wr_wr32(FE_SOUND, SND_SELECT);
-        else
-            wr_wr32(FE_SOUND, SND_BACK);
+        uint32_t a = PORT_PAGE;
+        call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
+        lang_init();
+        g_vp = VP_LOADSLOTS;
+        g_cur = g_top = 0;
+        for (int s = 0; s <= GTA2_SAVE_SLOTS; s++)   /* the cursor on the first used slot */
+            if (gta2_saveany_slot_used(s)) {
+                g_cur = s;
+                break;
+            }
+        g_last_page = PORT_PAGE;
+        wr_wr32(FE_SOUND, SND_SELECT);
         return 1;
+    }
+    if (page == 1 && wr_rd8(f + FE_EDGE + 4)) {   /* PLAY page: Enter on RESUME SAVED STATUS (action 0x104) */
+        uint32_t pg1 = f + FE_PAGES + PAGE_SIZE;
+        uint16_t cur = wr_rd16(pg1 + 0xBC6);
+        int s = cur < wr_rd16(pg1) && wr_rd16(pg1 + 4 + cur * 0x82u + 0x80) == 0x104 ? gta2_saveany_newest() : -1;
+        if (getenv("WR_MENU_LOG"))
+            wr_log("menu: play page enter, line %u of %u, action %04X, newest slot %d", cur, wr_rd16(pg1),
+                   cur < 16 ? wr_rd16(pg1 + 4 + cur * 0x82u + 0x80) : 0, s);
+        if (s >= 0) {   /* a slot is newer than the church save: that one (the newest save, whatever made it) */
+            wr_wr8(f + FE_EDGE + 4, 0);
+            wr_wr32(FE_SOUND, gta2_saveany_load(ctx, f, s) ? SND_SELECT : SND_BACK);
+            return 1;
+        }
     }
     if (n0 == 3 || n0 == 4) {   /* main menu: Esc, or Enter on EXIT GAME (the last line; 4 with LOAD GAME) */
         int esc0 = wr_rd8(f + FE_EDGE + 5);

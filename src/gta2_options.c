@@ -97,8 +97,10 @@ static const char *const l_shape[] = { "SQUARE", "ROUND" };
 static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
 static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
-static const char *const v_dpreset[] = { "1", "2", "3", "custom" };   /* DAY / NIGHT > PRESET */
-static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "CUSTOM" };
+/* DAY / NIGHT > PRESET; PRESET 4 = a 12-minute day (issue #21, maintainer 2026-12-04); the file keeps the value
+ * strings, so CUSTOM moving from index 3 to 4 changes no saved setting */
+static const char *const v_dpreset[] = { "1", "2", "3", "4", "custom" };
+static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
 /* A phase's length (maintainer 2026-11-28): the choice index is OFF (0: the phase is skipped), then 0 (1: the cycle stays
  * in this phase for good), then 1 .. DN_SECS_MAX seconds (index = seconds + 1). Stored in settings.ini as off / 0 / <s>
@@ -148,14 +150,15 @@ static void apply_steer_value(int c)   /* a number was changed by hand: the pres
 }
 
 /* DAY / NIGHT presets (maintainer 2026-11-28): the DAY LENGTHs of before, 24 / 48 / 96 minutes a day, in the cycle's
- * proportions DAY 9 : SUNSET 4 : NIGHT 7.5 : SUNRISE 3.5 (the hours of gta2_daynight.c) */
-static const int k_dpreset[3][4] = { { 540, 240, 450, 210 }, { 1080, 480, 900, 420 }, { 2160, 960, 1800, 840 } };
+ * proportions DAY 9 : SUNSET 4 : NIGHT 7.5 : SUNRISE 3.5 (the hours of gta2_daynight.c); PRESET 4 = 12 minutes */
+static const int k_dpreset[DPRESET_CUSTOM][4] = { { 540, 240, 450, 210 }, { 1080, 480, 900, 420 },
+                                                  { 2160, 960, 1800, 840 }, { 270, 120, 225, 105 } };
 static int g_day_busy;
 /* the 0 rule's state (apply_day_secs): the lengths kept while a phase is 0, and which phase that is */
 static int g_dn_kept[4], g_dn_have_kept = 0, g_dn_zero = -1;
 static void apply_day_preset(int c)
 {
-    if (c < 0 || c > 2)
+    if (c < 0 || c >= DPRESET_CUSTOM)
         return;   /* CUSTOM: the lengths stay */
     g_day_busy = 1;
     g_dn_have_kept = 0;
@@ -211,8 +214,8 @@ static void apply_day_secs(int c)
         }
     }
     g_day_busy = 0;
-    int p = 3;
-    for (int k = 0; k < 3 && p == 3; k++) {
+    int p = DPRESET_CUSTOM;
+    for (int k = 0; k < DPRESET_CUSTOM && p == DPRESET_CUSTOM; k++) {
         int same = 1;
         for (int i = 0; i < 4; i++)
             same &= opt_get(OPT_DAY_SECS + i) == DN_IDX(k_dpreset[k][i]);
@@ -309,7 +312,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
-    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", 4, v_dpreset, l_dpreset, 0, apply_day_preset },
+    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 0, apply_day_preset },
     /* numeric (values NULL): the choice is the number of seconds, shown M:SS */
     [OPT_DAY_SECS]       = { "DAY", "day_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(540), apply_day_secs },
     [OPT_SUNSET_SECS]    = { "SUNSET", "sunset_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(240), apply_day_secs },
@@ -409,7 +412,7 @@ void opt_load_all(void)
             g_val[OPT_DAY_SECS + i] = n <= 0 ? DN_OFF : DN_IDX(n > DN_SECS_MAX ? DN_SECS_MAX : (int)n);
         }
     }
-    if (g_val[OPT_DAY_PRESET] < 3)
+    if (g_val[OPT_DAY_PRESET] < DPRESET_CUSTOM)
         for (int i = 0; i < 4; i++)
             g_val[OPT_DAY_SECS + i] = DN_IDX(k_dpreset[g_val[OPT_DAY_PRESET]][i]);
     g_dn_zero = -1;   /* a 0 read from the file: the others OFF, as the menu would have left them */
@@ -450,7 +453,7 @@ const char *opt_choice_label(int id, int c)
         char *b = buf[k++ & 3];
         if (is_dn(id) && c == DN_OFF)
             return "OFF";
-        if (is_dn(id) && g_val[OPT_DAY_PRESET] == 3)   /* CUSTOM: minutes and seconds, 0 = that phase for good */
+        if (is_dn(id) && g_val[OPT_DAY_PRESET] == DPRESET_CUSTOM)   /* CUSTOM: minutes and seconds, 0 = that phase for good */
             snprintf(b, 16, "%d MIN %d S", (c - 1) / 60, (c - 1) % 60);
         else {   /* PRESET 1 / 2 / 3: M:SS as before (maintainer 2026-11-28) */
             int secs = is_dn(id) ? c - 1 : c;

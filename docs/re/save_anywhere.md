@@ -56,3 +56,16 @@ the main-menu line LOAD GAME in `src/gta2_menu.c`, the slot-name wrapper `sub_00
 - LOAD GAME (main menu, under PLAY, only when the profile's anyslot file exists): the game's load path with
   `sub_004528A0` answering `player\anyslotN.svg`, then "start the game". Once the player exists, +0x300 is set back
   to "" so a church save writes `plyslotN` again; a death still goes back to the church save (maintainer).
+
+## Slots and autosave (maintainer 2026-12-04)
+
+- SAVE GAME opens a page SAVE 1..10 (`player\anyslotN_S.svg`, value = district + date or EMPTY); a used slot asks
+  OVERWRITE? first. The old single `anyslotN.svg` becomes SAVE 1 once (renamed).
+- AUTOSAVE (`player\autoslotN.svg`): the church refuses saves on a job, so near a phone (object models 0xB0..0xB5
+  within 2.5 blocks, no job, no refusal but WANTED) a candidate `autopendN.svg` is written (again after moving away
+  or 20 s); when the job flag (script+0x344 -> a script variable, set by `sub_004759E0`) goes 0 -> set and the
+  candidate is under 120 s old, it becomes the autosave = the state just before the mission.
+- LOAD GAME (main menu, shown when any slot is used): AUTOSAVE on top, then SAVE 1..10; each loads through the
+  game's path with `sub_004528A0` answering that slot's name.
+- RESUME SAVED STATUS (PLAY page, action 0x104): the newest of the church save, AUTOSAVE and SAVE 1..10 by file time;
+  a slot newer than the church save loads through the same slot path, else the game's own resume.

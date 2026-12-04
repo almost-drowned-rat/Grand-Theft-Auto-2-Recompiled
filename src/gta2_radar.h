@@ -20,6 +20,8 @@ const char *gta2_radar_legend(X86Ctx *ctx, int n, float x, float y, float d);
 /* NAVIGATION ARROWS: before the game draws its arrows (mgr = HUD+0x1F18). Returns 0xFFFFFFFF = draw none,
  * else a mask of arrows made invisible for this one draw; restore puts their visible byte back. */
 uint32_t gta2_radar_arrows_hide(uint32_t mgr);
+/* AUTOSAVE (gta2_saveany.c): 1 when a gang phone object is within r blocks of (x, y) */
+int      gta2_radar_phone_near(float x, float y, float r);
 void     gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden);
 
 #endif

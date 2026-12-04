@@ -257,6 +257,23 @@ static int g_kf_model = -1;   /* -1 = not read yet */
 
 static float q14(uint32_t v) { return (float)(int32_t)v / 16384.0f; }
 
+int gta2_radar_phone_near(float x, float y, float r)
+{
+    uint32_t pool = wr_rd32(OBJ_POOL_PTR);
+    if (!pool || !wr_mem_valid(pool, 8 + OBJ_N * OBJ_SIZE))
+        return 0;
+    for (int k = 0; k < OBJ_N; k++) {
+        uint32_t o = pool + 8 + (uint32_t)k * OBJ_SIZE, spr = wr_rd32(o + 4);
+        int m = (int)wr_rd32(o + 0x18);
+        if (!spr || m < M_PHONE_RED0 || m > M_PHONE_GREEN1 || !wr_mem_valid(spr, 0x20))
+            continue;
+        float dx = q14(wr_rd32(spr + 0x14)) - x, dy = q14(wr_rd32(spr + 0x18)) - y;
+        if (dx * dx + dy * dy <= r * r)
+            return 1;
+    }
+    return 0;
+}
+
 /* a car that is destroyed or going: damage s16 car+0x74 at its cap 32000 (blown up - the game's own test,
  * mission script 0x0047B834, police 0x004B139F) or car+0x88 5/6 (taken off the lists); docs/re/minimap.md 9.1b.
  * A wreck keeps its model. */

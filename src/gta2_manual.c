@@ -994,13 +994,12 @@ static uint32_t daylight_mask_begin(uint32_t spr, uint32_t *saved)
 extern void sub_004528A0_gen(RECOMP_PARAMS);
 void sub_004528A0(RECOMP_PARAMS)
 {
-    if (!gta2_saveany_redirect()) {
+    uint32_t sp = ctx->r_esp, out = MEM32(sp + 8);
+    char p[48];
+    if (!gta2_saveany_redirect(MEM32(sp + 4) & 0xFF, p, sizeof p)) {   /* the chosen slot (autosave or 1..10) */
         sub_004528A0_gen(ctx, base);
         return;
     }
-    uint32_t sp = ctx->r_esp, out = MEM32(sp + 8);
-    char p[40];
-    snprintf(p, sizeof p, "player\\anyslot%u.svg", MEM32(sp + 4) & 0xFF);
     if (out && wr_mem_valid(out, (uint32_t)strlen(p) + 1))
         memcpy(wr_ptr(out), p, strlen(p) + 1);
     ctx->r_esp = sp + 12;   /* the original is not called (the name is ours); ret 8: return address + both args */
