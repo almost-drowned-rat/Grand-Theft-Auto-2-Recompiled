@@ -2396,6 +2396,9 @@ void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, floa
     emit(t->set, BLEND_ALPHA, gv, 6);
 }
 
+/* how dark the world is this frame: 0 full daylight .. 1 night (WEATHER fits its veil and splashes to it) */
+float gbh_world_dark(void) { return g_dark; }
+
 /* the game screen against 640 pixels wide (line widths that look the same at every resolution) */
 float gbh_screen_scale(void) { return g_gfx.w ? (float)g_gfx.w / 640.0f : 1.0f; }
 
@@ -2976,8 +2979,15 @@ WR_HANDLER(gbh_SetAmbient)
                 g_dn = 1;
                 g_dn_amb[0] = g_dn_amb[1] = g_dn_amb[2] = g_ambient;
             }
+            /* (maintainer 2026-12-04: at night with rain one could hardly see anything) clouds take daylight: the
+             * darkening fades out toward night (the last frame's darkness), the lamps keep the night as it was */
+            float lum0 = (g_dn_amb[0] + g_dn_amb[1] + g_dn_amb[2]) / 3.0f;   /* before the weather: no feedback */
+            if (g_sun > 0)
+                lum0 /= 1.0f - 0.40f * g_sun;
+            float dk0 = (230.0f - lum0) / 150.0f, day = 1.0f - (dk0 < 0 ? 0 : dk0 > 1 ? 1 : dk0);
             for (int c = 0; c < 3; c++) {
-                float v = g_dn_amb[c] * wk[c];
+                float k = wk[c] < 1.0f ? 1.0f - (1.0f - wk[c]) * day : wk[c];
+                float v = g_dn_amb[c] * k;
                 g_dn_amb[c] = v > 255.0f ? 255.0f : v;
             }
             g_sun *= ws;

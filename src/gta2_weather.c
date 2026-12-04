@@ -43,6 +43,7 @@ void gbh_screen_veil(float a_mid, float a_edge, uint32_t rgb);
 float gbh_screen_scale(void);
 void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, float rot, uint32_t rgba, int lit);
 void *gbh_port_atlas_create(const uint32_t *rgba, uint32_t w, uint32_t h);
+float gbh_world_dark(void);
 
 static const char *const k_name[WEATHER_KINDS] = { "CLEAR", "OVERCAST", "FOG", "SHOWERS", "RAIN", "STORM" };
 
@@ -274,7 +275,7 @@ static double play_dt(void)
 /* ---- rain ----------------------------------------------------------------------------------------------------- */
 #define MAX_DROPS 20800   /* the fine drops: doubled, then four times that (maintainer 2026-12-04) */
 #define MAX_SPLASH 8000
-typedef struct { float x, y, z, ground, speed, len; uint32_t col; } drop;
+typedef struct { float x, y, z, ground, speed, len; uint32_t col; uint8_t streak; } drop;
 typedef struct { float x, y, z, age, size; uint8_t rings; } splash;
 static drop g_drop[MAX_DROPS];
 static int g_ndrop;
@@ -323,6 +324,8 @@ static void drop_new(drop *d, const float r[4], float player_z, int anywhere_hig
     d->len = 0.6f + 0.8f * rnd01();
     float b = rnd01();   /* RGBA (R low byte), alpha = how much it shows */
     d->col = b < 0.22f ? 0xD0F0ECE8u : b < 0.6f ? 0x96D8CCC0u : 0x6CC0B0A0u;
+    /* (maintainer 2026-12-04) mixed: one streak (the port's own first look) to two teardrops */
+    d->streak = rnd01() < 1.0f / 3.0f;
 }
 
 /* (maintainer 2026-12-04: "rain is drop-shaped, but everything very fine and small") a drop: a round head at the bottom
@@ -374,7 +377,12 @@ static void *ring_tex(void)
 static void rain_draw(double dt, float player_z)
 {
     float r[4];
-    if (!gbh_view_rect(player_z, r))
+    /* (maintainer 2026-12-04: empty corners) lower ground lies farther from the camera and fills more of the screen:
+     * the drops' area is the screen's at the lowest ground there can be (a few blocks under the player) */
+    float low = player_z - 3.0f;
+    if (low < 0.0f)
+        low = 0.0f;
+    if (!gbh_view_rect(low, r) && !gbh_view_rect(player_z, r))
         return;
     float ticks = (float)(dt * 30.0);
     /* the slant: x by the wind (gusts sway it slowly), y = up the screen (smaller map y) */
@@ -416,19 +424,34 @@ static void rain_draw(double dt, float player_z)
         /* the streak: the drop now and a moment ago (higher up the slant), about 2 ticks of fall */
         /* the drop: its head where it is now, its tail up the slant, small and fine */
         float h = d->z + 0.05f * d->len, sl = sqrtf(sx * sx + sy * sy);
-        if (dtex)
+        if (d->streak) {   /* a steep thin streak ending on its spot, added (as b869770) */
+            float h0 = d->z, h1 = d->z + fall * 1.3f;
+            gbh_streak(d->x + sx * h0, d->y + sy * h0, d->ground, d->x + sx * h1, d->y + sy * h1, d->ground,
+                       1.1f * scale, col);
+        } else if (dtex)
             gbh_map_sprite(dtex, d->x + sx * h, d->y + sy * h, d->ground, 0.009f, 0.045f * d->len * sl / 0.30f, rot,
                            d->col, 0);
     }
-    (void)col;
-    (void)scale;
     /* the impact: a short bright spot (maintainer: better than spray lines), then a thin ring that spreads and fades -
      * now and then a second, smaller one behind it */
     void *ring = ring_tex();
+    static int first = -1;   /* dev GTA2_SPLASH_FIRST=1: the very first impact (a soft spot, 5 ticks) to compare */
+    if (first < 0)
+        first = getenv("GTA2_SPLASH_FIRST") != NULL;
     int k = 0;
     for (int i = 0; i < g_nsplash; i++) {
         splash *s = &g_splash[i];
         s->age += ticks;
+        if (first) {
+            if (s->age > 5.0f)
+                continue;
+            float f = 1.0f - s->age / 5.0f;
+            /* lit by the world: by night the spots went grey blots - fewer there (maintainer 2026-12-04) */
+            float na = 1.0f - 0.85f * gbh_world_dark();
+            gbh_puff(s->x, s->y, s->z, 0.06f + 0.04f * s->age, 0, (uint32_t)(f * 220.0f * na) << 24 | 0xF4F0ECu);
+            g_splash[k++] = *s;
+            continue;
+        }
         if (s->age > 14.0f)
             continue;
         if (s->age < 4.0f) {
@@ -472,8 +495,12 @@ void gta2_weather_draw(void)
         rain_draw(dt, pz);
     else
         g_ndrop = g_nsplash = 0;
-    if (g_now.fog_edge > 0.01f)   /* light grey (R A8 G AE B B4); the night's colour: later, tests run by day */
-        gbh_screen_veil(g_now.fog_mid, g_now.fog_edge, 0x00B4AEA8u);
+    if (g_now.fog_edge > 0.01f) {   /* the veil takes the time of day's brightness: light grey by day, dark blue-grey by night (maintainer
+         * 2026-12-04: a light veil over the night city looked like frosted glass) */
+        float b = 1.0f - 0.8f * gbh_world_dark();
+        uint32_t r = (uint32_t)(0xA8 * b), g = (uint32_t)(0xAE * b), bl = (uint32_t)(0xB4 * (0.15f + 0.85f * b));
+        gbh_screen_veil(g_now.fog_mid, g_now.fog_edge, r | g << 8 | bl << 16);   /* R low byte */
+    }
 }
 
 int gta2_weather_light(float k[3], float *sun)
