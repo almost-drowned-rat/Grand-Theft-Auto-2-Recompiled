@@ -111,6 +111,55 @@ static const uint32_t *tile_small(style *s, uint32_t t)
     return out;
 }
 
+/* WEATHER (gta2_weather.c): per column the height of its top lid (the highest block with a lid tile, + 1 = its top
+ * surface), so rain lands on roofs; 256 x 256, malloc'd, or NULL */
+uint8_t *gta2_radar_build_heights(const char *gmp_host)
+{
+    size_t gn = 0, dlen = 0;
+    unsigned char *gmp = read_all(gmp_host, &gn);
+    const unsigned char *dm = gmp ? chunk(gmp, gn, "GBMP", "DMAP", &dlen) : NULL;
+    uint8_t *h = NULL;
+    if (!dm || dlen < 65536 * 4 + 4)
+        goto out;
+    size_t o = 65536 * 4;
+    uint32_t ncw = rd32le(dm + o);
+    o += 4;
+    if (ncw > (dlen - o) / 4)
+        goto out;
+    const unsigned char *cols = dm + o;
+    o += (size_t)ncw * 4;
+    if (o + 4 > dlen)
+        goto out;
+    uint32_t nb = rd32le(dm + o);
+    o += 4;
+    if (nb > (dlen - o) / 12)
+        goto out;
+    const unsigned char *blocks = dm + o;
+    h = calloc(MAP_N * MAP_N, 1);
+    if (!h)
+        goto out;
+    for (int i = 0; i < MAP_N * MAP_N; i++) {
+        uint32_t c = rd32le(dm + 4 * (size_t)i);
+        if (c >= ncw)
+            continue;
+        uint32_t head = rd32le(cols + 4 * (size_t)c);
+        int height = (int)(head & 0xFF), off = (int)(head >> 8 & 0xFF);
+        for (int z = height - 1; z >= off; z--) {
+            uint32_t ci = c + 1 + (uint32_t)(z - off);
+            if (ci >= ncw)
+                break;
+            uint32_t bi = rd32le(cols + 4 * (size_t)ci);
+            if (bi < nb && (rd16le(blocks + (size_t)bi * 12 + 8) & 0x3FFu)) {
+                h[i] = (uint8_t)(z + 1);
+                break;
+            }
+        }
+    }
+out:
+    free(gmp);
+    return h;
+}
+
 uint32_t *gta2_radar_build_picture(const char *gmp_host, const char *sty_host, int px)
 {
     if (px < 1 || px > 16 || 64 % px)

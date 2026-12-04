@@ -15,6 +15,7 @@
 #include "gta2_render.h"
 #include "../gta2_options.h"
 #include "../gta2_daynight.h"
+#include "../gta2_weather.h"
 #include "../gta2_gameplay.h"
 #include "../mods/gta2_mods.h"   /* a renderer mod (RTX Remix) gets every call too: g_mod_r */
 
@@ -106,6 +107,8 @@ void gta2_carfire_draw(void);   /* gta2_carfire.c */
 void gta2_fx_draw(void);        /* gta2_fx.c */
 int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c */
 void gbh_haze(const float (*src)[5], int n);
+void gbh_screen_flash(float k);
+
 
 
 void gbh_daynight_world_end(void)
@@ -121,11 +124,15 @@ void gbh_daynight_world_end(void)
         }
         gta2_fx_draw();   /* embers over the smoke */
     }
+    /* WEATHER: rain and fog over the world, under the glow and the HUD (any LIGHTING: the fit is made in both) */
+    if (g_fit_frame == g_gfx.frames && fit_solve())
+        gta2_weather_draw();
     g_dn_end_frame = g_gfx.frames;
     /* ENHANCED LIGHTING: the world's glow, before the HUD (dev split screen: the right half only); a renderer mod
      * has its own */
     if (!g_mod_r && gbh_lighting_enhanced() && !getenv("GTA2_NOBLOOM"))
         gbh_bloom_world(g_split ? 0.5f : 0.0f, g_dark);
+    gbh_screen_flash(gta2_weather_flash());   /* the lightning over everything of the world */
     if (g_trace > 0 && (uint32_t)g_trace == (uint32_t)g_gfx.frames)
         wr_log("trace: DAY / NIGHT world end (HUD next)");
 }
@@ -2335,6 +2342,88 @@ void gbh_port_rect(float x, float y, float w, float h, uint32_t rgba)
     emit(g_white->set, BLEND_ALPHA, gv, 6);
 }
 
+/* ---- WEATHER (src/gta2_weather.c) ----
+ * The map rectangle the game screen shows at height z (x0, y0, x1, y1 in blocks), from this frame's fit; 0 = none */
+int gbh_view_rect(float z, float r[4])
+{
+    if (g_fit_frame != g_gfx.frames || !fit_solve() || !(fabs(g_az[0]) > 1e-9))
+        return 0;
+    double iv = (z - g_az[1]) / g_az[0];
+    if (!(iv > 1e-6))
+        return 0;
+    double sx[2] = { 0, g_gfx.w }, sy[2] = { 0, g_gfx.h };
+    for (int i = 0; i < 2; i++) {
+        r[0 + 2 * i] = (float)(g_ax[0] * sx[i] * iv + g_ax[1] * iv + g_ax[2]);
+        r[1 + 2 * i] = (float)(g_ay[0] * sy[i] * iv + g_ay[1] * iv + g_ay[2]);
+    }
+    if (r[0] > r[2]) { float t = r[0]; r[0] = r[2]; r[2] = t; }
+    if (r[1] > r[3]) { float t = r[1]; r[1] = r[3]; r[3] = t; }
+    return 1;
+}
+
+/* the game screen against 640 pixels wide (line widths that look the same at every resolution) */
+float gbh_screen_scale(void) { return g_gfx.w ? (float)g_gfx.w / 640.0f : 1.0f; }
+
+/* map point -> game screen point (x, y); 0 = behind the camera / no fit */
+int gbh_map_to_screen(float x, float y, float z, float *sx, float *sy)
+{
+    gvert o;
+    if (g_fit_ok <= 0 || !map_to_screen(x, y, z, &o))
+        return 0;
+    *sx = o.x;
+    *sy = o.y;
+    return 1;
+}
+
+/* a veil over the whole game screen, alpha a_mid in the middle rising to a_edge at the corners (smooth, a grid of
+ * quads with per-corner alpha); rgb: R in the low byte. The fog's depth for a camera that looks straight down. */
+void gbh_screen_veil(float a_mid, float a_edge, uint32_t rgb)
+{
+    if (g_mod_r) {
+        if (g_mod_r->port_rect && a_mid > 0)
+            g_mod_r->port_rect(0, 0, (float)g_gfx.w, (float)g_gfx.h, (rgb & 0xFFFFFFu) | (uint32_t)(a_mid * 255.0f) << 24);
+        return;
+    }
+    if (!pipes_init() || !g_gfx.w || !g_gfx.h)
+        return;
+    enum { GX = 8, GY = 6 };
+    gvert gv[GX * GY * 6];
+    int n = 0;
+    float cx = g_gfx.w * 0.5f, cy = g_gfx.h * 0.5f, rmax = sqrtf(cx * cx + cy * cy);
+    for (int j = 0; j < GY; j++)
+        for (int i = 0; i < GX; i++) {
+            gvert q[4];
+            const int di[4] = { 0, 1, 1, 0 }, dj[4] = { 0, 0, 1, 1 };
+            for (int k = 0; k < 4; k++) {
+                float x = (float)(i + di[k]) * g_gfx.w / GX, y = (float)(j + dj[k]) * g_gfx.h / GY;
+                float d = sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy)) / rmax;   /* 0 middle .. 1 corner */
+                float a = a_mid + (a_edge - a_mid) * d * d;
+                a = a < 0 ? 0 : a > 1 ? 1 : a;
+                memset(&q[k], 0, sizeof q[k]);
+                q[k].x = x;
+                q[k].y = y;
+                q[k].w = 1;
+                q[k].rgba = (rgb & 0xFFFFFFu) | (uint32_t)(a * 255.0f + 0.5f) << 24;
+            }
+            gv[n++] = q[0]; gv[n++] = q[1]; gv[n++] = q[2];
+            gv[n++] = q[0]; gv[n++] = q[2]; gv[n++] = q[3];
+        }
+    emit(g_white->set, BLEND_ALPHA, gv, (uint32_t)n);
+}
+
+/* the whole game screen brightened (ONE, ONE): the lightning's flash */
+void gbh_screen_flash(float k)
+{
+    if (k <= 0 || g_mod_r || !pipes_init())
+        return;
+    uint32_t c = (uint32_t)((k > 1 ? 1 : k) * 255.0f);
+    uint32_t rgba = 0xFF000000u | (c * 230 / 255) << 16 | (c * 235 / 255) << 8 | c;   /* a little blue-white */
+    float w = (float)g_gfx.w, h = (float)g_gfx.h;
+    gvert q[4] = { { 0, 0, 1, 0, 0, rgba }, { w, 0, 1, 0, 0, rgba }, { w, h, 1, 0, 0, rgba }, { 0, h, 1, 0, 0, rgba } };
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(g_white->set, BLEND_ADD, gv, 6);
+}
+
 /* ---- the port's glyphs (translations, src/gta2_text.c) ----
  * An RGBA atlas made once; each glyph is a quad of it, modulated by a colour, alpha blended (or
  * additive like the game's blend 2), in the same draw stream as the game's own text. */
@@ -2843,6 +2932,20 @@ WR_HANDLER(gbh_SetAmbient)
             const float sky[3] = { 1.0f - 0.07f * g_sun, 1.0f - 0.02f * g_sun, 1.0f + 0.06f * g_sun };
             for (int c = 0; c < 3; c++)
                 g_dn_amb[c] *= keep * sky[c];
+        }
+    }
+    if (g_dn_end_frame != g_gfx.frames) {   /* WEATHER: clouds take light and the sun, a lightning adds light */
+        float wk[3], ws;
+        if (gta2_weather_light(wk, &ws)) {
+            if (!g_dn) {   /* DAY / NIGHT off: the level's own ambient */
+                g_dn = 1;
+                g_dn_amb[0] = g_dn_amb[1] = g_dn_amb[2] = g_ambient;
+            }
+            for (int c = 0; c < 3; c++) {
+                float v = g_dn_amb[c] * wk[c];
+                g_dn_amb[c] = v > 255.0f ? 255.0f : v;
+            }
+            g_sun *= ws;
         }
     }
     if (g_dn_end_frame != g_gfx.frames) {

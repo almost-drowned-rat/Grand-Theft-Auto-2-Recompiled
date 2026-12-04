@@ -90,6 +90,11 @@ enum {
     OPT_TRACKS_LEN,        /* RANDOM / SHORT / MEDIUM / LONG: how far the tyres stay bloody */
     OPT_CAMERA_DISTANCE_CAR, /* as OPT_CAMERA_DISTANCE, in a car (issues #17, #18: on foot and in a car apart; no menu line) */
     OPT_PAUSE_BACK,        /* DARK / CLEAR / BORDER: the pause menu's background (maintainer 2026-12-03) */
+    /* ENHANCEMENTS > WEATHER (maintainer 2026-12-04, gta2_weather.c): on / off, how it is chosen, the kinds */
+    OPT_WEATHER,           /* OFF / ON */
+    OPT_WEATHER_MODE,      /* RANDOM (changes logically with the time) / ONE FOR ALL / BY TIME OF DAY */
+    OPT_WEATHER_FIXED,     /* ONE FOR ALL: a WEATHER_* kind */
+    OPT_WEATHER_DAY, OPT_WEATHER_SUNSET, OPT_WEATHER_NIGHT, OPT_WEATHER_SUNRISE,   /* BY TIME OF DAY: a kind each */
     OPT_COUNT
 };
 
@@ -109,7 +114,9 @@ int         opt_is_numeric(int id);           /* choice = a number (DAY / NIGHT'
  * (ON FOOT / IN A CAR / CAMERA, the MODERN functions, PROFILE 1-3) and walks as MOVEMENT says (CLASSIC / MODERN).
  *   SCHEME_SLOTS()      the buttons work by function (MODERN's fixed layout or CUSTOM's own)
  *   SCHEME_MODERNISH()  the modern walking: the stick walks where it points, the right stick aims */
-#define DPRESET_CUSTOM 4   /* DAY / NIGHT > PRESET: 0..3 = PRESET 1..4 (12 / 24 / 48 / 96 min), 4 = CUSTOM */
+enum { WEATHER_CLEAR, WEATHER_OVERCAST, WEATHER_FOG, WEATHER_SHOWERS, WEATHER_RAIN, WEATHER_STORM, WEATHER_KINDS };
+enum { WMODE_RANDOM, WMODE_FIXED, WMODE_DAYTIME };
+#define DPRESET_CUSTOM 4  /* DAY / NIGHT > PRESET: 0..3 = PRESET 1..4 (12 / 24 / 48 / 96 min), 4 = CUSTOM */
 enum { SCHEME_CLASSIC, SCHEME_MODERN, SCHEME_CUSTOM };
 #define SCHEME_IS(v) (opt_get(OPT_CONTROL_SCHEME) == (v))
 #define SCHEME_SLOTS() (SCHEME_IS(SCHEME_MODERN) || SCHEME_IS(SCHEME_CUSTOM))

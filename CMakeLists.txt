@@ -66,6 +66,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_radar.c
     src/gta2_radar_map.c
     src/gta2_daynight.c
+    src/gta2_weather.c
     src/gta2_lights.c
     src/gta2_bloodtracks.c
     src/gta2_carfire.c

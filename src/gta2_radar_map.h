@@ -10,6 +10,9 @@
  * Returns malloc'd RGBA (R in the low byte, opaque), 256*px pixels square, or NULL. */
 uint32_t *gta2_radar_build_picture(const char *gmp_host, const char *sty_host, int px);
 
+/* WEATHER: per column (y * 256 + x) the top lid's surface height in blocks (0 = none); malloc'd 65536 bytes or NULL */
+uint8_t *gta2_radar_build_heights(const char *gmp_host);
+
 /* OFFICIAL SYMBOLS: the .sty's code object sprites frames[0..n-1] (-1 = empty cell; | 0x10000 = turned a quarter anticlockwise; | 0x20000 = a user (HUD) sprite, not a code object), each fitted into a cell x cell
  * square of an atlas 8 cells wide, (n + 7) / 8 rows; malloc'd RGBA (R low, 0 = see-through), or NULL. */
 uint32_t *gta2_radar_build_sprites(const char *sty_host, const int *frames, int n, int cell);

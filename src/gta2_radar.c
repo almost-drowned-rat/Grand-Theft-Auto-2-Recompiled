@@ -51,6 +51,9 @@ static const char *watch_read(const char *rel)
     return g_prev_read_map ? g_prev_read_map(rel) : NULL;
 }
 
+/* the level's .gmp as the game named it ("" before a level is read); WEATHER reads its heights */
+const char *gta2_radar_level_gmp(void) { return g_gmp; }
+
 void gta2_radar_init(void)
 {
     if (g_wr_read_map == watch_read)

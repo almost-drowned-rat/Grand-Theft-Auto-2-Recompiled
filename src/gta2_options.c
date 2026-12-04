@@ -100,6 +100,11 @@ static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON M
 /* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
  * #21, the default for new players); a saved choice stays. Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
 static const char *const v_dpreset[] = { "12min", "24min", "48min", "96min", "custom" };
+/* ENHANCEMENTS > WEATHER (maintainer 2026-12-04) */
+static const char *const v_wkind[] = { "clear", "overcast", "fog", "showers", "rain", "storm" };
+static const char *const l_wkind[] = { "CLEAR", "OVERCAST", "FOG", "SHOWERS", "RAIN", "STORM" };
+static const char *const v_wmode[] = { "random", "fixed", "daytime" };
+static const char *const l_wmode[] = { "RANDOM", "ONE FOR ALL", "BY TIME OF DAY" };
 static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
 /* A phase's length (maintainer 2026-11-28): the choice index is OFF (0: the phase is skipped), then 0 (1: the cycle stays
@@ -312,6 +317,13 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
+    [OPT_WEATHER]        = { "WEATHER", "weather", 2, v_onoff, l_onoff, 0, apply_nothing },   /* WEATHER page */
+    [OPT_WEATHER_MODE]   = { "MODE", "weather_mode", 3, v_wmode, l_wmode, WMODE_RANDOM, apply_nothing },
+    [OPT_WEATHER_FIXED]  = { "ONE FOR ALL", "weather_fixed", WEATHER_KINDS, v_wkind, l_wkind, WEATHER_RAIN, apply_nothing },
+    [OPT_WEATHER_DAY]    = { "DAY", "weather_day", WEATHER_KINDS, v_wkind, l_wkind, WEATHER_CLEAR, apply_nothing },
+    [OPT_WEATHER_SUNSET] = { "SUNSET", "weather_sunset", WEATHER_KINDS, v_wkind, l_wkind, WEATHER_OVERCAST, apply_nothing },
+    [OPT_WEATHER_NIGHT]  = { "NIGHT", "weather_night", WEATHER_KINDS, v_wkind, l_wkind, WEATHER_RAIN, apply_nothing },
+    [OPT_WEATHER_SUNRISE] = { "SUNRISE", "weather_sunrise", WEATHER_KINDS, v_wkind, l_wkind, WEATHER_FOG, apply_nothing },
     [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 0, apply_day_preset },
     /* numeric (values NULL): the choice is the number of seconds, shown M:SS */
     [OPT_DAY_SECS]       = { "DAY", "day_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(540), apply_day_secs },

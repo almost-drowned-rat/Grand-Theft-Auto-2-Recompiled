@@ -30,6 +30,7 @@
 #include "gta2_padview.h"
 #include <math.h>
 #include "gta2_daynight.h"
+#include "gta2_weather.h"
 #include "gta2_mixtape.h"
 #include "gta2_radar.h"
 #include <ctype.h>
@@ -74,7 +75,7 @@ enum { SND_UP = 1, SND_DOWN = 2, SND_VALUE = 3, SND_SELECT = 5, SND_BACK = 6 };
 enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, VP_EXIT, VP_PAUSE, VP_QUIT, VP_RESTART,
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
        VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA,
-       VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_COUNT };
+       VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_WEATHER, VP_COUNT };
 enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
        L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */,
@@ -173,6 +174,13 @@ static const mline l_daynight[] = {
     { NULL, L_OPT, OPT_DAY_SECS }, { NULL, L_OPT, OPT_SUNSET_SECS }, { NULL, L_OPT, OPT_NIGHT_SECS },
     { NULL, L_OPT, OPT_SUNRISE_SECS },
 };
+/* ENHANCEMENTS > WEATHER (maintainer 2026-12-04, gta2_weather.c): on / off, MODE, the kind ONE FOR ALL, then one per
+ * time of day (BY TIME OF DAY); below, what the weather is now */
+static const mline l_weather[] = {
+    { NULL, L_OPT, OPT_WEATHER }, { NULL, L_OPT, OPT_WEATHER_MODE }, { NULL, L_OPT, OPT_WEATHER_FIXED },
+    { NULL, L_OPT, OPT_WEATHER_DAY }, { NULL, L_OPT, OPT_WEATHER_SUNSET }, { NULL, L_OPT, OPT_WEATHER_NIGHT },
+    { NULL, L_OPT, OPT_WEATHER_SUNRISE },
+};
 static const mline l_padview[] = { { "VIEW", L_PADVIEW, 0 } };
 
 static int g_pv_car;   /* CONTROLLER LAYOUT shows IN A CAR */
@@ -205,6 +213,7 @@ static const gta2_shader_item *g_browse_items;
 static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PAGE, VP_MINIMAP },
                                     { "SPRINT", L_PAGE, VP_SPRINTBAR },
                                     { "DAY / NIGHT", L_PAGE, VP_DAYNIGHT },
+                                    { "WEATHER", L_PAGE, VP_WEATHER },   /* maintainer 2026-12-04: own page */
                                     { "ANALOGUE", L_PAGE, VP_ANALOGUE },   /* PR #7: steering, pedals, walking */
                                     { "CAMERA", L_PAGE, VP_CAMERA },
                                     { "GORE", L_PAGE, VP_GORE },
@@ -318,6 +327,7 @@ static mpage g_pages[VP_COUNT] = {
     [VP_SAVESLOTS] = { "SAVE GAME", VP_PAUSE, l_saveslots, GTA2_SAVE_SLOTS },
     [VP_OVERWRITE] = { "OVERWRITE?", VP_SAVESLOTS, l_overwrite, 2 },
     [VP_LOADSLOTS] = { "LOAD GAME", -1, l_loadslots, GTA2_SAVE_SLOTS + 1 },
+    [VP_WEATHER] = { "WEATHER", VP_GAMEPLAY, l_weather, (int)(sizeof l_weather / sizeof l_weather[0]) },
 };
 
 /* ---- state --------------------------------------------------------------------------------- */
@@ -1549,6 +1559,8 @@ void gta2_menu_draw(X86Ctx *ctx)
         if (h2)
             put_text(ctx, h2, xl, Y_FIRST + 8 * Y_STEP, font, SCALE);
     }
+    if (g_vp == VP_WEATHER)
+        put_text(ctx, gta2_weather_now_text(), xl, Y_FIRST + 8 * Y_STEP, font, SCALE);
     if (g_vp == VP_LANG || g_vp == VP_MODRESTART)
     {   /* two lines: one is too wide for the 4:3 page */
         put_text(ctx, g_vp == VP_LANG ? "THE NEW LANGUAGE" : "THE MOD CHANGE", xl, Y_FIRST + 3 * Y_STEP, font, SCALE);
@@ -1976,6 +1988,8 @@ void gta2_pause_draw(X86Ctx *ctx)
         if (h2)
             put_text(ctx, h2, x0, y0 + 8 * 24, P_FONT, 0x4000);
     }
+    if (g_vp == VP_WEATHER)
+        put_text(ctx, gta2_weather_now_text(), x0, y0 + 8 * 24, P_FONT, 0x4000);
     if (g_vp == VP_PAUSE && gta2_saveany_refusal() == GTA2_SAVE_BLOCKED_AIR) {
         /* SAVE GAME says BLOCKED; why, under the lines - too wide for the value (maintainer 12-01, issue #16) */
         static const char *const why[2] = { "SAVING BLOCKED, BECAUSE", "IN NON PLAYABLE AREA" };
