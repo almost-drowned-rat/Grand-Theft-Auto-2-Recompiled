@@ -42,7 +42,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 |---|---|---|
 | 🔦 | **Enhanced lighting** | - every light of the game per pixel, on by default<br>- headlight pools and brake lights<br>- sirens that light up the street<br>- glowing neon signs and bloom<br>- fire and muzzle flash light<br>- burning cars with smoke, embers and heat haze<br>- shadows of pedestrians<br>- ORIGINAL brings back the 1999 look |
 | 🩸 | **Gore** | - blood on or off<br>- bodies that stay<br>- bigger and longer-lasting pools<br>- bloody tyre tracks from every car that runs someone over<br>- bloody drift marks out of the pool<br>- its own chance for NPC cars and your car, in 5 % steps |
-| 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play |
+| 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play<br>- your own waypoint, set on the map |
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
 | 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- CLASSIC, MODERN (gas and brake on the triggers) or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- keyboard only or keyboard + mouse |
@@ -110,8 +110,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 
 - **RECOMP OPTIONS** in the game's own options menu (no separate settings program):
   - **Rendering:** display mode (borderless / fullscreen / windowed), render resolution, texture filtering, frame
-    rate, aspect ratio 4:3 / 16:9 / 16:10 / 21:9 (real widescreen: you see more of the city, nothing is stretched;
-    menus stay 4:3)
+    rate, aspect ratio 4:3 / 16:9 / 16:10 / 21:9 / AUTO (your display's own shape) (real widescreen: you see more of
+    the city, nothing is stretched; menus stay 4:3)
   - **Frame rate:** 30 (original), 60 or 120 interpolated - the game logic keeps its original 30 ticks per second,
     the frames in between are drawn from it, so the game never runs faster
   - **Performance:** V-Sync, FPS counter, frame time, game speed
@@ -147,7 +147,9 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   them, police cars the HUD's wanted head; missions, churches, garages and police each on their own switch (all on
   by default). The pause menu's MAP page shows the whole district with a legend and the game's own progress list
   (score, each gang's jobs, missions, kill frenzies, tokens collected) - also straight from play with the OPEN MAP
-  button of your choice (CUSTOM MAPPING > GAME). The pause menu carries the game's red PAUSED badge; its background
+  button of your choice (CUSTOM MAPPING > GAME). On the MAP page you can set **your own waypoint**: move the cross,
+  A / Enter sets the marker (again removes it); it shows on the minimap, on its rim pointing the way when it is
+  outside, and goes when you get there. The pause menu carries the game's red PAUSED badge; its background
   is clear (default) or dark. The game's own navigation arrows
   sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off; the
   first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS)
@@ -193,7 +195,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   always; in ENHANCEMENTS, off by default, PUNCH (with the weapon put away) and CAMERA PAN (Select + right stick)
 - **Button combinations** in CUSTOM MAPPING: hold one button and press another (e.g. LB + A), so every function fits
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
-  alone for a moment
+  alone for a moment. One button may carry several functions; Square / X (Delete or Backspace on the keyboard)
+  takes a function off its buttons, Y (Home) brings back its default
 - **Sprint** (ENHANCEMENTS > SPRINT): a short sprint with a stamina bar, two presets, the bar's place of your choice
 
 </details>

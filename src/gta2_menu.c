@@ -1143,6 +1143,7 @@ static void key_repeat(const uint8_t held[4], int *up, int *down, int *left, int
 }
 
 /* One step of the port's menu (frontend page 12 or the pause menu). */
+static int g_clear_req;   /* Delete / Backspace / pad Square pressed this step (set by the two callers) */
 static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int down, int enter, int esc,
                       int defaults)
 {
@@ -1155,6 +1156,17 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
     }
     const mpage *pg = &g_pages[g_vp];
     const mline *l = &pg->l[g_cur];
+    /* Square / X (pad) or Delete / Backspace (keyboard) on a CUSTOM MAPPING line: on no button (maintainer 2026-12-05) */
+    if (g_clear_req) {
+        g_clear_req = 0;
+        if (g_cur >= 0 && g_cur < pg->n && l->kind == L_BIND) {
+            gta2_bind_clear(g_map_keyboard, l->arg);
+            if (g_map_keyboard)
+                wr_call_guest(ctx, FN_READ_CONTROLS, 0, NULL);
+            wr_wr32(FE_SOUND, SND_BACK);
+            return;
+        }
+    }
     if (g_dn_edit && !dn_custom_line(l))
         g_dn_edit = 0;
     if (g_dn_edit && (esc || enter || left || right)) {   /* DAY / NIGHT CUSTOM: entering minutes, then seconds */
@@ -1413,6 +1425,10 @@ int gta2_menu_input(X86Ctx *ctx)
     uint8_t home = wr_rd8(f + 8 + 0xC7) & 0x80;
     int defaults = home && !home_prev;
     home_prev = home;
+    static uint8_t del_prev;
+    uint8_t del = (wr_rd8(f + 8 + 0xD3) | wr_rd8(f + 8 + 0x0E)) & 0x80;   /* Delete / Backspace (pad Square) */
+    g_clear_req = del && !del_prev;
+    del_prev = del;
     menu_keys(ctx, f, left, right, up, down, enter, esc, defaults);
     return 1;
 }
@@ -1667,6 +1683,7 @@ void gta2_pause_tick(X86Ctx *ctx)
 #define EDGE(k) ((st[k] & 0x80) && !(prev[k] & 0x80))
     int esc = EDGE(0x01), enter = EDGE(0x1C), up = EDGE(0xC8), down = EDGE(0xD0), left = EDGE(0xCB),
         right = EDGE(0xCD), home = EDGE(0xC7);
+    g_clear_req = EDGE(0xD3) || EDGE(0x0E);   /* Delete / Backspace (pad Square): a CUSTOM MAPPING line on no button */
 #undef EDGE
     memcpy(prev, st, sizeof prev);
     int mapkey = gta2_map_key_pressed();   /* OPEN MAP: straight to the MAP page (maintainer 2026-12-03) */
@@ -1705,6 +1722,35 @@ void gta2_pause_tick(X86Ctx *ctx)
         g_cur = g_top = 0;
         return;
     }
+    /* OWN WAYPOINT (maintainer 2026-12-04): on the MAP page the arrows / stick / d-pad move a cursor (faster the longer
+     * they are held), A / Enter sets the marker there or removes it, B / Esc goes back */
+    static int was_map;
+    static uint32_t map_t;
+    static float map_hold;
+    if (g_vp == VP_MAP && !esc) {
+        uint32_t now = wr_time_ms();
+        if (!was_map) {
+            gta2_radar_cursor_reset();
+            map_t = now;
+            map_hold = 0;
+        }
+        was_map = 1;
+        float dt = (float)(now - map_t) / 1000.0f;
+        map_t = now;
+        if (dt > 0.1f)
+            dt = 0.1f;
+        float vx = (float)((st[0xCD] & 0x80) != 0) - (float)((st[0xCB] & 0x80) != 0);
+        float vy = (float)((st[0xD0] & 0x80) != 0) - (float)((st[0xC8] & 0x80) != 0);
+        map_hold = vx != 0 || vy != 0 ? map_hold + dt : 0;
+        float speed = 10.0f + 70.0f * fminf(map_hold / 1.5f, 1.0f);   /* blocks per second */
+        if (vx != 0 && vy != 0)
+            speed *= 0.7071f;
+        gta2_radar_cursor_move(vx * speed * dt, vy * speed * dt);
+        if (enter)
+            wr_wr32(FE_SOUND, gta2_radar_waypoint_toggle() ? SND_SELECT : SND_BACK);
+        return;
+    }
+    was_map = 0;
     menu_keys(ctx, 0, left, right, up, down, enter, esc, home);
 }
 
@@ -1948,6 +1994,9 @@ void gta2_pause_draw(X86Ctx *ctx)
             }
         }
         put_text(ctx, "MAP", (int)x, (int)((float)sh * 0.02f), P_HI, P_HI_SCALE * 2);   /* over it, above it */
+        /* the waypoint's keys, right of the title (maintainer 2026-12-04) */
+        put_text(ctx, "MOVE THE CROSS, A / ENTER: SET OR REMOVE MARKER", (int)(x + (float)sh * 0.16f),
+                 (int)((float)sh * 0.06f), P_FONT, P_FONT_SCALE * 5 / 8);
         return;
     }
     const mpage *pg = &g_pages[g_vp];

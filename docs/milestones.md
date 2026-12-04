@@ -159,12 +159,13 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
       controls of PR #7 can come as mods, without a pull request. Android: L (code loading is restricted there).
       First candidate: ANALOGUE STEERING (built in for v0.9.0).
 
-## Planned — Own waypoint on the map (maintainer 2026-12-04)
-- [ ] MAP page (pause menu): a cursor moved with the stick, the d-pad or the mouse; A / Enter sets a marker there,
-      again removes it
-- [ ] The marker on the minimap and the big map, a navigation arrow toward it (as the job targets' arrows) with
-      the distance
-- [ ] Gone by itself when you get there
+## Own waypoint on the map (maintainer 2026-12-04; v1.2.1)
+- [x] MAP page (pause menu): a cross moved with the stick, the d-pad or the arrow keys (faster the longer held);
+      A / Enter sets a marker there, again on it removes it
+- [ ] The mouse on the MAP page
+- [x] The marker on the minimap (on its rim pointing the way when outside) and the big map
+- [ ] The distance to it
+- [x] Gone by itself when you get there (and when the district changes)
 - [ ] Multiplayer (M9): the team / coop players see each other's markers
 
 ## M9 — Multiplayer (issue #8; maintainer 2026-12-03 / 12-04)
@@ -226,6 +227,12 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [ ] Repos (main + -Android), README, AI note, .recomp.json, recomplauncher.json
 - [ ] Linux AppImage (Win2000 launcher), Windows zip, Android APK
 - [ ] Release notes per version, link to the Android version
+
+## v1.2.1 (maintainer 2026-12-05)
+- [x] Own waypoint on the MAP page (see above)
+- [x] From the Android port: ASPECT RATIO AUTO (the display's own shape; default on Android), name entry - Return
+      held when it opens no longer confirms the empty name
+- [x] CUSTOM MAPPING: Square / X (Delete / Backspace) takes a function off its buttons
 
 ## v1.2.0 (maintainer 2026-12-04)
 - [x] Portuguese (Brazil) and Portuguese (Portugal) in the translations pack (issue #20; letters b / t, own glyphs

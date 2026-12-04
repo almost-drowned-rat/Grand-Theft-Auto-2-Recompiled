@@ -202,7 +202,9 @@ void sub_00461960(RECOMP_PARAMS)
 /* The on-screen keyboard (Android name entry, GTA 2 Android issue #4) sends every key as a press and a release at
  * once - the menu reads the key state once a frame and missed them. Its keys queue here and each is held down
  * for 70 ms, then 50 ms up, one after the other (read through the port's key hook, gta2_input.c dik_hook). */
+#if defined(__ANDROID__)
 static SDL_AtomicInt g_typing_on;
+#endif
 #define TYPED_N 64
 static uint8_t g_typed[TYPED_N];
 static SDL_AtomicInt g_typed_w, g_typed_r;

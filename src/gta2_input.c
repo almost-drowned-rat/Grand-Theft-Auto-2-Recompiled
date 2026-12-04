@@ -73,6 +73,7 @@ static uint8_t map_menu(int control)
     case WR_PAD_SOUTH: case WR_PAD_START: return 0x1C;   /* Return */
     case WR_PAD_EAST: return 0x01;                       /* Escape */
     case WR_PAD_NORTH: return 0xC7;                      /* Home: defaults on the port's pages */
+    case WR_PAD_WEST: return 0xD3;                       /* Delete: a CUSTOM MAPPING line on no button */
     default: return 0;
     }
 }
@@ -839,6 +840,47 @@ void gta2_bind_defaults(int keyboard)
 
 /* Y on one CUSTOM MAPPING line (v0.9.1): that function back to its default; a default of "none" just clears it,
  * otherwise as a binding (the function that had the default gets this one's old button / key) */
+/* Square / X (pad) or Delete / Backspace (keyboard) on a CUSTOM MAPPING line (maintainer 2026-12-05): the function on
+ * no button / key at all (both bindings). CLASSIC / MODERN switch to CUSTOM first, as a binding does. */
+void gta2_bind_clear(int keyboard, int i)
+{
+    char key[24];
+    if (stock())
+        return;
+    if (kb_modern(keyboard)) {
+        if (i < 0 || i >= KS_N)
+            return;
+        kbind_load();
+        for (int c = 0; c < 2; c++) {
+            g_kbind[c][i] = 0;
+            pkey(key, sizeof key, c ? "kbind2" : "kbind", kstore(i));
+            wr_settings_set_int(key, 0);
+        }
+        if (!kb_custom())
+            opt_set(OPT_KEY_SCHEME, KEY_SCHEME_CUSTOM);
+        return;
+    }
+    if (keyboard) {   /* the game's own key lines (registry): only the one key */
+        if (i < 0 || i >= KB_N)
+            return;
+        key_store(kb_act(i), 0);
+        g_dik_time = 0;
+        return;
+    }
+    if (i < 0 || i >= MS_N)
+        return;
+    if (!SCHEME_IS(SCHEME_CUSTOM)) {
+        opt_set(OPT_MOVEMENT, SCHEME_IS(SCHEME_MODERN) ? 1 : 0);
+        opt_set(OPT_CONTROL_SCHEME, SCHEME_CUSTOM);
+    }
+    mbind_load();
+    for (int c = 0; c < 2; c++) {
+        g_mbind[c][i] = -1;
+        pkey(key, sizeof key, c ? "mbind2" : "mbind", i);
+        wr_settings_set_int(key, -1);
+    }
+}
+
 void gta2_bind_default_one(int keyboard, int i)
 {
     char key[24];
