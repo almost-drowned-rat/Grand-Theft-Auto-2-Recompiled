@@ -161,6 +161,14 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
 
 ## M9 — Multiplayer (optional)
 - [ ] DirectPlay (DPLAYX) -> own network layer (LAN/IP)
+- [ ] Host AND join from the game's own main menu - no separate program like the original GTA 2 Manager, no extra
+      dedicated server needed (maintainer 2026-12-04, idea from reG2 issue #85; reG2 is another project: ideas
+      only, none of its code)
+- [ ] Every multiplayer option in the main menu (game type, map, players, time / score limit, ...), in the game's
+      own menu look, usable with pad, keyboard and Android touch
+- [ ] Android can host too; decide and test what the hosted game does when the host's app goes to the background
+      (a phone call, another app): keep the server running (foreground service + notification) or pause it for
+      everyone with a message - never drop the other players without a word
 
 ## M10 — Release
 - [ ] Repos (main + -Android), README, AI note, .recomp.json, recomplauncher.json
