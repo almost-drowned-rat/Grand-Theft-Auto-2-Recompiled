@@ -388,6 +388,8 @@ static int mslot_act(int s)   /* the game action of MODERN function s */
 
 static int modern_act(int c, int driving)
 {
+    if (c == WR_PAD_START)
+        return ACT_ESCAPE;   /* START is the menu in every scheme (CUSTOM dropped it with the unmapped buttons, 12-03) */
     int s = modern_slot(c, driving);
     if (s >= 0)
         return mslot_act(s);
@@ -709,8 +711,8 @@ void gta2_bind_value(int keyboard, int i, int col, char *out, size_t cap)
     bind_name(i >= 0 && i < MS_N ? g_mbind[col][i] : -1, out, cap);
 }
 
-/* a pad control for CUSTOM's function i (the functions by situation; a stick, the d-pad or START is refused); the
- * function that had it in the same situation gets i's old one. CLASSIC / MODERN switch to CUSTOM, walking as they
+/* a pad control for CUSTOM's function i (the functions by situation; a stick, the d-pad or START is refused); other
+ * functions on the same control keep it (double bindings allowed, maintainer 2026-12-04). CLASSIC / MODERN switch to CUSTOM, walking as they
  * did (MOVEMENT). Returns 0 if refused. */
 int gta2_bind_set_pad(int i, int control)
 {
@@ -731,16 +733,16 @@ int gta2_bind_set_pad(int i, int control)
         opt_set(OPT_CONTROL_SCHEME, SCHEME_CUSTOM);
     }
     mbind_load();
-    int col = g_col, old = g_mbind[col][i];
-    /* the function that had this button in the same situation (either binding) gets i's old one (on foot and in a
-     * car are apart; a function on both counts for both) */
-    for (int c2 = 0; c2 < 2; c2++)
-        for (int j = 0; j < MS_N; j++)
-            if (!(j == i && c2 == col) && g_mbind[c2][j] == control && (k_mslot[j].ctx & k_mslot[i].ctx)) {
-                g_mbind[c2][j] = j == i ? -1 : old;   /* the same function's other binding: just cleared */
-                pkey(key, sizeof key, c2 ? "mbind2" : "mbind", j);
-                wr_settings_set_int(key, g_mbind[c2][j]);
-            }
+    int col = g_col;
+    /* (maintainer 2026-12-04) one button may drive several functions (e.g. NEXT WEAPON and RADIO NEXT on R1): the
+     * other functions keep theirs - before, they got i's old binding, nothing at all when it had none. Only the
+     * same function's other binding is cleared when it is this button. */
+    int c2 = !col;
+    if (g_mbind[c2][i] == control) {
+        g_mbind[c2][i] = -1;
+        pkey(key, sizeof key, c2 ? "mbind2" : "mbind", i);
+        wr_settings_set_int(key, -1);
+    }
     g_mbind[col][i] = control;
     pkey(key, sizeof key, col ? "mbind2" : "mbind", i);
     wr_settings_set_int(key, control);
@@ -768,20 +770,17 @@ void gta2_bind_set_key(int i, uint8_t dik)
 {
     if (stock())
         return;   /* STOCK stays as it is */
-    if (kb_modern(1)) {   /* KEYBOARD CUSTOM: the slot that had this key in the same situation gets i's old one */
+    if (kb_modern(1)) {   /* KEYBOARD CUSTOM: a key may drive several functions, as the controller's buttons */
         if (i < 0 || i >= KS_N || !dik || dik == 0x01)
             return;
         kbind_load();
         char key[24];
-        int col = g_col;
-        uint8_t old = g_kbind[col][i];
-        for (int c2 = 0; c2 < 2; c2++)
-            for (int j = 0; j < KS_N; j++)
-                if (!(j == i && c2 == col) && g_kbind[c2][j] == dik && (kslot_ctx(j) & kslot_ctx(i))) {
-                    g_kbind[c2][j] = j == i ? 0 : old;
-                    pkey(key, sizeof key, c2 ? "kbind2" : "kbind", kstore(j));
-                    wr_settings_set_int(key, g_kbind[c2][j]);
-                }
+        int col = g_col, c2 = !col;
+        if (g_kbind[c2][i] == dik) {   /* only the same function's other binding is cleared */
+            g_kbind[c2][i] = 0;
+            pkey(key, sizeof key, c2 ? "kbind2" : "kbind", kstore(i));
+            wr_settings_set_int(key, 0);
+        }
         g_kbind[col][i] = dik;
         pkey(key, sizeof key, col ? "kbind2" : "kbind", kstore(i));
         wr_settings_set_int(key, dik);

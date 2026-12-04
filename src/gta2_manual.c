@@ -1036,6 +1036,7 @@ void sub_0041EBF0(RECOMP_PARAMS)
     if (log < 0)
         log = getenv("GTA2_CAM_LOG") != NULL;
     int32_t raise = (int32_t)MEM32(pz) - (int32_t)z0;
+    gta2_camera_speed_raise = raise > 0 ? raise : 0;   /* DISTANCE AT SPEED reads the game's own speed measure */
     if (log && raise > peak) {
         peak = raise;
         wr_log("camera: speed raise peak %.3f (Q14 0x%X)", peak / 16384.0, (unsigned)peak);

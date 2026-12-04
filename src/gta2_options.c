@@ -90,6 +90,9 @@ static const char *const v_arrows[] = { "0", "1", "near", "map", "both" };
  * is about the original on foot. Index CAM_DIST_1X = 1.0X (gta2_options.h). */
 static const char *const v_camdist[] = { "0.6", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
+/* DISTANCE AT SPEED (issue #18): index c > 0 = the same factor as v_camdist[c] */
+static const char *const v_camspeed[] = { "off", "0.8", "1", "1.25", "1.5", "1.75", "2" };
+static const char *const l_camspeed[] = { "OFF", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
 static const char *const v_pback[] = { "dark", "clear" };   /* BORDER dropped (maintainer 2026-12-03) */
 static const char *const l_pback[] = { "DARK", "CLEAR" };
 static const char *const v_shape[] = { "square", "round" };
@@ -282,12 +285,13 @@ static const optdef g_def[OPT_COUNT] = {
     /* its own switch, on by default (maintainer 2026-12-02) */
     [OPT_BLOOD_TRACKS]   = { "BLOOD TRACKS", "blood_tracks", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* no menu line: the camera buttons step it, MANUAL CAMERA off means 1.0X (maintainer 2026-11-27) */
-    [OPT_CAMERA_DISTANCE] = { "DISTANCE ON FOOT", "camera_distance", 7, v_camdist, l_camdist, CAM_DIST_1X, apply_nothing },
+    /* defaults 0.6X on foot and in a car, 2.0X at speed, MANUAL CAMERA on (maintainer 2026-12-04, from his test drive) */
+    [OPT_CAMERA_DISTANCE] = { "DISTANCE ON FOOT", "camera_distance", 7, v_camdist, l_camdist, 0, apply_nothing },
     /* issues #17 / #18: the car's own distance, the camera changes to it when the player gets in and out */
-    [OPT_CAMERA_DISTANCE_CAR] = { "DISTANCE IN A CAR", "camera_distance_car", 7, v_camdist, l_camdist, CAM_DIST_1X,
+    [OPT_CAMERA_DISTANCE_CAR] = { "DISTANCE IN A CAR", "camera_distance_car", 7, v_camdist, l_camdist, 0,
                                   apply_nothing },
-    /* off by default (maintainer 2026-11-27: a changed distance made the camera correct itself all the time) */
-    [OPT_MANUAL_CAMERA]  = { "MANUAL CAMERA", "manual_camera", 2, v_onoff, l_onoff, 0, apply_nothing },
+    /* on by default since 2026-12-04 (maintainer; was off since 11-27) */
+    [OPT_MANUAL_CAMERA]  = { "MANUAL CAMERA", "manual_camera", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MINIMAP]        = { "MINIMAP", "minimap", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MINIMAP_SIZE]   = { "SIZE", "minimap_size", 3, v_size, l_size, 0, apply_nothing },   /* SMALL (maintainer) */
     [OPT_MINIMAP_ZOOM]   = { "ZOOM", "minimap_zoom", 3, v_zoom, l_zoom, 0, apply_nothing },   /* NEAR */
@@ -298,6 +302,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },
     [OPT_PAUSE_MAP]      = { "PAUSE MAP", "minimap_pause_map", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
+    /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
+    [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },
     [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 2, v_pback, l_pback, 1, apply_nothing },   /* CLEAR (maintainer 2026-12-03) */
     [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
     [OPT_ARROW_PLACE]    = { "MINIMAP ARROWS", "minimap_arrow_place", 2, v_aplace, l_aplace, 0, apply_nothing },
@@ -318,8 +324,11 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_SUNSET_SECS]    = { "SUNSET", "sunset_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(240), apply_day_secs },
     [OPT_NIGHT_SECS]     = { "NIGHT", "night_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(450), apply_day_secs },
     [OPT_SUNRISE_SECS]   = { "SUNRISE", "sunrise_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(210), apply_day_secs },
-    /* issue #6 (maintainer 2026-11-28: an ENHANCEMENTS switch - purists do not need it): off = church saves only */
-    [OPT_SAVE_ANYWHERE]  = { "SAVE ANYWHERE", "save_anywhere", 2, v_onoff, l_onoff, 0, apply_nothing },
+    /* issue #6 (maintainer 2026-11-28: an ENHANCEMENTS switch - purists do not need it): off = church saves only;
+     * on by default since 2026-12-04 (maintainer, with the 10 slots and the autosave) */
+    [OPT_SAVE_ANYWHERE]  = { "SAVE ANYWHERE", "save_anywhere", 2, v_onoff, l_onoff, 1, apply_nothing },
+    /* its own switch, on by default (maintainer 2026-12-04: "an option, not a must") */
+    [OPT_AUTOSAVE]       = { "AUTOSAVE", "autosave", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* PR #7 (maverick-hunter) as ENHANCEMENTS switches (maintainer 2026-11-28), off by default (the original); each
      * acts in single player only (its writes are local: in a network game they would desync the others) */
     /* v0.9.1 (maintainer 2026-11-28, issue #9): two switches, both ON by default - "we keep our layout, but everyone

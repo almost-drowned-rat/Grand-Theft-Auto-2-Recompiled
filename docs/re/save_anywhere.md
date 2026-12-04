@@ -61,10 +61,13 @@ the main-menu line LOAD GAME in `src/gta2_menu.c`, the slot-name wrapper `sub_00
 
 - SAVE GAME opens a page SAVE 1..10 (`player\anyslotN_S.svg`, value = district + date or EMPTY); a used slot asks
   OVERWRITE? first. The old single `anyslotN.svg` becomes SAVE 1 once (renamed).
-- AUTOSAVE (`player\autoslotN.svg`): the church refuses saves on a job, so near a phone (object models 0xB0..0xB5
-  within 2.5 blocks, no job, no refusal but WANTED) a candidate `autopendN.svg` is written (again after moving away
-  or 20 s); when the job flag (script+0x344 -> a script variable, set by `sub_004759E0`) goes 0 -> set and the
-  candidate is under 120 s old, it becomes the autosave = the state just before the mission.
+- AUTOSAVE (`player\autoslotN.svg`, its own switch AUTOSAVE): the church refuses saves on a job, so near a phone
+  (object models 0xB0..0xB5 within 2.5 blocks, no job; the pause-menu rules but WANTED, NOT PAUSED and the still-standing
+  states - a player walks straight onto the phone) a candidate `autopendN.svg` is written (again after moving away
+  or 20 s). It becomes the autosave = the state just before the mission when the job starts: the job flag
+  (script+0x344 -> a script variable, set by `sub_004759E0`) goes 0 -> set, or - play test 12-04: many jobs never set
+  that flag - the job's brief, a subtitle coming up ([HUD+0xE4 +0x6F8] != 0) while a candidate under 20 s old and its
+  phone are near. Then no new candidate for 60 s (the player still stands at the phone during the brief).
 - LOAD GAME (main menu, shown when any slot is used): AUTOSAVE on top, then SAVE 1..10; each loads through the
   game's path with `sub_004528A0` answering that slot's name.
 - RESUME SAVED STATUS (PLAY page, action 0x104): the newest of the church save, AUTOSAVE and SAVE 1..10 by file time;

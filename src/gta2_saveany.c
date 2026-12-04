@@ -133,7 +133,7 @@ int gta2_saveany_newest(void)
     if (file_exists(host, &t))
         best = t;
     int s_best = -1;
-    for (int s = 0; s <= GTA2_SAVE_SLOTS; s++) {
+    for (int s = opt_get(OPT_AUTOSAVE) ? 0 : 1; s <= GTA2_SAVE_SLOTS; s++) {   /* AUTOSAVE off: its old file left out */
         slot_name(rel, sizeof rel, prof, s, '/');
         host_path(host, sizeof host, rel);
         if (file_exists(host, &t) && t > best) {
@@ -386,7 +386,9 @@ const char *gta2_saveany_refusal(void)
 static const char *refusal(int autosave)
 {
     uint32_t s = wr_rd32(SCRIPT_PTR), ped = gta2_player_ped(), g = gta2_game();
-    if (!s || !g || wr_rd32(g) != 2 || wr_rd32(0x00673E2Cu))   /* not a paused single-player game */
+    /* not a paused single-player game - the autosave runs in play, not paused (play test 12-04: "NOT NOW" at every
+     * phone), so only the network test there */
+    if (!s || !g || (!autosave && wr_rd32(g) != 2) || wr_rd32(0x00673E2Cu))
         return "NOT NOW";
     uint32_t m = wr_mem_valid(s + 0x344, 4) ? wr_rd32(s + 0x344) : 0;
     if (m && wr_mem_valid(m, 4) && wr_rd32(m))   /* a job runs - the church's own test */
@@ -409,6 +411,10 @@ static const char *refusal(int autosave)
      * height still for 32 s); widen it from play logs (the log line names the state) */
     uint32_t s1 = wr_rd32(ped + 0x278), s2 = wr_rd32(ped + 0x27C);
     int plain = (s1 == 0 && s2 == 0) || (s1 == 7 && s2 == 0xE);
+    /* the autosave: walking up to the phone too (play test 12-04: a player walks straight onto the phone and the job
+     * starts - standing still never happened, no candidate); the ground and height tests below still hold */
+    if (autosave)
+        plain = 1;
     if (!plain || (int16_t)wr_rd16(ped + 0x216) <= 0)
         return "NOT ON FOOT";
     if (g_zstable < 15)   /* still falling or just landed */
@@ -508,6 +514,7 @@ static float g_pend_x, g_pend_y;
 static int g_job_was = -1;      /* the job flag at the last check, -1 = unknown (a new game) */
 
 int gta2_radar_phone_near(float x, float y, float r);
+extern uint32_t g_gta2_subtitle_ms;   /* gta2_radar.c: when a subtitle was last up (wr_time_ms) */
 
 static int job_running(void)
 {
@@ -519,28 +526,44 @@ static int job_running(void)
 static void autosave_step(X86Ctx *ctx)
 {
     static int tick;
-    if (!opt_get(OPT_SAVE_ANYWHERE) || wr_rd32(0x00673E2Cu) || !gta2_player_ped()) {
+    /* its own switch AUTOSAVE (maintainer 2026-12-04: "an option, not a must") */
+    if (!opt_get(OPT_SAVE_ANYWHERE) || !opt_get(OPT_AUTOSAVE) || wr_rd32(0x00673E2Cu) || !gta2_player_ped()) {
         g_job_was = -1;
         return;
     }
     int job = job_running();
     unsigned prof = profile_slot();
     char rel[48], pend[1200], dst[1200];
-    if (g_job_was == 0 && job) {   /* a job started */
+    uint64_t now = SDL_GetTicks();
+    /* the job's start: the job flag going on, or (play test 12-04: many jobs never set it) the job's brief - a subtitle
+     * coming up while the fresh candidate's phone is still near (the brief follows the answered phone) */
+    static int sub_was;
+    static uint64_t g_done_ms;   /* the last autosave: no new candidate for a minute (the brief, still at the phone) */
+    int sub = g_gta2_subtitle_ms && wr_time_ms() - g_gta2_subtitle_ms < 200;
+    int brief = sub && !sub_was && g_pend_ms && now - g_pend_ms < 20000;
+    if (brief) {
+        uint32_t ped = gta2_player_ped(), spr = wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
+        float x = spr ? (int32_t)wr_rd32(spr + 0x14) / 16384.0f : -99, y = spr ? (int32_t)wr_rd32(spr + 0x18) / 16384.0f : -99;
+        brief = gta2_radar_phone_near(x, y, PHONE_R + 1.0f);
+    }
+    sub_was = sub;
+    if ((g_job_was == 0 && job) || brief) {   /* a job started */
         snprintf(rel, sizeof rel, "player/autopend%u.svg", prof);
         host_path(pend, sizeof pend, rel);
         slot_name(rel, sizeof rel, prof, 0, '/');
         host_path(dst, sizeof dst, rel);
-        if (g_pend_ms && SDL_GetTicks() - g_pend_ms < 120000 && file_exists(pend, NULL)) {
+        if (g_pend_ms && now - g_pend_ms < 120000 && file_exists(pend, NULL)) {
             int ok = SDL_CopyFile(pend, dst);
-            wr_log("autosave: job started - %s (%s)", rel, ok ? "saved" : SDL_GetError());
-        } else {
+            wr_log("autosave: job started (%s) - %s (%s)", brief ? "brief at the phone" : "job flag", rel,
+                   ok ? "saved" : SDL_GetError());
+            g_done_ms = now;
+        } else if (!g_done_ms || now - g_done_ms > 60000) {
             wr_log("autosave: job started - no candidate at a phone (%s)", g_pend_ms ? "too old" : "none");
         }
         g_pend_ms = 0;
     }
     g_job_was = job;
-    if (job || ++tick < 15)   /* the phone test every 15 frames */
+    if (job || ++tick < 15 || (g_done_ms && now - g_done_ms < 60000))   /* the phone test every 15 frames */
         return;
     tick = 0;
     uint32_t ped = gta2_player_ped(), spr = wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
@@ -552,8 +575,15 @@ static void autosave_step(X86Ctx *ctx)
     float dx = x - g_pend_x, dy = y - g_pend_y;
     if (g_pend_ms && SDL_GetTicks() - g_pend_ms < 20000 && dx * dx + dy * dy < PHONE_R * PHONE_R)
         return;   /* a fresh candidate from here already */
-    if (refusal(1))
+    const char *why = refusal(1);
+    if (why) {
+        static const char *last;
+        if (why != last)   /* once per reason: why no candidate at this phone */
+            wr_log("autosave: no candidate at the phone (%s, state %u/%u, surface %u, still %d frames)", why,
+                   wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), wr_rd32(ped + 0x254), g_zstable);
+        last = why;
         return;
+    }
     char p[48];
     snprintf(p, sizeof p, "player\\autopend%u.svg", prof);
     if (write_save(ctx, p)) {

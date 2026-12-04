@@ -167,6 +167,16 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
 - [ ] Linux AppImage (Win2000 launcher), Windows zip, Android APK
 - [ ] Release notes per version, link to the Android version
 
+## v1.2.0 (maintainer 2026-12-04)
+- [x] Portuguese (Brazil) and Portuguese (Portugal) in the translations pack (issue #20; letters b / t, own glyphs
+      for ã / õ)
+- [x] SAVE ANYWHERE on by default: 10 slots (SAVE 1 - SAVE 10, OVERWRITE?), AUTOSAVE (own switch, on) when a job
+      starts, LOAD GAME page (AUTOSAVE on top), RESUME SAVED STATUS = the newest save
+- [x] DAY / NIGHT presets by length 12 / 24 / 48 / 96 minutes, 12 the default (issue #21)
+- [x] DISTANCE AT SPEED (issue #18): in a car the view pulls out with the speed; MANUAL CAMERA on by default,
+      0.6X on foot and in a car, 2.0X at speed
+- [x] Issue #22: START opens the menu again with CUSTOM mapping; a button may carry several functions
+
 ## v0.9.4 (maintainer 2026-12-02)
 - [x] Fix FRAME RATE 60 / 120: cars and people now move, turn and zoom smoothly between the 30 Hz ticks (the extra
       frames repeated the first frame's sprite positions - the game draws from a cached outline; turning and zoom

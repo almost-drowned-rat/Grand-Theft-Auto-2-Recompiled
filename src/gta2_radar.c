@@ -1043,8 +1043,15 @@ int gta2_radar_draw_full(X86Ctx *ctx, float x, float y, float s)
     return 1;
 }
 
+/* a subtitle (pager / speaker message) up this frame: [HUD+0xE4 +0x6F8] != 0, HUD = sub_004CA440's ecx (see below);
+ * the time it was last seen - the autosave takes a job brief at a phone as the job's start (gta2_saveany.c) */
+uint32_t g_gta2_subtitle_ms;   /* wr_time_ms(); 0 = never */
+
 void gta2_radar_draw(X86Ctx *ctx)
 {
+    uint32_t hud0 = ctx->r_ecx;
+    if (hud0 && wr_mem_valid(hud0 + 0xE4 + 0x6F8, 4) && wr_rd32(hud0 + 0xE4 + 0x6F8))
+        g_gta2_subtitle_ms = wr_time_ms() | 1;
     if (!opt_get(OPT_MINIMAP))
         return;
     float px, py, pz;

@@ -46,8 +46,8 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
 | 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- CLASSIC, MODERN (gas and brake on the triggers) or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- keyboard only or keyboard + mouse |
-| 🌙 | **Day / night and camera** | - day, sunset, night and sunrise<br>- street lamps at night, headlights from dusk<br>- a full day in 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the speed zoom<br>- one distance on foot and one in a car, gliding between them |
-| 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
+| 🌙 | **Day / night and camera** | - day, sunset, night and sunrise<br>- street lamps at night, headlights from dusk<br>- a full day in 12, 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the swinging<br>- one distance on foot and one in a car, gliding between them<br>- the view pulls out smoothly as the car gets faster |
+| 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- 10 save slots and an autosave when a job starts<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
 | 📻 | **MIXTAPE** | - your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
@@ -157,19 +157,23 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 <details>
 <summary><b>Camera, day / night and saving</b></summary>
 
-- **Manual camera** (ENHANCEMENTS > CAMERA, off by default): a steady camera - one fixed height on foot and in a car
-  (the far view of a fast car), no automatic zoom, the car kept in the middle of the screen - zoomed step by step
+- **Manual camera** (ENHANCEMENTS > CAMERA, on by default): a steady camera - one fixed height on foot and in a car
+  (the far view of a fast car), no swinging, the car kept in the middle of the screen - zoomed step by step
   with a button of your choice, from 0.6X (close, about the game's own view on foot) through 0.8X and 1.0X out to
   2.0X. The distance on foot and the distance in a car are kept apart and saved: getting in or out, the camera
-  glides to the other one
+  glides to the other one. **DISTANCE AT SPEED** (idea by parabolee): the faster the car, the further the view
+  pulls out, smoothly, up to the distance set there (OFF, 0.8X - 2.0X). Defaults: 0.6X on foot and in a car,
+  2.0X at speed
 - **Day / night cycle** (off by default): day, sunset, night and sunrise over the game's own lighting - the street
   lamps light the city at night, the cars' headlights come on at dusk and go off in the day (sirens and brake lights
-  stay), a lamp broken in a crash stays dark; a full day takes 24, 48 or 96 minutes, or set each phase's length
+  stay), a lamp broken in a crash stays dark; a full day takes 12 (default), 24, 48 or 96 minutes, or set each phase's length
   to the second yourself (a phase at 0:00 is skipped - e.g. only daylight). A new game starts at 18:00, a loaded
   save at a random hour; the pause menu shows the time
-- **Save anywhere** (off by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
-  water or off the street) and LOAD GAME in the main menu bring you back exactly where you saved; the church saves
-  work as before
+- **Save anywhere** (on by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
+  water or off the street) into one of 10 slots (SAVE 1 - SAVE 10, asks before overwriting), and LOAD GAME in the
+  main menu brings you back exactly where you saved; the church saves work as before. An **autosave** (its own switch
+  AUTOSAVE, on by default) is made when a job starts (on top of the LOAD GAME list), and RESUME SAVED STATUS
+  continues from your newest save
 
 </details>
 
