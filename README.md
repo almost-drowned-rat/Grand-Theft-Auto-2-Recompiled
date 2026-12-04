@@ -51,7 +51,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
 | 📻 | **MIXTAPE** | - your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
-| 🌍 | **9 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Russian, Japanese and Chinese with the translations pack<br>- all game texts |
+| 🌍 | **11 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese with the translations pack<br>- all game texts |
 | 🕹️ | **Gameplay extras** | - a short sprint with a stamina bar<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
 | 📱 | **Android** | - the same game on phones and handhelds<br>- touch controls of your own layout<br>- any gamepad, also built-in controls<br>- [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
 
@@ -205,7 +205,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 - **MIXTAPE**, a radio station of your own: put your music (MP3, FLAC, Ogg Vorbis, WAV) into album folders under
   `media/`; it plays on like a radio station after the game's stations. All albums or one, in order or shuffled.
 - **Languages:** English and Spanish come with the game. The translations pack adds **German, French, Italian, Polish,
-  Russian, Japanese and Chinese** (all game texts; the port's own menus stay English, radio station names stay as
+  Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese** (all game texts; the port's own menus stay English, radio station names stay as
   they are). Pick the language in the game's options.
 
 </details>
