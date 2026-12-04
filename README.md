@@ -16,6 +16,15 @@
   <a href="LICENSES.md"><img alt="MIT" src="https://img.shields.io/badge/licence-MIT-green"></a>
 </p>
 
+<p align="center">
+  <a href="#highlights">Highlights</a> ·
+  <a href="#play-in-three-steps">Play in three steps</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#features-in-detail">Features</a> ·
+  <a href="#building-from-source">Building</a> ·
+  <a href="https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android">Android</a>
+</p>
+
 A native port of *Grand Theft Auto 2* (the PC version) made by **static recompilation**: the game's own x86 code is
 translated to C and compiled for your machine, with a Vulkan renderer, SDL3 for input and sound, and no emulator,
 no Windows layer and no original DLLs. Windows and Linux here, Android in its
@@ -29,21 +38,41 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 
 ## Highlights
 
-| | |
-|---|---|
-| **Enhanced lighting** | per-pixel lights, headlight pools, sirens, neon signs, bloom, burning cars with smoke and embers - or the game's own look |
-| **Gore** | bodies that stay, bigger pools, bloody tyre tracks and drift marks from every car that runs someone over |
-| **Map and minimap** | drawn from the game's own map files with the game's own symbols, and the progress list (jobs, kill frenzies, tokens) in the pause menu |
-| **Smooth frames** | 60 or 120 FPS interpolated, while the game logic keeps its original 30 ticks |
-| **Real widescreen** | 16:9, 16:10, 21:9 - you see more of the city, nothing is stretched |
-| **Controller first** | any SDL3 gamepad with rumble, analogue steering and pedals, every function mappable, button combinations, three profiles |
-| **Day / night and camera** | street lamps and headlights at night; a steady manual camera, one distance on foot and one in a car |
-| **Save anywhere** | optional saves from the pause menu that bring you back exactly where you were |
-| **Mods** | a `mods/` folder for graphics, maps, scripts, texts and sounds - and mods with their own code through the mod API |
-| **MIXTAPE** | your own albums as a radio station |
-| **Shaders** | RetroArch slang presets (CRT, scanlines, ...) through librashader |
-| **9 languages** | English and Spanish built in, seven more with the translations pack |
-| **Android** | the same game on phones and handhelds, with touch controls - [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
+| | | |
+|---|---|---|
+| 🔦 | **Enhanced lighting** | per-pixel lights, headlight pools, sirens, neon signs, bloom, burning cars with smoke and embers - or the game's own look |
+| 🩸 | **Gore** | bodies that stay, bigger pools, bloody tyre tracks and drift marks from every car that runs someone over |
+| 🗺️ | **Map and minimap** | drawn from the game's own map files with the game's own symbols, and the progress list (jobs, kill frenzies, tokens) in the pause menu |
+| 🎞️ | **Smooth frames** | 60 or 120 FPS interpolated, while the game logic keeps its original 30 ticks |
+| 🖥️ | **Real widescreen** | 16:9, 16:10, 21:9 - you see more of the city, nothing is stretched |
+| 🎮 | **Controller first** | any SDL3 gamepad with rumble, analogue steering and pedals, every function mappable, button combinations, three profiles |
+| 🌙 | **Day / night and camera** | street lamps and headlights at night; a steady manual camera, one distance on foot and one in a car |
+| 💾 | **Save anywhere** | optional saves from the pause menu that bring you back exactly where you were |
+| 🧩 | **Mods** | a `mods/` folder for graphics, maps, scripts, texts and sounds - and mods with their own code through the mod API |
+| 📻 | **MIXTAPE** | your own albums as a radio station |
+| 📺 | **Shaders** | RetroArch slang presets (CRT, scanlines, ...) through librashader |
+| 🌍 | **9 languages** | English and Spanish built in, seven more with the translations pack |
+| 📱 | **Android** | the same game on phones and handhelds, with touch controls - [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
+
+## Play in three steps
+
+1. **Download** the build for your system below (or the [Android app](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android/releases/latest)).
+2. **Start it and pick your GTA 2** - the free 2004 installer `GTA2.exe` or a GTA 2 folder (and, if you like, the translations pack).
+3. **Wait a few minutes once** while your game is built - then play. Every later start goes straight in.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Your GTA2.exe<br/>(2004 freeware installer)"] --> B["Unpack<br/>game files"]
+    B --> C["Translate<br/>x86 code to C"]
+    C --> D["Compile<br/>for your CPU"]
+    D --> E["Native GTA 2<br/>Vulkan + SDL3"]
+```
+
+The recompiled game runs the original game logic, function for function - the same city, the same missions, the
+same 30 game ticks a second. Everything around it is new: the renderer, sound, input, saves and all the options
+below. Because the game is built on your own machine from your own copy, neither the game's code nor its files are shipped here.
 
 ## Download and play
 
@@ -55,6 +84,13 @@ Download the latest release from [Releases](https://github.com/almost-drowned-ra
 - **Linux:** [`GTA2-x86_64.AppImage`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-x86_64.AppImage) (make it executable and start it), or [`GTA2-linux-x86_64.tar.gz`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-linux-x86_64.tar.gz) if you cannot
   use AppImages (no FUSE). Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later) and a Vulkan 1.1
   driver.
+
+| | Windows | Linux | Android |
+|---|---|---|---|
+| System | Windows 10 / 11, 64-bit | glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | Android 10+, arm64 |
+| Graphics | Vulkan 1.1 | Vulkan 1.1 | Vulkan 1.1 |
+| Game | GTA 2 freeware installer or an installed GTA 2 | same | same |
+| First start | a few minutes, once | a few minutes, once | a few minutes, once |
 
 At the first start the launcher asks for your **GTA 2 installer (`GTA2.exe`)** - or a folder with an **installed
 GTA 2** - and, optionally, the **translations pack** ([`GTA2-translations.pak`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-translations.pak), its own download in the release). It
@@ -209,6 +245,8 @@ The release packaging: `docs/linux_release.md`, `docs/windows_release.md`. Gener
 never committed.
 
 ## Contributors
+
+<a href="https://github.com/maverick-hunter"><img src="https://github.com/maverick-hunter.png" width="48" alt="maverick-hunter"></a>
 
 - [maverick-hunter](https://github.com/maverick-hunter) - ANALOGUE CONTROLS (analogue steering and pedals, turret aim,
   camera pan, stamina sprint; pull request #7), the analogue brake, reverse and wheel angle through the car physics
