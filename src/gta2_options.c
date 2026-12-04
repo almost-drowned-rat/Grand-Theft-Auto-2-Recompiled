@@ -97,9 +97,9 @@ static const char *const l_shape[] = { "SQUARE", "ROUND" };
 static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
 static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
-/* DAY / NIGHT > PRESET; PRESET 4 = a 12-minute day (issue #21, maintainer 2026-12-04); the file keeps the value
- * strings, so CUSTOM moving from index 3 to 4 changes no saved setting */
-static const char *const v_dpreset[] = { "1", "2", "3", "4", "custom" };
+/* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
+ * #21). Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
+static const char *const v_dpreset[] = { "12min", "24min", "48min", "96min", "custom" };
 static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
 /* A phase's length (maintainer 2026-11-28): the choice index is OFF (0: the phase is skipped), then 0 (1: the cycle stays
@@ -150,9 +150,9 @@ static void apply_steer_value(int c)   /* a number was changed by hand: the pres
 }
 
 /* DAY / NIGHT presets (maintainer 2026-11-28): the DAY LENGTHs of before, 24 / 48 / 96 minutes a day, in the cycle's
- * proportions DAY 9 : SUNSET 4 : NIGHT 7.5 : SUNRISE 3.5 (the hours of gta2_daynight.c); PRESET 4 = 12 minutes */
-static const int k_dpreset[DPRESET_CUSTOM][4] = { { 540, 240, 450, 210 }, { 1080, 480, 900, 420 },
-                                                  { 2160, 960, 1800, 840 }, { 270, 120, 225, 105 } };
+ * proportions DAY 9 : SUNSET 4 : NIGHT 7.5 : SUNRISE 3.5 (the hours of gta2_daynight.c); 12 minutes added in front */
+static const int k_dpreset[DPRESET_CUSTOM][4] = { { 270, 120, 225, 105 }, { 540, 240, 450, 210 },
+                                                  { 1080, 480, 900, 420 }, { 2160, 960, 1800, 840 } };
 static int g_day_busy;
 /* the 0 rule's state (apply_day_secs): the lengths kept while a phase is 0, and which phase that is */
 static int g_dn_kept[4], g_dn_have_kept = 0, g_dn_zero = -1;
@@ -312,7 +312,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
-    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 0, apply_day_preset },
+    [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 1, apply_day_preset },
     /* numeric (values NULL): the choice is the number of seconds, shown M:SS */
     [OPT_DAY_SECS]       = { "DAY", "day_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(540), apply_day_secs },
     [OPT_SUNSET_SECS]    = { "SUNSET", "sunset_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(240), apply_day_secs },
@@ -399,10 +399,14 @@ void opt_load_all(void)
         }
         wr_settings_set("custom_movement", v_movement[g_val[OPT_MOVEMENT]]);
     }
-    /* DAY / NIGHT: the DAY LENGTH of before (24 / 48 / 96) becomes PRESET 1 / 2 / 3; a preset sets the four lengths */
-    if (!wr_settings_get("day_preset", NULL)) {
-        const char *old = wr_settings_get("day_length", NULL);
-        g_val[OPT_DAY_PRESET] = old && !strcmp(old, "48") ? 1 : old && !strcmp(old, "96") ? 2 : 0;
+    /* DAY / NIGHT: the DAY LENGTH of before (24 / 48 / 96), and the PRESET "1" / "2" / "3" of v1.1.0 (the same three),
+     * become the presets of those lengths (index 1 / 2 / 3; 0 = the new 12 minutes); a preset sets the four lengths */
+    {
+        const char *dp = wr_settings_get("day_preset", NULL), *old = wr_settings_get("day_length", NULL);
+        if (!dp)
+            g_val[OPT_DAY_PRESET] = old && !strcmp(old, "48") ? 2 : old && !strcmp(old, "96") ? 3 : 1;
+        else if (dp[0] >= '1' && dp[0] <= '3' && !dp[1])
+            g_val[OPT_DAY_PRESET] = dp[0] - '0';
     }
     for (int i = 0; i < 4; i++) {   /* the old *_secs keys (0 = skipped) once, when the new one is not there yet */
         static const char *const old_key[4] = { "day_secs", "sunset_secs", "night_secs", "sunrise_secs" };

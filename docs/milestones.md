@@ -104,7 +104,7 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
 - [x] DAY / NIGHT (ENHANCEMENTS, off by default): day fully lit, sunset / night / sunrise over the game's own
       lighting, HUD never darkened; car lights by the time of day (headlights off in the day, sirens and brake
       lights stay, painted lamps covered, the U-Jerk Truck's four lamps), damage kept (docs/re/car_lights.md)
-- [x] ENHANCEMENTS > DAY / NIGHT page (maintainer 2026-11-28): CYCLE on / off, PRESET 1 / 2 / 3 (24 / 48 / 96 min) /
+- [x] ENHANCEMENTS > DAY / NIGHT page (maintainer 2026-11-28): CYCLE on / off, PRESET 1 / 2 / 3 / 4 (12 / 24 / 48 / 96 min; 12 = issue #21, 2026-12-04) /
       CUSTOM, DAY / SUNSET / NIGHT / SUNRISE lengths to the second (0:00 skips a phase); pause menu: RESTART AREA
       before RECOMP OPTIONS
 - [x] MANUAL CAMERA = a steady camera: fixed height, no speed zoom, no look-ahead (issue #6;
