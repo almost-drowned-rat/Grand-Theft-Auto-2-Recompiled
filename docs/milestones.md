@@ -159,16 +159,68 @@ Targets: Windows, Linux, Android. Renderer: Vulkan 1.1 baseline. Toolkit: winrec
       controls of PR #7 can come as mods, without a pull request. Android: L (code loading is restricted there).
       First candidate: ANALOGUE STEERING (built in for v0.9.0).
 
-## M9 — Multiplayer (optional)
-- [ ] DirectPlay (DPLAYX) -> own network layer (LAN/IP)
-- [ ] Host AND join from the game's own main menu - no separate program like the original GTA 2 Manager, no extra
-      dedicated server needed (maintainer 2026-12-04, idea from reG2 issue #85; reG2 is another project: ideas
-      only, none of its code)
-- [ ] Every multiplayer option in the main menu (game type, map, players, time / score limit, ...), in the game's
-      own menu look, usable with pad, keyboard and Android touch
-- [ ] Android can host too; decide and test what the hosted game does when the host's app goes to the background
-      (a phone call, another app): keep the server running (foreground service + notification) or pause it for
-      everyone with a message - never drop the other players without a word
+## Planned — Own waypoint on the map (maintainer 2026-12-04)
+- [ ] MAP page (pause menu): a cursor moved with the stick, the d-pad or the mouse; A / Enter sets a marker there,
+      again removes it
+- [ ] The marker on the minimap and the big map, a navigation arrow toward it (as the job targets' arrows) with
+      the distance
+- [ ] Gone by itself when you get there
+- [ ] Multiplayer (M9): the team / coop players see each other's markers
+
+## M9 — Multiplayer (issue #8; maintainer 2026-12-03 / 12-04)
+Goals: up to **12 players**; **Windows, Linux and Android together in one game**; no server of our own and no
+manual port opening; steadier and smoother than the original DirectPlay netcode (froze with more than two players).
+Ideas from reG2 issue #85 (another project: ideas only, none of its code).
+
+### M9.1 — Analysis (first, nothing built before it)
+- [ ] The game's network code: what is sent, when, how the simulation stays in step (every machine runs the world)
+- [ ] The DirectPlay (DPLAYX) layer in the port today
+- [ ] Determinism across x86-64 and ARM64 (the game is mostly fixed point - prove it with test games)
+- [ ] Which of the port's extras change the world (pedestrians, traffic, day / night, camera view rect -> spawning):
+      the host's values for everyone, or off in a network game
+- [ ] 3-4 instances with simulated lag and packet loss
+- [ ] 12 players instead of the original 6: player arrays, start points, HUD / score, bandwidth
+- [ ] Coop in story mode (M9.5): does the single-player city and its scripts carry several real players?
+
+### M9.2 — Network layer
+- [ ] DirectPlay -> own network layer (UDP), the same on Windows, Linux and Android
+- [ ] Version check when joining (same game build on every machine)
+- [ ] LAN: games found by themselves, shown in a list
+- [ ] Internet: join by code; no port opening by hand (UPnP / NAT-PMP / PCP, hole punching via public STUN; a
+      fallback for networks where that fails, e.g. mobile data)
+- [ ] A dropped player never freezes the game; others are told
+
+### M9.3 — Main menu: MULTIPLAYER
+- [ ] A new main-menu line **MULTIPLAYER** - host and join from the game itself, no separate program like the
+      original GTA 2 Manager, no dedicated server
+- [ ] Every option there (game type, district, players, time / score limit, police, ...), in the game's own menu
+      look, with pad, keyboard and Android touch
+- [ ] Player count set by the host; empty places filled with bots or left free (host's choice)
+- [ ] Android can host too: decide and test what happens when the host's app goes to the background (a phone call,
+      another app) - keep running (foreground service + notification) or pause for everyone with a message; never
+      drop the others without a word
+
+### M9.4 — The original game types
+- [ ] Frag, Points and Tag in the three districts, as the game has them, with up to 12 players
+
+### M9.5 — Coop in story mode (after M9.4; needs the M9.1 answer)
+- [ ] The host loads his own single-player save; only that one story progress is in the game and only the host's
+      save is written
+- [ ] Guests join his city without progress of their own and roam with him or on their own
+- [ ] Only the host takes jobs at the phones; a job fails only when the host dies or is arrested; guests come back
+      after dying; respect, money and progress count for the host
+- [ ] Loading, cutscenes and job starts while guests are on the move
+- [ ] Map markers (own waypoint, see above) shared with everyone in the game
+
+### M9.6 — Capture the flag (own mode, after M9.4)
+- [ ] Two teams (clothes coloured like the gangs), friendly fire on / off
+- [ ] A flag at each team's base, bases set per district; dropped where its carrier dies, sent home when a team
+      member touches it, scores at your own base while your flag is there
+- [ ] Option: the flag carrier may drive
+- [ ] Score on screen, both flags on the minimap
+
+### Open
+- [ ] Split screen (asked, not decided)
 
 ## M10 — Release
 - [ ] Repos (main + -Android), README, AI note, .recomp.json, recomplauncher.json
