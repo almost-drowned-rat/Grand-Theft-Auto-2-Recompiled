@@ -2,12 +2,24 @@
   <img src="assets/icon_256.png" alt="Grand Theft Auto 2 Recompiled" width="160">
 </p>
 
-# Grand Theft Auto 2 Recompiled
+<h1 align="center">Grand Theft Auto 2 Recompiled</h1>
 
-A native PC port of *Grand Theft Auto 2* (1999, the PC version) made by **static recompilation**: the game's own
-x86 code is translated to C and compiled for your machine, with a Vulkan renderer, SDL3 for input and sound, and
-no emulator, no Windows layer and no original DLLs. Windows and Linux, and an
-[Android version](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android).
+<p align="center">
+  <b>GTA 2 (1999) as a native game for Windows, Linux and Android - rebuilt from its own code on your machine.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled?label=release"></a>
+  <a href="https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android/releases/latest"><img alt="Android" src="https://img.shields.io/github/v/release/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android?label=android"></a>
+  <img alt="Windows | Linux | Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-informational">
+  <img alt="Vulkan 1.1" src="https://img.shields.io/badge/renderer-Vulkan%201.1-red">
+  <a href="LICENSES.md"><img alt="MIT" src="https://img.shields.io/badge/licence-MIT-green"></a>
+</p>
+
+A native port of *Grand Theft Auto 2* (the PC version) made by **static recompilation**: the game's own x86 code is
+translated to C and compiled for your machine, with a Vulkan renderer, SDL3 for input and sound, and no emulator,
+no Windows layer and no original DLLs. Windows and Linux here, Android in its
+[own repository](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android).
 
 > This project contains **no game data and no game code**. You need GTA 2 yourself: the **2004 Rockstar freeware
 > release** (`GTA2.exe`, the installer, about 360 MB) or a GTA 2 you installed from it. The game is translated and
@@ -15,26 +27,49 @@ no emulator, no Windows layer and no original DLLs. Windows and Linux, and an
 
 > **AI disclosure:** AI assistance yes (Claude Code by Anthropic).
 
+## Highlights
+
+| | |
+|---|---|
+| **Enhanced lighting** | per-pixel lights, headlight pools, sirens, neon signs, bloom, burning cars with smoke and embers - or the game's own look |
+| **Gore** | bodies that stay, bigger pools, bloody tyre tracks and drift marks from every car that runs someone over |
+| **Map and minimap** | drawn from the game's own map files with the game's own symbols, and the progress list (jobs, kill frenzies, tokens) in the pause menu |
+| **Smooth frames** | 60 or 120 FPS interpolated, while the game logic keeps its original 30 ticks |
+| **Real widescreen** | 16:9, 16:10, 21:9 - you see more of the city, nothing is stretched |
+| **Controller first** | any SDL3 gamepad with rumble, analogue steering and pedals, every function mappable, button combinations, three profiles |
+| **Day / night and camera** | street lamps and headlights at night; a steady manual camera, one distance on foot and one in a car |
+| **Save anywhere** | optional saves from the pause menu that bring you back exactly where you were |
+| **Mods** | a `mods/` folder for graphics, maps, scripts, texts and sounds - and mods with their own code through the mod API |
+| **MIXTAPE** | your own albums as a radio station |
+| **Shaders** | RetroArch slang presets (CRT, scanlines, ...) through librashader |
+| **9 languages** | English and Spanish built in, seven more with the translations pack |
+| **Android** | the same game on phones and handhelds, with touch controls - [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
+
 ## Download and play
 
 Download the latest release from [Releases](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases).
 
-- **Windows:** `GTA2-windows-x86_64.zip` - unpack it into an empty folder and start `gta2_launcher.exe` in it (the
+- **Windows:** [`GTA2-windows-x86_64.zip`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-windows-x86_64.zip) - unpack it into an empty folder and start `gta2_launcher.exe` in it (the
   game itself is built into `data\gta2_recomp.exe`; keep starting the launcher). Windows 10 or 11, 64-bit, and a
   Vulkan 1.1 driver. The files are not signed: Windows SmartScreen may ask once ("More info" -> "Run anyway").
-- **Linux:** `GTA2-x86_64.AppImage` (make it executable and start it), or `GTA2-linux-x86_64.tar.gz` if you cannot
+- **Linux:** [`GTA2-x86_64.AppImage`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-x86_64.AppImage) (make it executable and start it), or [`GTA2-linux-x86_64.tar.gz`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-linux-x86_64.tar.gz) if you cannot
   use AppImages (no FUSE). Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later) and a Vulkan 1.1
   driver.
 
 At the first start the launcher asks for your **GTA 2 installer (`GTA2.exe`)** - or a folder with an **installed
-GTA 2** - and, optionally, the **translations pack** (`GTA2-translations.pak`, its own download in the release). It
+GTA 2** - and, optionally, the **translations pack** ([`GTA2-translations.pak`](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/releases/latest/download/GTA2-translations.pak), its own download in the release). It
 unpacks the game files, translates `gta2.exe` and the movie decoder to C and compiles them; this takes a few
 minutes, once. Later starts go straight into the game. Your installer or folder is only read, never changed.
 
 Everything stays in the game's folder: `game/` (the game's files), `saves/` (your saves and settings), `data/`
 (logs, caches - safe to delete), `media/` (your own music), `shader/` (your shader packs). Nothing is written anywhere else.
 
-## Features
+## Features in detail
+
+Every addition has its own switch in RECOMP OPTIONS - turn off what you do not want. Click a topic to open it.
+
+<details>
+<summary><b>Options, rendering and shaders</b></summary>
 
 - **RECOMP OPTIONS** in the game's own options menu (no separate settings program):
   - **Rendering:** display mode (borderless / fullscreen / windowed), render resolution, texture filtering, frame
@@ -51,6 +86,25 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   - **Enhancements:** language, the minimap, a day / night cycle, a manual camera, and the settings of the old
     GTA 2 Manager (pedestrians, traffic, sprint), and GORE
   - **Cheats:** the game's own cheats as switches
+
+</details>
+
+<details>
+<summary><b>Lighting and gore</b></summary>
+
+- **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
+  lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
+  shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
+  blood on / off, bodies stay, bigger pools, longer-lasting blood, bloody tyre tracks from every car that runs
+  someone over (fresh from the first car, less from each one after) and bloody drift marks out of the pool - NPC
+  cars and your own car each with their own chance in 5 % steps, track length. Details:
+  [docs/re/lighting.md](docs/re/lighting.md)
+
+</details>
+
+<details>
+<summary><b>Minimap, map and pause menu</b></summary>
+
 - **Minimap and map:** a radar drawn from the game's own map files - size, zoom and position of your choice, round
   (default) or square. Gang phones, tokens, weapons, power-ups and kill frenzies show the game's own pictures of
   them, police cars the HUD's wanted head; missions, churches, garages and police each on their own switch (all on
@@ -60,6 +114,12 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   is clear (default) or dark. The game's own navigation arrows
   sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off; the
   first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS)
+
+</details>
+
+<details>
+<summary><b>Camera, day / night and saving</b></summary>
+
 - **Manual camera** (ENHANCEMENTS > CAMERA, off by default): a steady camera - one fixed height on foot and in a car
   (the far view of a fast car), no automatic zoom, the car kept in the middle of the screen - zoomed step by step
   with a button of your choice, from 0.6X (close, about the game's own view on foot) through 0.8X and 1.0X out to
@@ -73,6 +133,12 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 - **Save anywhere** (off by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
   water or off the street) and LOAD GAME in the main menu bring you back exactly where you saved; the church saves
   work as before
+
+</details>
+
+<details>
+<summary><b>Controls</b></summary>
+
 - **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions), a classic and a modern pad layout plus your
   own mapping. MODERN: gas and brake on the triggers, aiming with the right stick. CUSTOM: every function on foot and
   in a car mapped apart, walking and steering too, and each function on up to two buttons (press a second button
@@ -88,13 +154,12 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
   alone for a moment
 - **Sprint** (ENHANCEMENTS > SPRINT): a short sprint with a stamina bar, two presets, the bar's place of your choice
-- **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
-  lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
-  shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
-  blood on / off, bodies stay, bigger pools, longer-lasting blood, bloody tyre tracks from every car that runs
-  someone over (fresh from the first car, less from each one after) and bloody drift marks out of the pool - NPC
-  cars and your own car each with their own chance in 5 % steps, track length. Details:
-  [docs/re/lighting.md](docs/re/lighting.md)
+
+</details>
+
+<details>
+<summary><b>Mods, music and languages</b></summary>
+
 - **Mods:** every folder in `mods/` is one mod whose files stand in for the game's (graphics, maps, scripts,
   texts, sounds) - nothing in the game's own folder is changed; a folder name starting with `_` switches it off.
   RECOMP OPTIONS > MODS lists them, switches each on or off and shows each mod's own options. A mod can bring its own
@@ -105,6 +170,9 @@ Everything stays in the game's folder: `game/` (the game's files), `saves/` (you
 - **Languages:** English and Spanish come with the game. The translations pack adds **German, French, Italian, Polish,
   Russian, Japanese and Chinese** (all game texts; the port's own menus stay English, radio station names stay as
   they are). Pick the language in the game's options.
+
+</details>
+
 - Crash-safe saves, a detailed log in `data/gta2.log` (the previous run in `gta2.previous.log`)
 
 ## Known issues
