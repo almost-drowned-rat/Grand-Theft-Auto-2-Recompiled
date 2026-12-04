@@ -272,8 +272,8 @@ static double play_dt(void)
 }
 
 /* ---- rain ----------------------------------------------------------------------------------------------------- */
-#define MAX_DROPS 2600
-#define MAX_SPLASH 1600
+#define MAX_DROPS 20800   /* the fine drops: doubled, then four times that (maintainer 2026-12-04) */
+#define MAX_SPLASH 8000
 typedef struct { float x, y, z, ground, speed, len; uint32_t col; } drop;
 typedef struct { float x, y, z, age, size; uint8_t rings; } splash;
 static drop g_drop[MAX_DROPS];
@@ -403,7 +403,7 @@ static void rain_draw(double dt, float player_z)
         float fall = g_now.fall * d->speed;
         d->z -= fall * ticks;
         if (d->z <= 0) {
-            if (g_nsplash < MAX_SPLASH)
+            if (g_nsplash < MAX_SPLASH && rnd01() < 0.5f)   /* half of the drops splash (maintainer 2026-12-04) */
                 g_splash[g_nsplash++] = (splash){ d->x, d->y, d->ground + 0.02f, 0, 0.7f + 0.6f * rnd01(),
                                                   (uint8_t)(rnd01() < 0.4f ? (rnd01() < 0.25f ? 2 : 1) : 0) };
             drop_new(d, r, player_z, 0);
@@ -417,7 +417,7 @@ static void rain_draw(double dt, float player_z)
         /* the drop: its head where it is now, its tail up the slant, small and fine */
         float h = d->z + 0.05f * d->len, sl = sqrtf(sx * sx + sy * sy);
         if (dtex)
-            gbh_map_sprite(dtex, d->x + sx * h, d->y + sy * h, d->ground, 0.012f, 0.055f * d->len * sl / 0.30f, rot,
+            gbh_map_sprite(dtex, d->x + sx * h, d->y + sy * h, d->ground, 0.009f, 0.045f * d->len * sl / 0.30f, rot,
                            d->col, 0);
     }
     (void)col;
