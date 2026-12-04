@@ -171,8 +171,7 @@ static int shape_in(int sh, float x, float y, float grow)   /* x, y in -1..1 */
         float r = sqrtf(x * x + y * y);
         return r <= 0.66f + g && r >= 0.36f - g;
     }
-    case SH_X: return (fabsf(x - y) <= 0.26f + g || fabsf(x + y) <= 0.26f + g) && ax <= 0.62f + g && ay <= 0.62f + g;
-    }
+    case SH_X: return (fabsf(x - y) <= 0.26f + g || fabsf(x + y) <= 0.26f + g) && ax <= 0.62f + g && ay <= 0.62f + g;    }
     return 0;
 }
 
@@ -317,6 +316,7 @@ static int model_frame(int m)
  * rim towards it when outside - the way to go) and the big map; gone when the player gets there or the district
  * changes. Blocks, as the map. */
 #define C_WAYPOINT RGB(40, 255, 190)
+#define C_WAYPOINT_DIM RGB(10, 120, 90)
 #define WP_REACHED 2.5f   /* blocks */
 static int g_wp_on;
 static float g_wp_x, g_wp_y, g_cur_x, g_cur_y;
@@ -339,7 +339,9 @@ static void waypoint_blip(float pz)
             return;
         }
     }
-    add_blip(g_wp_x, g_wp_y, pz, SH_DIAMOND, C_WAYPOINT, 3, 1.5f);   /* 3: always shown, on the rim when outside */
+    /* a blinking cross as the map's cursor (maintainer 2026-12-05), mint and a darker mint, so it is not the cursor */
+    uint32_t c = (wr_time_ms() / 400u) % 2u ? C_WAYPOINT : C_WAYPOINT_DIM;
+    add_blip(g_wp_x, g_wp_y, pz, SH_CROSS, c, 3, 1.6f);   /* the church's cross (maintainer 2026-12-05), mint */   /* 3: always shown, on the rim when outside */
 }
 
 /* the MAP page opens: the cursor on the waypoint, else on the player */
@@ -1108,7 +1110,7 @@ int gta2_radar_draw_full(X86Ctx *ctx, float x, float y, float s)
     v.s = keep;
     /* the waypoint cursor: a cross, blinking a little so it stands out from the symbols */
     if (shapes_ready()) {
-        float cx, cy, d = fmaxf(10.0f, v.s / 26.0f);
+        float cx, cy, d = fmaxf(12.0f, v.s / 22.0f);   /* a little bigger than the marker */
         to_screen(&v, g_cur_x, g_cur_y, &cx, &cy);
         uint32_t c = (wr_time_ms() / 350u) % 2u ? 0xFFFFFFFFu : C_WAYPOINT;
         float u0 = (float)SH_CROSS / SH_N;

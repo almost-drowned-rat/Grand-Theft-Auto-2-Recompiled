@@ -38,6 +38,8 @@
 #include "mods/gta2_mods.h"
 #include "platform/wr_platform.h"
 #include "wr.h"
+#include "gta2_prompts.h"   /* the button / key symbols (Kenney's Input Prompts, CC0) */
+#include <SDL3/SDL.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -1496,6 +1498,331 @@ static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi
     put_text(ctx, v, (sw - text_w(ctx, v, hi, title_sc)) / 2, (int)(410 * fy), hi, title_sc);
 }
 
+/* ---- KEY HINTS (maintainer 2026-12-05) ---------------------------------------------------------------------------
+ * In every menu, at the bottom right: line 1 CONFIRM and BACK, line 2 (pages that have them) CLEAR and DEFAULT, the
+ * symbols of a column one above the other. The device used last decides the symbols: the keyboard's keys, or the
+ * pad's own buttons (Xbox A B X Y, PlayStation's four shapes, Nintendo's B A Y X - by their place on the pad). */
+enum { HD_KEYS, HD_XBOX, HD_PS, HD_NIN };
+enum { HB_SOUTH, HB_EAST, HB_WEST, HB_NORTH };   /* CONFIRM, BACK, CLEAR, DEFAULT */
+/* The symbols: Kenney's "Input Prompts" (CC0, www.kenney.nl) in one atlas, src/gta2_prompts.h (tools/make_prompts.py).
+ * A cell's picture fills about 3/4 of it: drawn at SYM_D times the text's height, a symbol is a little taller than
+ * the text, SYM_W of that is its room in a line. */
+#define SYM_D 1.2f   /* maintainer 2026-12-05: smaller, room between the lines (was 1.75, then 1.45) */
+#define SYM_W 0.8f
+static void *g_pr_tex;
+static int g_pr_failed;
+
+static int pr_ready(void)
+{
+    if (g_pr_tex)
+        return 1;
+    if (g_pr_failed)
+        return 0;
+    SDL_IOStream *io = SDL_IOFromConstMem(k_pr_png, sizeof k_pr_png);
+    SDL_Surface *s = io ? SDL_LoadPNG_IO(io, true) : NULL;
+    SDL_Surface *c = s ? SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA32) : NULL;
+    if (s)
+        SDL_DestroySurface(s);
+    uint32_t *img = c ? malloc((size_t)c->w * (size_t)c->h * 4) : NULL;
+    if (img) {
+        for (int y = 0; y < c->h; y++)
+            memcpy(img + (size_t)y * (size_t)c->w, (const uint8_t *)c->pixels + (size_t)y * (size_t)c->pitch,
+                   (size_t)c->w * 4);
+        g_pr_tex = gbh_port_atlas_create(img, (uint32_t)c->w, (uint32_t)c->h);
+        free(img);
+    }
+    if (c)
+        SDL_DestroySurface(c);
+    if (!g_pr_tex) {
+        g_pr_failed = 1;
+        wr_log("menu: the button symbols did not load (%s) - text instead", SDL_GetError());
+        return 0;
+    }
+    return 1;
+}
+
+static void pr_draw(int cell, float cx, float cy, float d)
+{
+    float u0 = (float)(cell % PR_COLS) / PR_COLS, v0 = (float)(cell / PR_COLS) / PR_ROWS;
+    gbh_port_atlas_quad(g_pr_tex, cx - d / 2, cy - d / 2, d, d, u0, v0, u0 + 1.0f / PR_COLS, v0 + 1.0f / PR_ROWS,
+                        0xFFFFFFFFu, 0);
+}
+
+/* a pad control's cell for this pad kind (the atlas: the same order for each kind); -1 = none (HOME / GUIDE) */
+static int pr_pad_cell(int kind, int c)
+{
+    int base = kind == 2 /* HD_PS */ ? PR_P_SOUTH : kind == 3 /* HD_NIN */ ? PR_N_SOUTH : PR_X_SOUTH;
+    switch (c) {
+    case WR_PAD_SOUTH: return base + 0;
+    case WR_PAD_EAST: return base + 1;
+    case WR_PAD_WEST: return base + 2;
+    case WR_PAD_NORTH: return base + 3;
+    case WR_PAD_LB: return base + 4;
+    case WR_PAD_RB: return base + 5;
+    case WR_PAD_LT: return base + 6;
+    case WR_PAD_RT: return base + 7;
+    case WR_PAD_LSTICK: return base + 8;
+    case WR_PAD_RSTICK: return base + 9;
+    case WR_PAD_START: return base + 10;
+    case WR_PAD_BACK: return base + 11;
+    case WR_PAD_DPAD_UP: return base + 12;
+    case WR_PAD_DPAD_DOWN: return base + 13;
+    case WR_PAD_DPAD_LEFT: return base + 14;
+    case WR_PAD_DPAD_RIGHT: return base + 15;
+    case WR_PAD_LEFT_STICK_LEFT: return base + 16;
+    case WR_PAD_LEFT_STICK_RIGHT: return base + 17;
+    case WR_PAD_LEFT_STICK_UP: return base + 18;
+    case WR_PAD_LEFT_STICK_DOWN: return base + 19;
+    case WR_PAD_RIGHT_STICK_LEFT: return base + 20;
+    case WR_PAD_RIGHT_STICK_RIGHT: return base + 21;
+    case WR_PAD_RIGHT_STICK_UP: return base + 22;
+    case WR_PAD_RIGHT_STICK_DOWN: return base + 23;
+    case 62 /* CTL_RS_ANY: the right stick, any direction */: return base + 24;
+    default: return -1;
+    }
+}
+
+/* a key's cell by its name (wr_key_name, SDL's); -1 = none: drawn as a key cap with the name */
+static int pr_key_cell(const char *name)
+{
+    for (int i = 0; i < (int)(sizeof k_pr_key_name / sizeof k_pr_key_name[0]); i++)
+        if (!strcmp(name, k_pr_key_name[i]))
+            return PR_K_0 + i;
+    return -1;
+}
+
+/* the first pad's kind (HD_KEYS = none); *ps_gen: 3, 4 or 5 for a PlayStation pad */
+static int pad_kind(int *ps_gen)
+{
+    int n = 0, kind = HD_KEYS, gen = 4;
+    SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    if (ids && n > 0) {
+        switch (SDL_GetGamepadTypeForID(ids[0])) {
+        case SDL_GAMEPAD_TYPE_PS3: kind = HD_PS, gen = 3; break;
+        case SDL_GAMEPAD_TYPE_PS4: kind = HD_PS, gen = 4; break;
+        case SDL_GAMEPAD_TYPE_PS5: kind = HD_PS, gen = 5; break;
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO: case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+            kind = HD_NIN; break;
+        default: kind = HD_XBOX; break;
+        }
+    }
+    SDL_free(ids);
+    /* tests: GTA2_PROMPTS=xbox / ps / switch shows that kind's symbols whatever pad is in */
+    const char *force = getenv("GTA2_PROMPTS");
+    if (force && kind != HD_KEYS)
+        kind = !strcmp(force, "ps") ? HD_PS : !strcmp(force, "switch") ? HD_NIN : !strcmp(force, "xbox") ? HD_XBOX : kind;
+    if (ps_gen)
+        *ps_gen = gen;
+    return kind;
+}
+
+/* the device used last: a real key -> the keyboard, a pad's button or stick -> that pad's kind */
+static int hint_device(void)
+{
+    static int dev = -1;
+    int nk = 0;
+    const bool *ks = SDL_GetKeyboardState(&nk);
+    int key = 0;
+    for (int i = 4; ks && i < nk && !key; i++)   /* 4: SDL_SCANCODE_A, the first real one */
+        key = ks[i];
+    if (key)
+        dev = HD_KEYS;
+    else if (wr_pad_controls() || dev < 0) {
+        int kind = pad_kind(NULL);
+        if (kind != HD_KEYS || dev < 0)
+            dev = kind;
+    }
+    return dev;
+}
+
+/* the keyboard's four (SDL's names): CONFIRM, BACK, CLEAR, DEFAULT */
+static const char *const k_hint_key[4] = { "RETURN", "ESCAPE", "DELETE", "HOME" };
+
+/* one symbol's room in the line (th = the text's height) */
+static float hint_sym_w(float th) { return th * SYM_D * SYM_W; }
+
+/* one symbol with its middle at (cx, cy); b = WR_PAD_SOUTH .. NORTH */
+static void hint_sym(int dev, int b, float cx, float cy, float th)
+{
+    int cell = dev == HD_KEYS ? pr_key_cell(k_hint_key[b]) : pr_pad_cell(dev, b);
+    if (cell >= 0)
+        pr_draw(cell, cx, cy, th * SYM_D);
+}
+
+/* the two lines in a W x H space; label[b] NULL = that one not shown (line 2 only when CLEAR or DEFAULT is) */
+static void draw_hints(X86Ctx *ctx, float W, float H, uint16_t font, uint32_t sc, const char *const label[4])
+{
+    if (!pr_ready())
+        return;
+    if (!g_strbuf)
+        g_strbuf = wr_galloc(256);
+    int dev = hint_device();
+    float th = (float)text_w(ctx, "M", font, sc) * 1.1f;   /* the game font: about as high as an M is wide */
+    if (th < 4)
+        return;
+    int two = label[HB_WEST] || label[HB_NORTH];
+    float gap = th * 0.5f, colgap = th * 1.6f, rowh = th * 1.9f, margin = th * 1.0f;
+    float symw[2] = { 0, 0 }, txtw[2] = { 0, 0 };
+    for (int b = 0; b < 4; b++) {
+        if (!label[b])
+            continue;
+        int c = b == HB_SOUTH || b == HB_WEST ? 0 : 1;
+        symw[c] = fmaxf(symw[c], hint_sym_w(th));
+        txtw[c] = fmaxf(txtw[c], (float)text_w(ctx, label[b], font, sc));
+    }
+    float colw[2] = { symw[0] + gap + txtw[0], symw[1] + gap + txtw[1] };
+    float total = colw[0] + (colw[0] > 0 && colw[1] > 0 ? colgap : 0) + colw[1];
+    float x0 = W - margin - total, ybot = H - margin - rowh / 2;
+    float ytop = two ? ybot - rowh : ybot;
+    gbh_port_rect(x0 - th * 0.6f, ytop - rowh / 2 - th * 0.1f, total + th * 1.2f, (ybot - ytop) + rowh + th * 0.2f,
+                  0x90000000u);
+    for (int b = 0; b < 4; b++) {
+        if (!label[b])
+            continue;
+        int c = b == HB_SOUTH || b == HB_WEST ? 0 : 1;
+        float xc = c ? x0 + colw[0] + (colw[0] > 0 ? colgap : 0) : x0;
+        float cy = b == HB_SOUTH || b == HB_EAST ? ytop : ybot;
+        hint_sym(dev, b, xc + symw[c] / 2, cy, th);
+        put_text(ctx, label[b], (int)(xc + symw[c] + gap), (int)(cy - th / 2), font, sc);
+    }
+}
+
+/* ---- CUSTOM MAPPING's bindings as the pad's own symbols (maintainer 2026-12-05) -----------------------------------
+ * The value of a binding line ("LB + A / X") is drawn as symbols of the pad that is connected (no pad: Xbox), the
+ * keyboard's keys as key caps; "/", "+", "-" and PRESS A BUTTON stay text. */
+#define CTL_RSTICK_ANY 62   /* gta2_input.c's CTL_RS_ANY: "the right stick, any direction" */
+
+/* a pad control by its name (wr_pad_control_name; "R-STICK" = any direction); -1 none */
+static int ctl_by_name(const char *s, size_t n)
+{
+    if (n == 7 && !strncmp(s, "R-STICK", 7))
+        return CTL_RSTICK_ANY;
+    for (int c = 0; c < WR_PAD_N; c++) {
+        const char *nm = wr_pad_control_name(c);
+        if (strcmp(nm, "-") && strlen(nm) == n && !strncmp(s, nm, n))
+            return c;
+    }
+    return -1;
+}
+
+/* a pad control's room: its symbol, or (HOME / GUIDE, none in the atlas) its name */
+static float ctl_w(X86Ctx *ctx, int kind, int c, uint16_t font, uint32_t sc, float th)
+{
+    if (pr_pad_cell(kind, c) >= 0)
+        return th * SYM_D * SYM_W;
+    return (float)text_w(ctx, wr_pad_control_name(c), font, sc);
+}
+
+/* a pad control's symbol, its left edge at x */
+static void ctl_draw(X86Ctx *ctx, int kind, int c, float x, float cy, uint16_t font, uint32_t sc, float th)
+{
+    int cell = pr_pad_cell(kind, c);
+    if (cell >= 0)
+        pr_draw(cell, x + th * SYM_D * SYM_W / 2, cy, th * SYM_D);
+    else
+        put_text(ctx, wr_pad_control_name(c), (int)x, (int)(cy - th / 2), font, sc);
+}
+
+/* a key: its symbol, else a key cap with its name (a light rim, dark inside) */
+static float cap_w(X86Ctx *ctx, const char *s, uint16_t font, uint32_t sc, float th)
+{
+    if (pr_key_cell(s) >= 0)
+        return th * SYM_D * SYM_W;
+    return (float)text_w(ctx, s, font, sc) + th * 0.9f;
+}
+static void cap_draw(X86Ctx *ctx, const char *s, float x, float cy, uint16_t font, uint32_t sc, float th)
+{
+    int cell = pr_key_cell(s);
+    if (cell >= 0) {
+        pr_draw(cell, x + th * SYM_D * SYM_W / 2, cy, th * SYM_D);
+        return;
+    }
+    float w = cap_w(ctx, s, font, sc, th), h = th * 1.2f;
+    gbh_port_rect(x, cy - h / 2, w, h, 0xFFF0F0F0u);
+    gbh_port_rect(x + 1.5f, cy - h / 2 + 1.5f, w - 3, h - 3, 0xFF303030u);
+    put_text(ctx, s, (int)(x + th * 0.45f), (int)(cy - th / 2), font, sc);
+}
+
+/* a binding line's value, its right edge at xr, the line's top at y; two passes: measure, then draw */
+static void bind_value_draw(X86Ctx *ctx, const char *v, int keyboard, float xr, int y, uint16_t font, uint32_t sc)
+{
+    if (!pr_ready()) {
+        put_text(ctx, v, (int)xr - text_w(ctx, v, font, sc), y, font, sc);
+        return;
+    }
+    int kind = pad_kind(NULL);
+    if (kind == HD_KEYS)
+        kind = HD_XBOX;   /* no pad: the Xbox names, as the text had them */
+    float th = (float)text_w(ctx, "M", font, sc) * 1.1f, cy = (float)y + th / 2, sp = th * 0.3f;
+    float total = 0, x = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass)
+            x = xr - total;
+        const char *p = v;
+        while (*p) {
+            const char *sep = NULL, *q = p;
+            for (; *q; q++)
+                if (!strncmp(q, " / ", 3) || !strncmp(q, " + ", 3)) {
+                    sep = q;
+                    break;
+                }
+            size_t n = (size_t)(q - p);
+            char tok[48];
+            snprintf(tok, sizeof tok, "%.*s", (int)(n < sizeof tok - 1 ? n : sizeof tok - 1), p);
+            int c = keyboard ? -1 : ctl_by_name(p, n);
+            int is_text = !strcmp(tok, "-") || !strcmp(tok, "?") || strstr(tok, "PRESS ") == tok;
+            float w;
+            if (c >= 0)
+                w = ctl_w(ctx, kind, c, font, sc, th);
+            else if (keyboard && !is_text)
+                w = cap_w(ctx, tok, font, sc, th);
+            else
+                w = (float)text_w(ctx, tok, font, sc);
+            if (pass) {
+                if (c >= 0)
+                    ctl_draw(ctx, kind, c, x, cy, font, sc, th);
+                else if (keyboard && !is_text)
+                    cap_draw(ctx, tok, x, cy, font, sc, th);
+                else
+                    put_text(ctx, tok, (int)x, y, font, sc);
+            }
+            x += w;
+            if (!sep)
+                break;
+            char s2[2] = { sep[1], 0 };   /* "/" or "+" with a little room around */
+            float sw = (float)text_w(ctx, s2, font, sc);
+            if (pass)
+                put_text(ctx, s2, (int)(x + sp), y, font, sc);
+            x += sw + 2 * sp;
+            p = sep + 3;
+        }
+        if (!pass)
+            total = x;
+    }
+}
+
+/* the hints of the port page shown now: CLEAR on CUSTOM MAPPING, DEFAULT where a line can go back to its default */
+static void page_hints(const char *label[4])
+{
+    label[HB_SOUTH] = "CONFIRM";
+    label[HB_EAST] = "BACK";
+    label[HB_WEST] = label[HB_NORTH] = NULL;
+    if (g_vp == VP_MAP) {
+        label[HB_SOUTH] = "SET MARKER";
+        return;
+    }
+    const mpage *pg = &g_pages[g_vp];
+    for (int i = 0; i < pg->n; i++)
+        switch (pg->l[i].kind) {
+        case L_BIND: label[HB_WEST] = "CLEAR"; /* fall through */
+        case L_OPT: case L_VOL: case L_CHEAT: case L_SHPARAM: case L_MODON: case L_MODOPT:
+            label[HB_NORTH] = "DEFAULT";
+            break;
+        default: break;
+        }
+}
+
 #define X_LABEL 290
 #define X_RIGHT 615
 #define Y_FIRST 205
@@ -1531,13 +1858,25 @@ static void name_entry_panel(X86Ctx *ctx, uint32_t f)
 #endif
 }
 
+static void menu_draw_page(X86Ctx *ctx, uint32_t f);
 void gta2_menu_draw(X86Ctx *ctx)
 {
     uint32_t f = fe();
-    if (f)
-        name_entry_panel(ctx, f);
-    if (!f || wr_rd16(f + FE_PAGE) != PORT_PAGE || g_last_page != PORT_PAGE)
+    if (!f)
         return;
+    name_entry_panel(ctx, f);
+    int port = wr_rd16(f + FE_PAGE) == PORT_PAGE && g_last_page == PORT_PAGE;
+    if (port)
+        menu_draw_page(ctx, f);
+    /* KEY HINTS in every menu (maintainer 2026-12-05): the game's own pages CONFIRM / BACK, ours also CLEAR / DEFAULT */
+    const char *label[4] = { "CONFIRM", "BACK", NULL, NULL };
+    if (port)
+        page_hints(label);
+    draw_hints(ctx, 556, 471, wr_rd16(f + FE_FONT), 0x2800u, label);   /* left of the Rockstar badge, its height */
+}
+
+static void menu_draw_page(X86Ctx *ctx, uint32_t f)
+{
     if (!g_strbuf)
         g_strbuf = wr_galloc(256);
     uint16_t font = wr_rd16(f + FE_FONT), hi = wr_rd16(FONT_HILITE);
@@ -1579,7 +1918,9 @@ void gta2_menu_draw(X86Ctx *ctx)
             continue;
         }
         put_text(ctx, line_label(l), xl, y, fo, SCALE);
-        if (v[0])
+        if (v[0] && l->kind == L_BIND)   /* the pad's own symbols (maintainer 2026-12-05) */
+            bind_value_draw(ctx, v, g_map_keyboard, (float)xr, y, fo, SCALE);
+        else if (v[0])
             put_text(ctx, v, xr - text_w(ctx, v, fo, SCALE), y, fo, SCALE);
     }
     if (g_top > 0)
@@ -1943,10 +2284,19 @@ static int pause_line(X86Ctx *ctx, int k, uint32_t *type, uint32_t *frame)
 #define P_HI_SCALE   0x2000u   /* font 6 at half size = font 1's height */
 
 /* After the game drew its HUD (sub_004CA440, inside Begin/EndScene). */
+static void pause_draw_page(X86Ctx *ctx);
 void gta2_pause_draw(X86Ctx *ctx)
 {
     if (!g_pause_open || g_gta2_test_grab > 0)   /* TAKE TEST PICTURE: the game's picture without the menu */
         return;
+    pause_draw_page(ctx);
+    const char *label[4];   /* KEY HINTS (maintainer 2026-12-05) */
+    page_hints(label);
+    draw_hints(ctx, (float)g_gfx.w, (float)g_gfx.h, P_FONT, P_FONT_SCALE * 5 / 8, label);
+}
+
+static void pause_draw_page(X86Ctx *ctx)
+{
     if (!g_strbuf)
         g_strbuf = wr_galloc(256);
     int sw = (int)g_gfx.w, sh = (int)g_gfx.h;
@@ -1994,9 +2344,6 @@ void gta2_pause_draw(X86Ctx *ctx)
             }
         }
         put_text(ctx, "MAP", (int)x, (int)((float)sh * 0.02f), P_HI, P_HI_SCALE * 2);   /* over it, above it */
-        /* the waypoint's keys, right of the title (maintainer 2026-12-04) */
-        put_text(ctx, "MOVE THE CROSS, A / ENTER: SET OR REMOVE MARKER", (int)(x + (float)sh * 0.16f),
-                 (int)((float)sh * 0.06f), P_FONT, P_FONT_SCALE * 5 / 8);
         return;
     }
     const mpage *pg = &g_pages[g_vp];
@@ -2039,7 +2386,9 @@ void gta2_pause_draw(X86Ctx *ctx)
             continue;
         }
         put_text(ctx, line_label(l), x0, y, fo, sc);
-        if (v[0])
+        if (v[0] && l->kind == L_BIND)   /* the pad's own symbols (maintainer 2026-12-05) */
+            bind_value_draw(ctx, v, g_map_keyboard, (float)xr, y, fo, sc);
+        else if (v[0])
             put_text(ctx, v, xr - text_w(ctx, v, fo, sc), y, fo, sc);
     }
     if (g_top > 0)

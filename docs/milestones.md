@@ -233,6 +233,10 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [x] From the Android port: ASPECT RATIO AUTO (the display's own shape; default on Android), name entry - Return
       held when it opens no longer confirms the empty name
 - [x] CUSTOM MAPPING: Square / X (Delete / Backspace) takes a function off its buttons
+- [x] Key hints in every menu (bottom right: CONFIRM / BACK, CLEAR / DEFAULT) and CUSTOM MAPPING's bindings as
+      symbols - Xbox, PlayStation (PS1 look), Switch or keyboard, by the device used last (Kenney's Input Prompts,
+      CC0)
+- [x] The waypoint as a blinking cross (the church's) on both maps
 
 ## v1.2.0 (maintainer 2026-12-04)
 - [x] Portuguese (Brazil) and Portuguese (Portugal) in the translations pack (issue #20; letters b / t, own glyphs

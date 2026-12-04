@@ -45,7 +45,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play<br>- your own waypoint, set on the map |
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
-| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- CLASSIC, MODERN (gas and brake on the triggers) or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- keyboard only or keyboard + mouse |
+| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- CLASSIC, MODERN (gas and brake on the triggers) or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
 | 🌙 | **Day / night and camera** | - day, sunset, night and sunrise<br>- street lamps at night, headlights from dusk<br>- a full day in 12, 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the swinging<br>- one distance on foot and one in a car, gliding between them<br>- the view pulls out smoothly as the car gets faster |
 | 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- 10 save slots and an autosave when a job starts<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
@@ -197,6 +197,9 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
   alone for a moment. One button may carry several functions; Square / X (Delete or Backspace on the keyboard)
   takes a function off its buttons, Y (Home) brings back its default
+- **Button symbols:** every menu shows its keys at the bottom right (CONFIRM / BACK, and CLEAR / DEFAULT where they
+  work), and CUSTOM MAPPING shows each binding - as the symbols of the device used last: Xbox, PlayStation (in the
+  PS1 look), Switch, or the keyboard's keys; it switches by itself the moment you press a key or a button
 - **Sprint** (ENHANCEMENTS > SPRINT): a short sprint with a stamina bar, two presets, the bar's place of your choice
 
 </details>
@@ -267,6 +270,7 @@ never committed.
 - [SDL](https://libsdl.org), [librashader](https://github.com/SnowflakePowered/librashader),
   [capstone](https://www.capstone-engine.org), [pefile](https://github.com/erocarrera/pefile),
   [unshield](https://github.com/twogood/unshield), dr_libs, stb_vorbis, Noto fonts
+- [Kenney](https://kenney.nl) for the button and key symbols ("Input Prompts", CC0)
 
 Licence: MIT for the port (the Linux launcher GPL-3.0) - see `LICENSES.md`.
 
