@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <SDL3/SDL.h>
 
 
 /* 0x004031C0 GetDXVersion(DWORD *version, DWORD *platform), stdcall: the DX
@@ -198,6 +199,52 @@ void sub_00461960(RECOMP_PARAMS)
 /* 0x0045A320 the frontend (menus) loop step: a frame when timeGetTime
  * reaches [this+0xC9C8], else it returns at once and WinMain calls it again
  * - a spin at 100 % of a core. Same wrapper: sleep up to the deadline. */
+/* The on-screen keyboard (Android name entry, GTA 2 Android issue #4) sends every key as a press and a release at
+ * once - the menu reads the key state once a frame and missed them. Its keys queue here and each is held down
+ * for 70 ms, then 50 ms up, one after the other (read through the port's key hook, gta2_input.c dik_hook). */
+static SDL_AtomicInt g_typing_on;
+#define TYPED_N 64
+static uint8_t g_typed[TYPED_N];
+static SDL_AtomicInt g_typed_w, g_typed_r;
+
+#if defined(__ANDROID__)
+static bool SDLCALL typed_watch(void *u, SDL_Event *e)
+{
+    (void)u;
+    if (e->type != SDL_EVENT_KEY_DOWN || e->key.repeat || !SDL_GetAtomicInt(&g_typing_on))
+        return true;
+    uint8_t vk, dik;
+    if (!wr_key_from_sdl((int)e->key.scancode, &vk, &dik) || !dik)
+        return true;
+    int w = SDL_GetAtomicInt(&g_typed_w);
+    if (w - SDL_GetAtomicInt(&g_typed_r) < TYPED_N) {
+        g_typed[w % TYPED_N] = dik;
+        SDL_SetAtomicInt(&g_typed_w, w + 1);
+    }
+    return true;
+}
+#endif
+
+void gta2_typed_keys(uint8_t st[256])
+{
+    static uint8_t cur;
+    static uint32_t t0;
+    uint32_t now = wr_time_ms();
+    if (cur) {
+        uint32_t el = now - t0;
+        if (el < 70) { st[cur] = 0x80; return; }
+        if (el < 120) return;
+        cur = 0;
+    }
+    int r = SDL_GetAtomicInt(&g_typed_r);
+    if (r != SDL_GetAtomicInt(&g_typed_w)) {
+        cur = g_typed[r % TYPED_N];
+        SDL_SetAtomicInt(&g_typed_r, r + 1);
+        t0 = now;
+        st[cur] = 0x80;
+    }
+}
+
 extern void sub_0045A320_gen(RECOMP_PARAMS);
 uint32_t g_gta2_frontend_ms;   /* last frontend step: the menus are on screen */
 
@@ -211,6 +258,60 @@ void sub_0045A320(RECOMP_PARAMS)
     uint32_t self = ctx->r_ecx;
     uint64_t f0 = gta2_frames_presented();
     sub_0045A320_gen(ctx, base);
+    /* name entry (mode 3) / parental code (mode 5, docs/re/frontend.md) */
+    if (wr_mem_valid(self + 0x110u, 4)) {
+        uint32_t mode = MEM32(self + 0x110u);
+        int want = mode == 3 || mode == 5;
+        static int typing, hold_ret;
+        uint8_t k[256];
+        /* the key that opened it (Return, or a pad's A held a little longer) repeats in the entry after ~0.2 s and
+         * so confirmed the empty name at once (GTA 2 Android issue #4): Return stays away from the game until it
+         * is released */
+        if (want && !typing) {
+            wr_keys_dik_state(k);
+            if (k[0x1C] & 0x80) { g_wr_key_hidden[0x1C] = 1; hold_ret = 1; }
+        }
+        if (hold_ret) {
+            wr_keys_dik_state(k);
+            if (!(k[0x1C] & 0x80) || !want) { g_wr_key_hidden[0x1C] = 0; hold_ret = 0; }
+        }
+#if defined(__ANDROID__)
+        /* Android: the game reads typed keys only - the on-screen keyboard shows while it waits for them; SDL
+         * turns the typed text into key presses, Enter confirms (the name is shown above the keyboard:
+         * gta2_menu.c name_entry_panel) */
+        if (want != typing) {
+            SDL_Window *w = SDL_GetKeyboardFocus();
+            if (!w) {
+                int n = 0;
+                SDL_Window **ws = SDL_GetWindows(&n);
+                if (ws && n > 0) w = ws[0];
+                SDL_free(ws);
+            }
+            if (w) {
+                static int watching;
+                if (!watching) { SDL_AddEventWatch(typed_watch, NULL); watching = 1; }
+                SDL_SetAtomicInt(&g_typing_on, want);
+                if (!want) SDL_SetAtomicInt(&g_typed_r, SDL_GetAtomicInt(&g_typed_w));   /* drop what is left */
+                if (want) {
+                    /* every key straight to the game: no suggestions / composing (they held the letters back),
+                     * capitals (the game's names are upper case) - Android input type: text, visible password,
+                     * no suggestions, all caps */
+                    SDL_PropertiesID p = SDL_CreateProperties();
+                    SDL_SetNumberProperty(p, SDL_PROP_TEXTINPUT_ANDROID_INPUTTYPE_NUMBER, 0x1 | 0x90 | 0x80000 | 0x1000);
+                    SDL_SetBooleanProperty(p, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+                    SDL_StartTextInputWithProperties(w, p);
+                    SDL_DestroyProperties(p);
+                } else {
+                    SDL_StopTextInput(w);
+                }
+                wr_log("name entry: on-screen keyboard %s (frontend mode %u)", want ? "shown" : "hidden", mode);
+                typing = want;
+            }
+        }
+#else
+        typing = want;
+#endif
+    }
     if (gta2_frames_presented() != f0 || !wr_mem_valid(self + 0xC9C8u, 8))
         return;
     if (MEM8(self + 0xC9CCu))
