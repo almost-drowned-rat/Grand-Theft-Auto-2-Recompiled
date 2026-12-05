@@ -174,19 +174,21 @@ manual port opening; steadier and smoother than the original DirectPlay netcode 
 Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 
 ### M9.1 — Analysis (first, nothing built before it)
-- [ ] The game's network code: what is sent, when, how the simulation stays in step (every machine runs the world)
-- [ ] The DirectPlay (DPLAYX) layer in the port today
+- [x] The game's network code: what is sent, when, how the simulation stays in step (every machine runs the world)
+      -> docs/re/multiplayer.md
+- [x] The DirectPlay (DPLAYX) layer in the port today
 - [ ] Determinism across x86-64 and ARM64 (the game is mostly fixed point - prove it with test games)
 - [ ] Which of the port's extras change the world (pedestrians, traffic, day / night, camera view rect -> spawning):
       the host's values for everyone, or off in a network game
 - [ ] 3-4 instances with simulated lag and packet loss
-- [ ] 12 players instead of the original 6: player arrays, start points, HUD / score, bandwidth
+- [x] 12 players instead of the original 6 (the sites listed; the work is M9.4): player arrays, start points, HUD / score, bandwidth
 - [ ] Coop in story mode (M9.5): does the single-player city and its scripts carry several real players?
 
 ### M9.2 — Network layer
-- [ ] DirectPlay -> own network layer (UDP), the same on Windows, Linux and Android
-- [ ] Version check when joining (same game build on every machine)
-- [ ] LAN: games found by themselves, shown in a list
+- [x] DirectPlay -> own network layer (UDP), the same on Windows, Linux and Android (winrecomp wr_net + dplay.c;
+      built and tested on Windows so far)
+- [x] Version check when joining (same game build on every machine)
+- [x] LAN: games found by themselves, shown in a list
 - [ ] Internet: join by code; no port opening by hand (UPnP / NAT-PMP / PCP, hole punching via public STUN; a
       fallback for networks where that fails, e.g. mobile data)
 - [ ] A dropped player never freezes the game; others are told

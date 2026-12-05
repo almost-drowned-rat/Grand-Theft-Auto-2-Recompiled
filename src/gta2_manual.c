@@ -44,6 +44,18 @@ void sub_004031C0(RECOMP_PARAMS)
     WR_RET(0, 2);
 }
 
+/* 0x004089C0 the network dialog (thiscall ui, hInstance; ret 4): registers the UI's event callbacks and shows the
+ * Win32 dialog (browser / lobby) before the game window exists; 1 = OK. The port's MULTIPLAYER lobby in the main
+ * menu replaces it: gta2_mp_netui connects with the session the lobby wrote (docs/re/multiplayer.md). */
+#include "gta2_mp.h"
+void sub_004089C0(RECOMP_PARAMS)
+{
+    (void)base;
+    gta2_mp_netui(ctx, ctx->r_ecx);
+    uint32_t r = ctx->r_eax;
+    WR_RET(r, 1);
+}
+
 /* Sleep until the clock reaches until. The clock is read ONCE per pass: with a second read for the
  * rest, a step past until in between made until - now wrap to ~2^64 ns and the thread slept for good
  * (Android 0.4.1: the picture stood, the music went on; rare, only when preempted right there). */

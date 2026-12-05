@@ -127,3 +127,28 @@ not part of M9.1-M9.3.
 - winrecomp `win32/dplay.c`: IDirectPlay3W + IDirectPlayLobby2W on wr_net; the host decides the order of every
   session change and tells everyone in one stream.
 - The game's dialogs are replaced by the MULTIPLAYER pages of the port's menu (M9.3).
+
+### 9.1 Start of a network game (M9.3, `src/gta2_mp.c`)
+The game plays on the network only when it was started with `-n` (the Win32 dialog sub_004089C0 runs before the
+window exists). The port therefore starts in two steps:
+1. **Lobby** (normal start): MULTIPLAYER in the main menu. The host opens a wr_net session (its settings travel in
+   the session data, 72 bytes), guests find it in the LAN list or by join code / address. START (2 players or more,
+   not more than the map's PlayerCount) sends GO; every machine writes `saves/mp_session.ini` (role, host address,
+   name, player count, settings; valid 180 s) and starts again (`wr_restart`).
+2. **Network game**: `gta2_mp_boot` finds the fresh session file and sets the game's network flag [0x673E2C]=1.
+   sub_004089C0 is replaced (`gta2_manual.c`) by `gta2_mp_netui`: the host fills the settings blob and calls the
+   manager's host function (sub_0040A5B0), waits until every player is in, then starts (sub_0040AB90); a guest
+   asks for the session at the host's address only, joins (sub_0040B8F0) and takes the host's blob. eax = 1 and the
+   game goes on as after the original dialog's OK. Any failure: session file removed, normal start again.
+3. After the network game the port starts again normally (no `-n` in argv; the flag lives only in memory).
+
+Tests (environment): `GTA2_MP_AUTO=host|join:<addr>` opens the lobby by itself, `GTA2_MP_AUTOSTART=<n>` lets the
+host start at n players, `GTA2_MP_NAME`, `GTA2_MP_SESSION` (a session file of its own, two games on one machine),
+`GTA2_MP_INPUT` (the input script for the network game). Script: `D:\MyFiles\projects\gta2\pcw_mp_test.ps1`.
+
+### 9.2 Open points (2026-12-05)
+- Fewer players than the map's PlayerCount (the game's own dialog always filled the map?) - test with a 6P map.
+- The end of a match (time / score limit): what the game does next, and the restart into the menu.
+- Sync check (do_sync_check) with the port's extras on: equal on every machine or off in a network game.
+- Android: text input for name / code, app in the background while hosting.
+- 12 players (M9.4, the 6-player sites in section 6).

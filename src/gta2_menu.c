@@ -39,6 +39,7 @@
 #include "platform/wr_platform.h"
 #include "wr.h"
 #include "gta2_prompts.h"   /* the button / key symbols (Kenney's Input Prompts, CC0) */
+#include "gta2_mp.h"
 #include <SDL3/SDL.h>
 
 #include <ctype.h>
@@ -76,13 +77,14 @@ enum { SND_UP = 1, SND_DOWN = 2, SND_VALUE = 3, SND_SELECT = 5, SND_BACK = 6 };
 enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, VP_EXIT, VP_PAUSE, VP_QUIT, VP_RESTART,
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
        VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA,
-       VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_COUNT };
+       VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_MP, VP_MPLOBBY, VP_COUNT };
 enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
        L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */,
        L_MODENT /* MODS: a mod (arg = its index), opens its page */, L_MODON /* the mod's ON / OFF (code mods) */,
        L_MODOPT /* a line of the mod's own (arg = mod << 8 | option) */,
-       L_SLOTSAVE /* SAVE GAME > a manual slot (arg 1..10) */, L_SLOTLOAD /* LOAD GAME > a slot (arg 0 = AUTOSAVE) */ };
+       L_SLOTSAVE /* SAVE GAME > a manual slot (arg 1..10) */, L_SLOTLOAD /* LOAD GAME > a slot (arg 0 = AUTOSAVE) */,
+       L_MP /* MULTIPLAYER: a line of gta2_mp.c (arg = MPL_*) */ };
 enum { ACT_UNLOCK_AREAS = 1, ACT_RESTART_NOW, ACT_RESTART_LATER, ACT_EXIT_NO, ACT_EXIT_YES, ACT_RESUME, ACT_QUIT_YES,
        ACT_RESTART_YES, ACT_NO, ACT_QUITPROG_YES, ACT_TEST_PICTURE, ACT_DEBUG_SINK, ACT_DEBUG_BACK, ACT_OVERWRITE_YES };
 enum { VOL_MUSIC, VOL_SFX };
@@ -285,6 +287,9 @@ static const mline l_loadslots[] = {
     { "SAVE 9", L_SLOTLOAD, 9 }, { "SAVE 10", L_SLOTLOAD, 10 },
 };
 static int g_slot_pick;   /* OVERWRITE?: the slot asked about */
+/* MULTIPLAYER (M9.3): the lines come from gta2_mp.c, rebuilt every frame (players come and go) */
+static mline l_mp[48];
+static char g_mp_heads[16][48];
 static int g_main_n = 3;   /* the main menu's lines (4 with LOAD GAME): EXIT GAME is the last */
 
 static mpage g_pages[VP_COUNT] = {
@@ -322,6 +327,8 @@ static mpage g_pages[VP_COUNT] = {
     [VP_SAVESLOTS] = { "SAVE GAME", VP_PAUSE, l_saveslots, GTA2_SAVE_SLOTS },
     [VP_OVERWRITE] = { "OVERWRITE?", VP_SAVESLOTS, l_overwrite, 2 },
     [VP_LOADSLOTS] = { "LOAD GAME", -1, l_loadslots, GTA2_SAVE_SLOTS + 1 },
+    [VP_MP]      = { "MULTIPLAYER", -1, l_mp, 0 },
+    [VP_MPLOBBY] = { "MULTIPLAYER GAME", VP_MP, l_mp, 0 },
 };
 
 /* ---- state --------------------------------------------------------------------------------- */
@@ -539,6 +546,7 @@ static void line_value(const mline *l, char *v, size_t cap)
         snprintf(v, cap, "%s", gta2_mods_has_code(l->arg) ? (gta2_mods_on(l->arg) ? "ON" : "OFF") : ">");
         break;
     case L_MODON: snprintf(v, cap, "%s", gta2_mods_on(l->arg) ? "ON" : "OFF"); break;
+    case L_MP: gta2_mp_line_value(l->arg, v, cap); break;
     case L_MODOPT: snprintf(v, cap, "%s", gta2_mods_opt_choice(l->arg >> 8, l->arg & 0xFF)); break;
     case L_SLOTSAVE:
     case L_SLOTLOAD: gta2_saveany_slot_info(l->arg, v, cap); break;
@@ -697,6 +705,8 @@ static const char *line_label(const mline *l)
         return gta2_shader_param_label(l->arg);
     if (l->kind == L_OVR)
         return gta2_overview_label(l->arg);
+    if (l->kind == L_MP)
+        return gta2_mp_line_label(l->arg);
     return l->label;
 }
 
@@ -822,7 +832,34 @@ void gta2_menu_frontend_built(uint32_t f)
         }
         wr_wr16(f + 0x122, 4);
     }
-    if (wr_rd16(f + 0x122) == 3 || wr_rd16(f + 0x122) == 4)
+    /* MULTIPLAYER (M9.3) before RECOMP OPTIONS: PLAY's copy with its own text and the do-nothing action 0x10D
+     * (Enter on it is taken in gta2_menu_input); not in a network game */
+    {
+        uint16_t n = wr_rd16(f + 0x122);
+        uint32_t it = f + 0x126, mk = f + 0xCAC;
+        int has = 0;
+        for (uint32_t i = 0; i < n && i < 8; i++)
+            has |= wr_rd16(it + i * 0x82 + 0x80) == 0x10D;
+        if ((n == 3 || n == 4) && !has && !wr_rd32(0x00673E2Cu) && wr_rd16(it + (n - 2) * 0x82u + 0x80) == PORT_PAGE) {
+            uint32_t at = n - 2u;
+            for (uint32_t i = n; i > at; i--)
+                memmove(wr_ptr(it + i * 0x82), wr_ptr(it + (i - 1) * 0x82), 0x82);
+            memcpy(wr_ptr(it + at * 0x82), wr_ptr(it), 0x82);
+            set_item_text(it + at * 0x82 + 6, "MULTIPLAYER");
+            wr_wr16(it + at * 0x82 + 0x80, 0x10D);
+            n++;
+            int y0 = n >= 5 ? 236 : 250, dy = n >= 5 ? 18 : 20;   /* five lines: a little closer */
+            for (uint32_t i = 0; i < n; i++) {
+                uint16_t y = (uint16_t)(y0 + dy * (int)i);
+                wr_wr16(it + i * 0x82 + 4, y);
+                wr_wr16(mk + 6 * i, 280);
+                wr_wr16(mk + 6 * i + 2, (uint16_t)(y + 8));
+                wr_wr8(mk + 6 * i + 4, 1);
+            }
+            wr_wr16(f + 0x122, n);
+        }
+    }
+    if (wr_rd16(f + 0x122) >= 3 && wr_rd16(f + 0x122) <= 5)
         g_main_n = wr_rd16(f + 0x122);
     prepare_page(f);
 }
@@ -941,7 +978,8 @@ static void go_back(X86Ctx *ctx, uint32_t f)
     if (parent < 0) {   /* leave to the main menu, cursor on the line that led here */
         uint32_t a = 0;
         call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
-        g_post_cursor = g_vp == VP_EXIT ? g_main_n - 1 : 1;   /* set after the game's input step (LOAD GAME: 1) */
+        g_post_cursor = g_vp == VP_EXIT ? g_main_n - 1 : g_vp == VP_MP ? g_main_n - 3 : g_vp == VP_LOADSLOTS ? 1
+                        : g_main_n - 2;   /* set after the game's input step: the line that led here */
         return;
     }
     g_vp = parent;
@@ -1006,6 +1044,10 @@ static void change(X86Ctx *ctx, const mline *l, int d)
         break;
     }
     case L_CHEAT: cheat_set(l->arg, !cheat_on(l->arg)); break;
+    case L_MP:
+        if (gta2_mp_line_change(l->arg, d))
+            wr_wr32(FE_SOUND, SND_VALUE);
+        break;
     case L_PADVIEW: g_pv_car = !g_pv_car; break;
     case L_MTSRC: {
         int n = gta2_mixtape_album_count();
@@ -1156,6 +1198,20 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
             return;
         g_wait_hold = 0;
     }
+    if (gta2_mp_editing()) {   /* MULTIPLAYER: a name / code being typed takes every key */
+        g_clear_req = 0;
+        gta2_mp_edit_step((const uint8_t *)wr_ptr(f + 8), left, right, up, down, enter, esc);
+        if (enter || esc)
+            wr_wr32(FE_SOUND, SND_SELECT);
+        return;
+    }
+    if (esc && g_vp == VP_MPLOBBY) {   /* B / Esc in a game's lobby: leave it */
+        gta2_mp_back();
+        wr_wr32(FE_SOUND, SND_BACK);
+        return;
+    }
+    if (esc && g_vp == VP_MP)   /* a join still under way ends too; then back to the main menu */
+        gta2_mp_back();
     const mpage *pg = &g_pages[g_vp];
     const mline *l = &pg->l[g_cur];
     /* Square / X (pad) or Delete / Backspace (keyboard) on a CUSTOM MAPPING line: on no button (maintainer 2026-12-05) */
@@ -1296,6 +1352,12 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
         } else if (l->kind == L_ACTION && l->arg == ACT_UNLOCK_AREAS) {
             call_this(ctx, FN_UNLOCK_ALL, wr_rd32(PROFILES_PTR), 0, NULL);
             wr_wr32(FE_SOUND, 9);   /* the game's "cheat accepted" sound */
+        } else if (l->kind == L_MP) {
+            int r = gta2_mp_line_enter(l->arg);
+            if (!r && (l->arg == MPL_MAP || l->arg == MPL_TYPE || l->arg == MPL_SPEED || l->arg == MPL_COPS ||
+                       l->arg == MPL_LIMIT || l->arg == MPL_TIME))
+                r = gta2_mp_line_change(l->arg, 1);
+            wr_wr32(FE_SOUND, r ? SND_SELECT : SND_BACK);
         } else {
             change(ctx, l, 1);
         }
@@ -1318,6 +1380,32 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
         g_top = g_cur - VISIBLE + 1;
 }
 
+/* MULTIPLAYER: the network, the page (main / a game's lobby) and its lines, every frame */
+static void mp_sync(void)
+{
+    gta2_mp_tick();
+    int want = gta2_mp_page() == MPP_LOBBY ? VP_MPLOBBY : VP_MP;
+    if (want != g_vp) {   /* joined / hosting, or the game is gone */
+        g_vp = want;
+        g_cur = g_top = 0;
+    }
+    int ids[48], n = gta2_mp_lines(want == VP_MPLOBBY ? MPP_LOBBY : MPP_MAIN, ids, 48), h = 0;
+    for (int i = 0; i < n; i++) {
+        if (ids[i] & MPL_HEAD) {
+            snprintf(g_mp_heads[h & 15], sizeof g_mp_heads[0], "%s", gta2_mp_line_label(ids[i]));
+            l_mp[i] = (mline){ g_mp_heads[h & 15], L_HEAD, 0 };
+            h++;
+        } else {
+            l_mp[i] = (mline){ NULL, L_MP, ids[i] };
+        }
+    }
+    g_pages[VP_MP].n = g_pages[VP_MPLOBBY].n = n;
+    if (g_cur >= n)
+        g_cur = n - 1;
+    while (g_cur > 0 && l_mp[g_cur].kind == L_HEAD)
+        g_cur--;
+}
+
 /* The game's menu input step (sub_004597C0): on page 12 the port takes every
  * key; returns 1 when it did (the caller then runs the original with all
  * edge flags cleared). */
@@ -1336,7 +1424,27 @@ int gta2_menu_input(X86Ctx *ctx)
             wr_log("menu: page %u edges %08X %08X", page, wr_rd32(f + FE_EDGE), wr_rd32(f + FE_EDGE + 4));
     }
     uint16_t n0 = page == 0 ? wr_rd16(f + 0x122) : 0;
-    if (n0 == 4 && wr_rd8(f + FE_EDGE + 4) && wr_rd16(f + FE_PAGES + 0xBC6) == 1) {   /* Enter on LOAD GAME: the slots */
+    uint16_t act0 = 0;   /* the main menu line's action under the cursor */
+    if (n0 >= 3 && n0 <= 5 && wr_rd16(f + FE_PAGES + 0xBC6) < n0)
+        act0 = wr_rd16(f + 0x126 + wr_rd16(f + FE_PAGES + 0xBC6) * 0x82u + 0x80);
+    int mp_auto = n0 >= 3 && gta2_mp_auto_pending();   /* tests: GTA2_MP_AUTO */
+    if ((act0 == 0x10D && wr_rd8(f + FE_EDGE + 4)) || mp_auto) {   /* Enter on MULTIPLAYER (M9.3) */
+        if (getenv("WR_MENU_LOG"))
+            wr_log("menu: main menu %u lines, MULTIPLAYER action at line %d", n0, g_main_n - 3);
+        wr_wr8(f + FE_EDGE + 4, 0);
+        uint32_t a = PORT_PAGE;
+        call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
+        lang_init();
+        gta2_mp_open();
+        g_vp = VP_MP;
+        g_cur = g_top = 0;
+        g_last_page = PORT_PAGE;
+        wr_wr32(FE_SOUND, SND_SELECT);
+        if (mp_auto)
+            gta2_mp_auto_run();
+        return 1;
+    }
+    if (act0 == 0x10C && wr_rd8(f + FE_EDGE + 4)) {   /* Enter on LOAD GAME: the slots */
         wr_wr8(f + FE_EDGE + 4, 0);
         uint32_t a = PORT_PAGE;
         call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
@@ -1365,7 +1473,7 @@ int gta2_menu_input(X86Ctx *ctx)
             return 1;
         }
     }
-    if (n0 == 3 || n0 == 4) {   /* main menu: Esc, or Enter on EXIT GAME (the last line; 4 with LOAD GAME) */
+    if (n0 >= 3 && n0 <= 5) {   /* main menu: Esc, or Enter on EXIT GAME (the last line) */
         int esc0 = wr_rd8(f + FE_EDGE + 5);
         int exit0 = wr_rd8(f + FE_EDGE + 4) && wr_rd16(f + FE_PAGES + 0xBC6) == n0 - 1;
         if (esc0 || exit0) {
@@ -1414,6 +1522,8 @@ int gta2_menu_input(X86Ctx *ctx)
         g_cur = g_top = 0;
         g_last_page = PORT_PAGE;
     }
+    if (g_vp == VP_MP || g_vp == VP_MPLOBBY)
+        mp_sync();
     int left = wr_rd8(f + FE_EDGE + 0), right = wr_rd8(f + FE_EDGE + 1), up = wr_rd8(f + FE_EDGE + 2),
         down = wr_rd8(f + FE_EDGE + 3), enter = wr_rd8(f + FE_EDGE + 4), esc = wr_rd8(f + FE_EDGE + 5);
     {
