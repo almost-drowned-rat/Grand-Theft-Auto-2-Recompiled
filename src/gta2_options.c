@@ -102,6 +102,9 @@ static const char *const v_arrows[] = { "0", "1", "near", "map", "both" };
 static const char *const v_camdist[] = { "0.6", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
 /* DISTANCE AT SPEED (issue #18): index c > 0 = the same factor as v_camdist[c] */
+/* ZOOM SPEED (maintainer 2026-12-05): the camera's zoom glide this many times as fast */
+static const char *const v_zoomspd[] = { "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "4", "5" };
+static const char *const l_zoomspd[] = { "0.25X", "0.5X", "0.75X", "1.0X", "1.5X", "2.0X", "3.0X", "4.0X", "5.0X" };
 static const char *const v_camspeed[] = { "off", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camspeed[] = { "OFF", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
 static const char *const v_pback[] = { "dark", "clear" };   /* BORDER dropped (maintainer 2026-12-03) */
@@ -315,6 +318,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
     /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
     /* INSTANT ZOOM (maintainer 2026-12-05): its button (CUSTOM MAPPING, no default) glides to this and back */
+    [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 3, apply_nothing },
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },
     [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 6, apply_nothing },
     [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },
