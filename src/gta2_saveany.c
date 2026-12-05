@@ -328,24 +328,34 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
         /* real ground (not water), height still - by the ped's own height too: right after a debug sink / LEVEL the
          * sprite is already down while ped+0x1B4 and the surface still say the old spot (12-01: a rescue loop put the
          * player back on air every second) */
-        /* and not at a block's edge: an explosion threw the player along a wall into the corner below a house's
-         * front (wil 154,81: no ground under the wall, z 1.99) - the spot recorded there, 0.06 from the edge, put
-         * him back into the hole again and again (2026-12-05) */
-        int32_t fx = x & 0x3FFF, fy = y & 0x3FFF, m = 0x4000 * 15 / 100;
-        int inner = fx >= m && fx <= 0x4000 - m && fy >= m && fy <= 0x4000 - m;
-        /* the safe spot (maintainer 2026-12-05): where the player last STOOD STILL for 1 s (3 s first, maintainer: 1 s) - or the last LOAD GAME's
-         * spot (gta2_saveany_game_running), whichever is newer */
+        /* the safe spot (maintainer 2026-12-05): where the player last STOOD STILL for 1 s - or the last LOAD GAME's
+         * spot (gta2_saveany_game_running), whichever is newer. Only on a cell the MAP says is ground and free (an
+         * explosion threw the player under a house front at wil 154,81 - no ground there, the surface still said
+         * ground for the cell next door: that spot put him back into the hole again and again), moved 0.15 in from
+         * its edges. (Until 12-05 an edge filter - half of every cell refused, the stops the player made were lost.) */
         static int32_t still_x, still_y, still_z;
         static uint64_t still_ms;
+        static int still_done;
         int32_t dx = x - still_x, dy = y - still_y;
         if (!still_ms || z != still_z || dx > 0x150 || dx < -0x150 || dy > 0x150 || dy < -0x150) {
             still_x = x, still_y = y, still_z = z;
             still_ms = SDL_GetTicks();
-        } else if (surf != 4 && inner && g_zstable >= 15 && z >= 0 && z == (int32_t)wr_rd32(ped + 0x1B4) &&
-                   SDL_GetTicks() - still_ms >= 1000 && !(g_sink_done && SDL_GetTicks() - g_sink_ms < 1000) &&
-                   (g_safe_ped != ped || g_safe_x != x || g_safe_y != y || g_safe_z != z)) {
-            g_safe_x = x, g_safe_y = y, g_safe_z = z, g_safe_ped = ped;
-            wr_log("air rescue: safe spot %.2f,%.2f,%.2f (stood still 1 s)", x / 16384.0, y / 16384.0, z / 16384.0);
+            still_done = 0;
+        } else if (!still_done && SDL_GetTicks() - still_ms >= 1000) {
+            still_done = 1;
+            const char *why = surf == 4 ? "water" : z < 0 || (z & 0x3FFF) ? "not on a level (slope?)"
+                            : g_zstable < 15 ? "height not still" : z != (int32_t)wr_rd32(ped + 0x1B4) ? "ped height differs"
+                            : g_sink_done && SDL_GetTicks() - g_sink_ms < 1000 ? "debug move"
+                            : !cell_standable(ctx, x >> 14, y >> 14, z >> 14) ? "the map has no free ground here" : NULL;
+            if (why) {
+                wr_log("air rescue: no safe spot at %.2f,%.2f,%.2f (%s)", x / 16384.0, y / 16384.0, z / 16384.0, why);
+            } else {
+                int32_t m = 0x4000 * 15 / 100, bx = x & ~0x3FFF, by = y & ~0x3FFF;
+                int32_t cx = x - bx < m ? bx + m : x - bx > 0x4000 - m ? bx + 0x4000 - m : x;
+                int32_t cy = y - by < m ? by + m : y - by > 0x4000 - m ? by + 0x4000 - m : y;
+                g_safe_x = cx, g_safe_y = cy, g_safe_z = z, g_safe_ped = ped;
+                wr_log("air rescue: safe spot %.2f,%.2f,%.2f (stood still 1 s)", cx / 16384.0, cy / 16384.0, z / 16384.0);
+            }
         }
         return 0;
     }
