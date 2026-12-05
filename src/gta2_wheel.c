@@ -357,9 +357,9 @@ void gta2_wheel_draw(X86Ctx *ctx)
     float sw = (float)g_gfx.w, sh = (float)g_gfx.h, p = sh / 480.0f;
     float cx = sw * 0.5f, cy = sh * 0.5f;
     gbh_port_rect(0, 0, sw, sh, 0x60000000u);   /* the picture dimmed */
-    /* a pie (maintainer 2026-12-05: "eine Torte"): a piece per box, pulled out a little from the centre so a thin
-     * gap shows between the pieces; the pointed one lighter with a yellow edge; a plate in the middle for the name */
-    float R = 150.0f * p, hub = 40.0f * p, gap = 2.5f * p, half = TAU / (float)g_nbox / 2.0f;
+    /* a pie (maintainer 2026-12-05: "eine Torte", closed - no gap between the pieces): a piece per box; the pointed
+     * one lighter, a little larger, with a yellow edge; a plate in the middle for the name */
+    float R = 150.0f * p, hub = 40.0f * p, gap = 0.0f, half = TAU / (float)g_nbox / 2.0f;
     uint32_t isc = (uint32_t)((float)wr_rd16(0x00672F98u) * 0.55f);   /* the HUD's sprite scale, smaller */
     for (int i = 0; i < g_nbox; i++) {
         wbox *b = &g_box[i];
