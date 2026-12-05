@@ -86,7 +86,7 @@ static uint8_t map_menu(int control)
  * A          sprint (1.5 s, every 10 s)      handbrake
  * X          punch (PUNCH on)              camera
  * B          jump                          attack (also the right stick)
- * L3         special 3                     special 3
+ * L3         look around (special 2)       look around (+ special 3, unused)
  * R3         special 1                     special 1
  * R2         attack                        gas (analogue)
  * L2         camera                        brake / reverse (analogue)
@@ -94,7 +94,7 @@ static uint8_t map_menu(int control)
  * (2026-12-03, maintainer: MODERN = the trigger layout of issues #12 / #14 and PR #7; k_mslot is the source)
  * Y          enter                         exit
  * LB / RB    previous / next weapon
- * Select special 2, START the menu
+ * Select the map, START the menu (2026-12-05: was special 2; k_mslot is the source)
  * The stick's direction on foot is set in the on-foot control step
  * (gta2_modern_on_foot, wrapper of sub_004A5C50); this table only presses
  * "forward" while the stick is pushed. */
@@ -149,6 +149,9 @@ enum { MF_SPRINT, MF_ATTACK, MF_JUMP, MF_ENTER, MF_PREV, MF_NEXT, MF_SP1, MF_SP2
 #define CTX_FOOT 1
 #define CTX_CAR  2
 static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
+    /* 2026-12-05 (maintainer: "die aktualisierte MODERN variante"): LOOK AROUND on L3 (was Select), OPEN MAP on
+     * Select (was none), SPECIAL 3 on foot on none (it does nothing in the game); in a car SPECIAL 3 stays on L3
+     * beside LOOK AROUND, as in his own mapping */
     [MF_SPRINT] = { "SPRINT", WR_PAD_SOUTH, CTX_FOOT, ACT_SPRINT },
     [MF_ATTACK] = { "ATTACK", WR_PAD_RT, CTX_FOOT, ACT_ATTACK },
     [MF_JUMP] = { "JUMP", WR_PAD_EAST, CTX_FOOT, ACT_JUMP },
@@ -156,8 +159,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MF_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_FOOT, ACT_PREV },
     [MF_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_FOOT, ACT_NEXT },
     [MF_SP1] = { "FART / BURP", WR_PAD_RSTICK, CTX_FOOT, ACT_SPECIAL },
-    [MF_SP2] = { "LOOK AROUND", WR_PAD_BACK, CTX_FOOT, ACT_SPECIAL2 },
-    [MF_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_FOOT, ACT_STATUS },
+    [MF_SP2] = { "LOOK AROUND", WR_PAD_LSTICK, CTX_FOOT, ACT_SPECIAL2 },
+    [MF_SP3] = { "SPECIAL 3 (UNUSED)", -1, CTX_FOOT, ACT_STATUS },
     /* MODERN in a car since 2026-12-03 (maintainer; issues #12, #14, PR #7): R2 gas, L2 brake (analogue), A handbrake,
      * the right stick fires, the d-pad's left / right the radio, X the camera */
     [MC_GAS] = { "GAS", WR_PAD_RT, CTX_CAR, ACT_UP },
@@ -168,7 +171,7 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_CAR, ACT_PREV },
     [MC_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_CAR, ACT_NEXT },
     [MC_SP1] = { "HORN / SIREN", WR_PAD_RSTICK, CTX_CAR, ACT_SPECIAL },
-    [MC_SP2] = { "LOOK AROUND", WR_PAD_BACK, CTX_CAR, ACT_SPECIAL2 },
+    [MC_SP2] = { "LOOK AROUND", WR_PAD_LSTICK, CTX_CAR, ACT_SPECIAL2 },
     [MC_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_CAR, ACT_STATUS },
     [MK_CAMERA] = { "CAMERA ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_CAMERA },
     [MK_ZIN] = { "ZOOM IN", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_IN },
@@ -183,7 +186,7 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MF_WALK_RIGHT] = { "WALK RIGHT", WR_PAD_LEFT_STICK_RIGHT, CTX_FOOT, ACT_RIGHT },
     [MC_STEER_LEFT] = { "STEER LEFT", WR_PAD_LEFT_STICK_LEFT, CTX_CAR, ACT_LEFT },
     [MC_STEER_RIGHT] = { "STEER RIGHT", WR_PAD_LEFT_STICK_RIGHT, CTX_CAR, ACT_RIGHT },
-    [MK_MAP] = { "OPEN MAP", -1, CTX_FOOT | CTX_CAR, ACT_MAP },
+    [MK_MAP] = { "OPEN MAP", WR_PAD_BACK, CTX_FOOT | CTX_CAR, ACT_MAP },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -1566,8 +1569,8 @@ static const ov_row k_ov[] = {
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MF_PREV + 1 },
     { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MF_NEXT + 1 },
     { "FART / BURP", "Y", "R3", ACT_SPECIAL, "F", MF_SP1 + 1 },
-    { "LOOK AROUND", "LT", "SELECT", ACT_SPECIAL2, "G", MF_SP2 + 1 },
-    { "SPECIAL 3 (UNUSED)", "R3", "L3", ACT_STATUS, "C", MF_SP3 + 1 },
+    { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MF_SP2 + 1 },
+    { "SPECIAL 3 (UNUSED)", "R3", "-", ACT_STATUS, "C", MF_SP3 + 1 },
     { "MENU", "START", "START", -4, "ESC" },
     { "IN A CAR", NULL, NULL, -1, NULL },
     { "GAS", "STICK / D-PAD UP", "A", ACT_UP, "W", MC_GAS + 1 },
@@ -1579,7 +1582,7 @@ static const ov_row k_ov[] = {
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MC_PREV + 1 },
     { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MC_NEXT + 1 },
     { "HORN / SIREN", "Y", "R3", ACT_SPECIAL, "F", MC_SP1 + 1 },
-    { "LOOK AROUND", "LT", "SELECT", ACT_SPECIAL2, "G", MC_SP2 + 1 },
+    { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MC_SP2 + 1 },
     { "SPECIAL 3 (UNUSED)", "R3", "L3", ACT_STATUS, "C", MC_SP3 + 1 },
     { "RADIO", "R-STICK L R", "D-PAD L R", -6, "ARROWS L R" },
     /* the camera buttons; their values come from the bindings (gta2_overview_value) */
@@ -1588,7 +1591,7 @@ static const ov_row k_ov[] = {
     { "CAMERA IN A CAR", "-", "X", ACT_CAMERA, "-", MC_CAMERA + 1 },
     { "ZOOM IN", "-", "-", ACT_ZOOM_IN, "-", MK_ZIN + 1 },
     { "ZOOM OUT", "-", "-", ACT_ZOOM_OUT, "-", MK_ZOUT + 1 },
-    { "OPEN MAP", "-", "-", ACT_MAP, "-", MK_MAP + 1 },
+    { "OPEN MAP", "-", "SELECT", ACT_MAP, "-", MK_MAP + 1 },
 };
 
 /* a camera row's controller button and key under the schemes in use ("-" for none) */

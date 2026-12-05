@@ -192,7 +192,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   curve, smoothing), gas and brake on a stick or the triggers - the press sets the speed the car drives at (from each
   model's own top speed), the brake brakes as hard as you press - with their dead zone and full point, and walking
   with the stick (three presets, dead zone); all on by default. Turret aim with the right stick (fire truck, tank, ...)
-  always; in ENHANCEMENTS, off by default, PUNCH (with the weapon put away) and CAMERA PAN (Select + right stick)
+  always; in ENHANCEMENTS, off by default, PUNCH (with the weapon put away) and CAMERA PAN (L3 + right stick)
 - **Button combinations** in CUSTOM MAPPING: hold one button and press another (e.g. LB + A), so every function fits
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
   alone for a moment. One button may carry several functions; Square / X (Delete or Backspace on the keyboard)
