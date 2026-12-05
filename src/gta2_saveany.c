@@ -346,6 +346,9 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
             const char *why = surf == 4 ? "water" : z < 0 || (z & 0x3FFF) ? "not on a level (slope?)"
                             : g_zstable < 15 ? "height not still" : z != (int32_t)wr_rd32(ped + 0x1B4) ? "ped height differs"
                             : g_sink_done && SDL_GetTicks() - g_sink_ms < 1000 ? "debug move"
+                            /* not the rescue's own landing: a second fall within 10 s goes back to the spot from
+                             * BEFORE the fall (the landing put him there - it may be what failed) */
+                            : g_last_rescue_ms && SDL_GetTicks() - g_last_rescue_ms < 10000 ? "just rescued"
                             : !cell_standable(ctx, x >> 14, y >> 14, z >> 14) ? "the map has no free ground here" : NULL;
             if (why) {
                 wr_log("air rescue: no safe spot at %.2f,%.2f,%.2f (%s)", x / 16384.0, y / 16384.0, z / 16384.0, why);
