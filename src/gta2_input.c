@@ -1909,6 +1909,24 @@ static const char *act_name(int a, int driving)
     }
 }
 
+/* a function's short name, for a button with two (CONTROLLER LAYOUT) */
+static const char *act_short(int a, int driving)
+{
+    switch (a) {
+    case ACT_PREV: return "PREV";
+    case ACT_NEXT: return "NEXT";
+    case ACT_WHEEL: case ACT_RWHEEL: return "WHEEL";
+    case ACT_RADIO_NEXT: return "RADIO";
+    case ACT_RADIO_PREV: return "RADIO";
+    case ACT_SPECIAL2: return "LOOK";
+    case ACT_IZOOM: return "ZOOM";
+    case ACT_SPECIAL: return driving ? "HORN" : "FART";
+    case ACT_ENTER: return driving ? "EXIT" : "ENTER";
+    case ACT_MAP: return "MAP";
+    default: return act_name(a, driving);
+    }
+}
+
 static int control_act(int c, int driving)
 {
     if (opt_get(OPT_SPRINT) && !driving) {   /* SPRINT's button (gta2_sprint_pressed) */
@@ -1934,20 +1952,45 @@ void gta2_pad_function(int id, int driving, char *out, size_t cap)
     }
     int c = k[id].ctl;
     const char *f = NULL;
-    if (c == -2 && driving && SCHEME_SLOTS() && mb(MC_RADIO_NEXT) == WR_PAD_DPAD_RIGHT)
-        f = "RADIO";   /* MODERN since 2026-12-03: the d-pad's left / right */
-    else if (c == -3 && driving && SCHEME_SLOTS() && mb(MC_ATTACK) == CTL_RS_ANY)
+    char both[48];
+    if (c == -2 && SCHEME_SLOTS()) {   /* the d-pad: what its left / right do here (radio, steer / walk, nothing) */
+        int r = control_act(WR_PAD_DPAD_RIGHT, driving), u = control_act(WR_PAD_DPAD_UP, driving);
+        if (r == ACT_RADIO_NEXT || r == ACT_RADIO_PREV)
+            f = "RADIO";
+        else if (r == ACT_RIGHT || r == ACT_LEFT || (!driving && (r >= 0 || u >= 0)))
+            f = driving ? "STEER" : "WALK";
+        else
+            f = act_name(r >= 0 ? r : u, driving);
+    } else if (c == -3 && driving && SCHEME_SLOTS() && (mb(MC_ATTACK) == CTL_RS_ANY || mb2(MC_ATTACK) == CTL_RS_ANY))
         f = "ATTACK";  /* the right stick fires */
     else if (c == -1 || c == -2) {   /* the left stick, the d-pad */
         if (SCHEME_MODERNISH())
             f = driving ? "STEER" : "WALK";
         else
             f = driving ? "DRIVE" : "MOVE";
-    } else if (c == -3) {   /* the right stick */
-        if (SCHEME_MODERNISH())
-            f = driving ? "RADIO" : "AIM";
+    } else if (c == -3) {   /* the right stick: aiming on foot, the look-around with CAMERA PAN, CLASSIC's radio */
+        if (SCHEME_SLOTS())
+            f = !driving ? "AIM" : opt_get(OPT_CAMERA_PAN) ? "CAMERA PAN" : NULL;
         else
             f = driving ? "RADIO" : NULL;
+    } else if (SCHEME_SLOTS()) {   /* every function of this situation on the button; two: their short names */
+        int a[2], n = 0;
+        for (int i = 0; i < MS_N && n < 2; i++) {
+            if (!((bind_is(mb(i), c) || bind_is(mb2(i), c)) && (k_mslot[i].ctx & (driving ? CTX_CAR : CTX_FOOT))))
+                continue;
+            int ai = i == MF_SPRINT ? ACT_SPRINT : mslot_act(i);
+            if (!act_name(ai, driving) || (n == 1 && (a[0] == ai || !strcmp(act_name(a[0], driving), act_name(ai, driving)))))
+                continue;
+            a[n++] = ai;
+        }
+        if (c == WR_PAD_START)
+            f = "MENU";
+        else if (n == 1)
+            f = act_name(a[0], driving);
+        else if (n == 2) {
+            snprintf(both, sizeof both, "%s / %s", act_short(a[0], driving), act_short(a[1], driving));
+            f = both;
+        }
     } else
         f = act_name(control_act(c, driving), driving);
     snprintf(out, cap, "%s  %s", k[id].tok, f ? f : "-");
