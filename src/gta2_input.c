@@ -34,7 +34,7 @@ enum { ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_ATTACK, ACT_ENTER, ACT_JUMP, A
        ACT_PUNCH,
        /* OPEN MAP (maintainer 2026-12-03): the pause menu's MAP page at once; read by the port (gta2_map_key_pressed) */
        ACT_MAP,
-       /* WEAPON WHEEL (maintainer 2026-12-05): held, the wheel (gta2_wheel.c); read by the port (gta2_wheel_held) */
+       /* WEAPON WHEEL (maintainer 2026-12-05): held, the wheel (gta2_wheel.c); read by the port (gta2_wheel_button / gta2_wheel_key_held) */
        ACT_WHEEL };
 
 static const uint8_t k_default_dik[ACT_N] = { 0xC8, 0xD0, 0xCB, 0xCD, 0x1D, 0x1C, 0x39, 0x2C, 0x2D, 0x0F, 0x38, 0x36 };
@@ -191,8 +191,10 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_STEER_LEFT] = { "STEER LEFT", WR_PAD_LEFT_STICK_LEFT, CTX_CAR, ACT_LEFT },
     [MC_STEER_RIGHT] = { "STEER RIGHT", WR_PAD_LEFT_STICK_RIGHT, CTX_CAR, ACT_RIGHT },
     [MK_MAP] = { "OPEN MAP", WR_PAD_BACK, CTX_FOOT | CTX_CAR, ACT_MAP },
-    [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_DPAD_DOWN, CTX_FOOT, ACT_WHEEL },   /* TEST default, to decide */
-    [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_DPAD_DOWN, CTX_CAR, ACT_WHEEL },
+    /* WEAPON WHEEL on LB with PREVIOUS WEAPON (maintainer 2026-12-05, MODERN and MODERN 2): tap = previous, hold = the
+     * wheel (gta2_wheel.c) - any button both are on works so */
+    [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_FOOT, ACT_WHEEL },
+    [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -1557,20 +1559,27 @@ static void dik_hook(uint8_t st[256])
     gta2_typed_keys(st);
 }
 
-/* WEAPON WHEEL held (gta2_wheel.c): its button of this situation (CONTROLLER MODERN / MODERN 2 / CUSTOM), its key
- * under KEYBOARD CUSTOM */
-int gta2_wheel_held(void)
+/* WEAPON WHEEL (gta2_wheel.c): its controller button of this situation held (MODERN / MODERN 2 / CUSTOM), and
+ * whether PREVIOUS WEAPON is on the same button (LB by default: a tap is the previous weapon, a hold the wheel) */
+int gta2_wheel_button(int *shared)
 {
-    int s = gta2_player_driving() ? MC_WHEEL : MF_WHEEL;
-    if (SCHEME_SLOTS() && slot_down(s)) {
-        static int n; if (getenv("WR_WHEEL_LOG") && n++ < 5) wr_log("wheel held: slot %d binds %d / %d", s, mb(s), mb2(s));
-        return 1;
-    }
+    int drv = gta2_player_driving(), s = drv ? MC_WHEEL : MF_WHEEL, pv = drv ? MC_PREV : MF_PREV;
+    *shared = 0;
+    if (!SCHEME_SLOTS())
+        return 0;
+    int b1 = mb(s), b2 = mb2(s);
+    *shared = (b1 >= 0 && (b1 == mb(pv) || b1 == mb2(pv))) || (b2 >= 0 && (b2 == mb(pv) || b2 == mb2(pv)));
+    return slot_down(s);
+}
+
+/* its key held: KEYBOARD CUSTOM's, T in the other keyboard schemes (free there) */
+int gta2_wheel_key_held(void)
+{
     uint8_t kb[256];
     wr_keys_keyboard_dik(kb);
     if (kb_custom())
-        return kdown(kb, s);
-    return (kb[0x14] & 0x80) != 0;   /* T: free in the other keyboard schemes */
+        return kdown(kb, gta2_player_driving() ? MC_WHEEL : MF_WHEEL);
+    return (kb[0x14] & 0x80) != 0;
 }
 
 /* NEXT / PREVIOUS WEAPON held, read every frame while the wheel is up (they page through its category): the

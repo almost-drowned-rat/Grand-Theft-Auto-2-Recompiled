@@ -29,6 +29,7 @@ uint32_t gta2_game_ticks(void);   /* gta2_framerate.c: logic ticks so far */
 #define W_TOGGLE 0xFFFE   /* in a car: the piece that switches between the car's weapons and the normal ones */
 #define TOGGLE_MS 350u     /* pointed this long, the toggle switches */
 #define SLOW 4u     /* the slow motion: a tick lasts four times as long */
+#define HOLD_MS 250u   /* a button shared with PREVIOUS WEAPON: held this long it is the wheel, shorter a tap */
 #define NI_MAX 32
 
 /* the pie's order on foot, alike ones side by side: fists, electro baton, pistol, dual pistol, machine gun,
@@ -64,6 +65,8 @@ static int g_switching;
 static uint16_t g_target;
 static int g_dir;           /* +1 NEXT, -1 PREVIOUS */
 static int g_phase, g_steps;
+static int g_pad_shared_down;   /* the shared button is down (PREVIOUS WEAPON kept from the game meanwhile) */
+static int g_prev_tap;          /* a tap of it: one PREVIOUS WEAPON press to give the game */
 
 static int net_game(void) { return wr_rd32(0x00673E2Cu) != 0; }
 
@@ -171,7 +174,20 @@ static void start_switch(uint32_t pl, uint16_t want)
 static void update(void)
 {
     uint32_t pl = gta2_player();
-    int held = pl && wr_mem_valid(pl, 0x790) && usable() && gta2_wheel_held();
+    /* the button: with PREVIOUS WEAPON on it too (LB by default) a hold of HOLD_MS opens the wheel, a shorter tap is
+     * the previous weapon (maintainer 2026-12-05) */
+    int shared, pad = gta2_wheel_button(&shared);
+    static int pad_was;
+    static uint32_t pad_since;
+    uint32_t now = wr_time_ms();
+    if (pad && !pad_was)
+        pad_since = now;
+    if (!pad && pad_was && shared && !g_open && now - pad_since < HOLD_MS && usable())
+        g_prev_tap = 1;
+    pad_was = pad;
+    g_pad_shared_down = pad && shared;
+    int pad_held = pad && (!shared || g_open || now - pad_since >= HOLD_MS);
+    int held = pl && wr_mem_valid(pl, 0x790) && usable() && (pad_held || gta2_wheel_key_held());
     if (held && !g_open) {
         g_open = 1;
         g_switching = 0;
@@ -254,6 +270,20 @@ void gta2_wheel_keys(uint8_t st[256], uint8_t knext, uint8_t kprev, uint8_t katt
         if (kprev) st[kprev] = 0;
         if (katt) st[katt] = 0;
         return;
+    }
+    if (g_pad_shared_down && kprev)
+        st[kprev] = 0;   /* tap or hold is decided on letting go / after HOLD_MS */
+    if (g_prev_tap) {   /* the tap: PREVIOUS WEAPON held two ticks (one press for the game) */
+        static uint32_t tap_tick;
+        uint32_t t = gta2_game_ticks();
+        if (g_prev_tap == 1)
+            tap_tick = t, g_prev_tap = 2;
+        if (t - tap_tick < 2) {
+            if (kprev)
+                st[kprev] = 0x80;
+        } else {
+            g_prev_tap = 0;
+        }
     }
     if (!g_switching)
         return;
