@@ -18,6 +18,7 @@
 #include "gta2_menu.h"
 #include "gta2_input.h"
 #include "gta2_wheel.h"
+uint32_t gta2_game_ticks(void);   /* gta2_framerate.c: logic ticks so far */
 #include "render/gta2_render.h"
 
 #include <math.h>
@@ -154,6 +155,7 @@ static void start_switch(uint32_t pl, uint16_t want)
     int fwd = from < 0 ? 1 : (to - from + n) % n;
     g_target = want;
     g_dir = from < 0 || fwd <= n - fwd ? 1 : -1;
+    wr_log("wheel: switch from %d to %d, %s", (int16_t)cur_weapon(pl), (int16_t)want, g_dir > 0 ? "next" : "previous");
     g_switching = 1;
     g_phase = g_steps = 0;
 }
@@ -233,8 +235,11 @@ static void update(void)
     }
 }
 
-/* the input step (dik hook, before every game tick): while open the game sees neither weapon key nor attack;
- * after letting go the presses that reach the chosen weapon (held 2 reads, free 1, then look again) */
+/* the input step (dik hook: called several times a tick - every read of the keyboard): while open the game sees
+ * neither weapon key nor attack; after letting go the presses that reach the chosen weapon, timed by GAME TICKS (the
+ * game takes one change per press it sees in a tick's input; counted per call the 30 tries were gone in 0.1 s and
+ * the game had moved one weapon at most - "always the weapon before", maintainer 2026-12-05): a tick held, a tick
+ * free, then look again */
 void gta2_wheel_keys(uint8_t st[256], uint8_t knext, uint8_t kprev, uint8_t katt)
 {
     if (g_open) {
@@ -247,25 +252,34 @@ void gta2_wheel_keys(uint8_t st[256], uint8_t knext, uint8_t kprev, uint8_t katt
         return;
     uint32_t pl = gta2_player();
     if (!pl || !wr_mem_valid(pl, 0x790) || !gta2_player_ped() || g_steps > 0x1D) {
+        wr_log("wheel: switch given up (steps %d, now %d)", g_steps, pl ? (int16_t)cur_weapon(pl) : -2);
         g_switching = 0;
         return;
+    }
+    static uint32_t last_tick;
+    uint32_t t = gta2_game_ticks();
+    if (t != last_tick) {   /* a new tick: the next phase */
+        last_tick = t;
+        if (g_phase == 0 && cur_weapon(pl) == g_target) {
+            wr_log("wheel: reached %d after %d steps", (int16_t)g_target, g_steps);
+            g_switching = 0;
+            if (knext) st[knext] = 0;
+            if (kprev) st[kprev] = 0;
+            return;
+        }
+        g_phase = g_phase ? 0 : 1;   /* 1 = held this tick, 0 = free */
+        if (g_phase == 1)
+            g_steps++;
     }
     uint8_t k = g_dir > 0 ? knext : kprev;
     if (knext) st[knext] = 0;
     if (kprev) st[kprev] = 0;
-    if (g_phase == 0 && cur_weapon(pl) == g_target) {
-        g_switching = 0;
-        return;
-    }
-    if (g_phase < 2 && k)
+    if (g_phase == 1 && k)
         st[k] = 0x80;
-    if (++g_phase >= 3) {
-        g_phase = 0;
-        g_steps++;
-    }
 }
 
 /* ---- drawing ---- */
+
 /* the fists' picture (the HUD has none): a fist in skin tones, no dark rim (maintainer 2026-12-05: "hautfarben ohne
  * schwarzen Rand"); 'k' a darker skin line (fingers, edge), 'g' skin, 'h' light skin, '.' clear */
 static const char *const k_fist[] = {
