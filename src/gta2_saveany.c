@@ -414,7 +414,9 @@ static void debug_pos_file(X86Ctx *ctx)
     if (!f)
         return;
     double v[3];
-    int ok = fscanf(f, "%lf %lf %lf", &v[0], &v[1], &v[2]) == 3;
+    char opt[16] = "";
+    int ok = fscanf(f, "%lf %lf %lf %15s", &v[0], &v[1], &v[2], opt) >= 3;
+    int keep = !strcmp(opt, "keep");   /* "x y z keep": the safe spots stay (a fall while playing, not after a load) */
     fclose(f);
     remove(p);
     uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
@@ -427,11 +429,14 @@ static void debug_pos_file(X86Ctx *ctx)
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
     ctx->r_ecx = ecx;
-    g_safe_ped = 0;
-    g_nhist = 0;
+    if (!keep) {
+        g_safe_ped = 0;
+        g_nhist = 0;
+    }
     g_last_rescue_ms = 0;
     g_zstable = 0;
-    wr_log("surface debug: debug_pos.txt puts the player at %.2f,%.2f,%.2f (safe spots forgotten)", v[0], v[1], v[2]);
+    wr_log("surface debug: debug_pos.txt puts the player at %.2f,%.2f,%.2f (safe spots %s, %d known)", v[0], v[1],
+           v[2], keep ? "kept" : "forgotten", g_nhist);
 }
 
 void gta2_surface_debug_step(X86Ctx *ctx)
