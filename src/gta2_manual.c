@@ -14,6 +14,7 @@
 #include "gta2_text.h"
 #include "gta2_radar.h"
 #include "gta2_input.h"
+#include "gta2_wheel.h"
 #include "gta2_daynight.h"
 #include "gta2_state.h"
 #include "gta2_options.h"
@@ -794,7 +795,7 @@ static void gta2_turret_pre(X86Ctx *ctx)
         world = wr_settings_get_int("turret_world", 0) ? 1 : 0;
 
     float rx = 0, ry = 0;
-    wr_pad_stick_right(&rx, &ry);
+    gta2_rstick(&rx, &ry);
     float mag = sqrtf(rx * rx + ry * ry);
     if (mag < 0.3f)   /* the dead zone: it stays, nothing fires */
         return;
@@ -1006,6 +1007,7 @@ void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
         gta2_sprint_bar_draw();       /* SPRINT BAR: stamina, on foot */
         gta2_pan_arrows_draw();       /* ANALOGUE: the pan arrows */
     }
+    gta2_wheel_draw(ctx);             /* WEAPON WHEEL while its button is held */
     gta2_pause_draw(ctx);
     ctx->r_eax = eax;
 }
@@ -1730,4 +1732,15 @@ void sub_004C2620(RECOMP_PARAMS)   /* the GXT object's ctor (thiscall): it accep
     uint32_t self = ctx->r_ecx;
     sub_004C2620_gen(ctx, base);
     gta2_text_after_gxt_ctor(self);
+}
+
+/* the game's tick length (thiscall Game, ms in eax; 33, read at 0x00462B27 for the next tick's time): WEAPON WHEEL's
+ * slow motion stretches it in single player (gta2_wheel.c); the frame blend follows (gta2_framerate.c) */
+extern void sub_0045A460_gen(RECOMP_PARAMS);
+uint32_t g_gta2_tick_ms = 33;
+void sub_0045A460(RECOMP_PARAMS)
+{
+    sub_0045A460_gen(ctx, base);
+    ctx->r_eax = gta2_wheel_tick_ms(ctx->r_eax);
+    g_gta2_tick_ms = ctx->r_eax ? ctx->r_eax : 33;
 }

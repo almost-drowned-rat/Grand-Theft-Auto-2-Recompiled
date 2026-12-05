@@ -1997,6 +1997,20 @@ static int text_w(X86Ctx *ctx, const char *s, uint16_t font, uint32_t scale)
     return (int)((uint64_t)wr_call_guest(ctx, FN_TEXT_W, 2, a) * scale >> 14);
 }
 
+/* text for the port's other overlays (WEAPON WHEEL): font 1, or the PAUSED font (hi), at screen pixel (x, y) */
+void gta2_menu_put_text(X86Ctx *ctx, const char *s, int x, int y, int hi, uint32_t scale)
+{
+    if (!g_strbuf)
+        g_strbuf = wr_galloc(256);
+    put_text(ctx, s, x, y, hi ? 6 : 1, scale);
+}
+int gta2_menu_text_w(X86Ctx *ctx, const char *s, int hi, uint32_t scale)
+{
+    if (!g_strbuf)
+        g_strbuf = wr_galloc(256);
+    return text_w(ctx, s, hi ? 6 : 1, scale);
+}
+
 /* a CONTROL OVERVIEW row: function | controller | keyboard in three columns */
 static void put_text(X86Ctx *ctx, const char *s, int x, int y, uint16_t font, uint32_t scale);
 static void draw_overview_row(X86Ctx *ctx, const mline *l, const char *v, int x0, int xr, int y, uint16_t fo,
