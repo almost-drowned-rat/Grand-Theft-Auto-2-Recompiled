@@ -144,7 +144,8 @@ window exists). The port therefore starts in two steps:
 
 Tests (environment): `GTA2_MP_AUTO=host|join:<addr>` opens the lobby by itself, `GTA2_MP_AUTOSTART=<n>` lets the
 host start at n players, `GTA2_MP_NAME`, `GTA2_MP_SESSION` (a session file of its own, two games on one machine),
-`GTA2_MP_INPUT` (the input script for the network game). Script: `D:\MyFiles\projects\gta2\pcw_mp_test.ps1`.
+`GTA2_MP_INPUT` (the input script for the network game), `GTA2_MP_TEST_DIE=<s>` (the network game ends hard after s
+seconds). Two games on one machine: own `WR_ROOT` each, `WR_IGNORE_FOCUS=1`, the intro skipped by key.
 
 ### 9.2 Tested (2026-12-05, Windows, two games on one machine over 127.0.0.1)
 - Lobby -> START -> both start again -> the game's own host / join -> Frag on Industrial-2P: 90 s of lockstep at
