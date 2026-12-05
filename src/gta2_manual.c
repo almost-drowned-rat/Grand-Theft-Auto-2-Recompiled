@@ -493,6 +493,26 @@ void gta2_ws_cull_h(RECOMP_PARAMS)       /* 0x004B93C0: real height */
 void gta2_fe_version_y(RECOMP_PARAMS) { MEM32(g_esp) = 466; }
 void gta2_fe_version_x(RECOMP_PARAMS) { MEM32(g_esp) = 4; }   /* under the logo, a little off the edge */
 
+/* 0x004653C0 the map's block lookup (thiscall map, x, y, z; ret 0xC; docs/re/minimap.md 1.2): the original never
+ * checks x / y, and base[y*256 + x] outside 0..255 reads a column index from beyond the map - a wild pointer.
+ * Reached with a sweep rectangle past the map's edge (issue #15: x 514 at y 254, the moment the camera zoomed out
+ * on entering a car, 4 stars, the map's edge). Outside the map is air (NULL), as above the highest block. */
+extern void sub_004653C0_gen(RECOMP_PARAMS);
+void sub_004653C0(RECOMP_PARAMS)
+{
+    uint32_t x = MEM32(g_esp + 4), y = MEM32(g_esp + 8);
+    if (x > 255 || y > 255) {   /* unsigned: negatives too */
+        static int logged;
+        if (logged++ < 5)
+            wr_log("map: block lookup outside the map (%d, %d, %d) from 0x%08X - air", (int32_t)x, (int32_t)y,
+                   (int32_t)MEM32(g_esp + 12), MEM32(g_esp));
+        ctx->r_eax = 0;
+        g_esp += 4 + 0xC;
+        return;
+    }
+    sub_004653C0_gen(ctx, base);
+}
+
 /* HUD primitives: anchor the virtual-640 x to the real left/centre/right */
 enum { ANC_LEFT, ANC_CENTRE, ANC_RIGHT, ANC_BYX };
 static const struct { uint32_t ret; uint8_t anc; } k_hud_anchor[] = {
