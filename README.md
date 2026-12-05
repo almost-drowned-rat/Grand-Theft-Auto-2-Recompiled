@@ -42,12 +42,13 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 |---|---|---|
 | 🔦 | **Enhanced lighting** | - every light of the game per pixel, on by default<br>- headlight pools and brake lights<br>- sirens that light up the street<br>- glowing neon signs and bloom<br>- fire and muzzle flash light<br>- burning cars with smoke, embers and heat haze<br>- shadows of pedestrians<br>- ORIGINAL brings back the 1999 look |
 | 🩸 | **Gore** | - blood on or off<br>- bodies that stay<br>- bigger and longer-lasting pools<br>- bloody tyre tracks from every car that runs someone over<br>- bloody drift marks out of the pool<br>- its own chance for NPC cars and your car, in 5 % steps |
-| 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play<br>- your own waypoint, set on the map |
+| 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play, the HUD out of the way<br>- your own waypoint, set on the map |
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
-| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- MODERN by default (gas and brake on the triggers), CLASSIC or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
+| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- MODERN by default (gas and brake on the triggers, look around on L3, map on Select), CLASSIC or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
 | 🌙 | **Day / night and camera** | - day, sunset, night and sunrise<br>- street lamps at night, headlights from dusk<br>- a full day in 12, 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the swinging<br>- one distance on foot and one in a car, gliding between them<br>- the view pulls out smoothly as the car gets faster |
 | 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- 10 save slots and an autosave when a job starts<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
+| 🏠 | **Main menu and profiles** | - a main menu in the game's own look: PLAY, MULTIPLAYER, RECOMP OPTIONS<br>- a page per profile: areas, bonus stages, save games<br>- rename and delete a profile right in the LOAD GAME list<br>- cheats per profile<br>- an on-screen keyboard for typing with a controller<br>- multiplayer: coming soon |
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
 | 📻 | **MIXTAPE** | - your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
@@ -127,6 +128,21 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 </details>
 
 <details>
+<summary><b>Main menu and profiles</b></summary>
+
+- **Main menu** in the game's own look: PLAY (RESUME, NEW GAME, LOAD GAME, HIGH SCORES), MULTIPLAYER, RECOMP OPTIONS,
+  EXIT GAME; every page shows its keys at the bottom right
+- **Profiles:** each profile has its own page with the areas and bonus stages reached and its save games; in the
+  LOAD GAME list F2 / Y renames and Delete / Square deletes the profile under the cursor (it asks first). The game's
+  cheats are kept per profile (BLOOD stays for all)
+- **Typing names:** real letters on the keyboard (WASD too), Backspace / Delete remove; with a controller an
+  on-screen keyboard comes up (A types, Square deletes, Y finishes, B goes back)
+- **In-game questions** (exit game, back to the main menu, restart area) come as a box with YES / NO
+- **Multiplayer:** coming soon - the MULTIPLAYER page is a preview for now
+
+</details>
+
+<details>
 <summary><b>Lighting and gore</b></summary>
 
 - **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
@@ -147,7 +163,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   them, police cars the HUD's wanted head; missions, churches, garages and police each on their own switch (all on
   by default). The pause menu's MAP page shows the whole district with a legend and the game's own progress list
   (score, each gang's jobs, missions, kill frenzies, tokens collected) - also straight from play with the OPEN MAP
-  button of your choice (CUSTOM MAPPING > GAME). On the MAP page you can set **your own waypoint**: move the cross,
+  button of your choice (CUSTOM MAPPING > GAME; MODERN: Select), which closes it again; while the map is up
+  only the money stays on screen. On the MAP page you can set **your own waypoint**: move the cross,
   A / Enter sets the marker (again removes it); it shows on the minimap, on its rim pointing the way when it is
   outside, and goes when you get there. The pause menu carries the game's red PAUSED badge; its background
   is clear (default) or dark. The game's own navigation arrows
@@ -183,11 +200,12 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 <summary><b>Controls</b></summary>
 
 - **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions), a classic and a modern pad layout plus your
-  own mapping. MODERN: gas and brake on the triggers, aiming with the right stick. CUSTOM: every function on foot and
+  own mapping. MODERN (the default): gas and brake on the triggers, aiming with the right stick, LOOK AROUND on L3 (with the
+  right stick: CAMERA PAN), OPEN MAP on Select. CUSTOM: every function on foot and
   in a car mapped apart, walking and steering too, and each function on up to two buttons (press a second button
   and it is added; press again on a function with two and it is replaced) - e.g. walk with the d-pad and the stick;
-  three mapping profiles beside the stock one. Keyboard only or keyboard + mouse, and a keyboard mapping of your own
-  in the same way; an illustrated controller layout and a control overview
+  three mapping profiles beside the stock one. Keyboard only or keyboard + mouse (KEYBOARD MODERN in a car: W gas, S brake / reverse, A / D steer,
+  Space handbrake), and a keyboard mapping of your own in the same way; an illustrated controller layout and a control overview
 - **Analogue controls** (by maverick-hunter), ENHANCEMENTS > ANALOGUE: steering with the stick (presets, dead zone,
   curve, smoothing), gas and brake on a stick or the triggers - the press sets the speed the car drives at (from each
   model's own top speed), the brake brakes as hard as you press - with their dead zone and full point, and walking
