@@ -15,6 +15,7 @@
 #include "gta2_radar.h"
 #include "gta2_input.h"
 #include "gta2_wheel.h"
+#include "gta2_radio.h"
 #include "gta2_daynight.h"
 #include "gta2_state.h"
 #include "gta2_options.h"
@@ -1016,6 +1017,7 @@ void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
         gta2_pan_arrows_draw();       /* ANALOGUE: the pan arrows */
     }
     gta2_wheel_draw(ctx);             /* WEAPON WHEEL while its button is held */
+    gta2_radio_draw(ctx);             /* RADIO while RADIO NEXT is held */
     gta2_pause_draw(ctx);
     ctx->r_eax = eax;
 }
@@ -1689,6 +1691,7 @@ void sub_004B2D50(RECOMP_PARAMS)   /* the radio's tick */
 {
     sub_004B2D50_gen(ctx, base);
     gta2_radio_after_tick();
+    gta2_radio_tick(ctx);   /* RADIO: tuning, REMEMBER RADIO STATION */
 }
 
 extern void sub_004B1D80_gen(RECOMP_PARAMS);

@@ -141,7 +141,7 @@ static const mline l_root[] = {
 };
 static const mline l_sound[] = {
     { "MUSIC VOLUME", L_VOL, VOL_MUSIC }, { "EFFECTS VOLUME", L_VOL, VOL_SFX },
-    { "CUSTOM SOUNDTRACK", L_PAGE, VP_SOUNDTRACK },
+    { "CUSTOM SOUNDTRACK", L_PAGE, VP_SOUNDTRACK }, { NULL, L_OPT, OPT_RADIO_REMEMBER },
 };
 /* the MIXTAPE radio station's music (maintainer 2026-11-26) */
 static const mline l_soundtrack[] = { { "SOURCE", L_MTSRC, 0 }, { "PLAYBACK MODE", L_MTMODE, 0 } };
@@ -3293,6 +3293,8 @@ static const char *const k_station_info[12][2] = {
     { "CHRISTIAN ROCK, SOFT ROCK AND TRADITIONAL GOSPEL", "" },   /* 10: KGBH's pair in Industrial */
     { "CLASSIC ROCK AND TECHNO", "" },   /* 11: heard: psychedelic / acid sounds */
 };
+
+const char *gta2_radio_station_name(uint32_t n) { return n >= 1 && n < 12 ? k_station_name[n] : ""; }
 
 void gta2_radio_label_draw(X86Ctx *ctx)
 {

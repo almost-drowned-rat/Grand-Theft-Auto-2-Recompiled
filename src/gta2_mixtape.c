@@ -343,6 +343,33 @@ void gta2_radio_after_tick(void)
     g_audible = listen;
 }
 
+/* ---- for the RADIO (gta2_radio.c) ---- */
+int gta2_radio_live(void)
+{
+    uint8_t slot = wr_rd8(MGR + 0x54F7);
+    return wr_rd8(0x0066BEECu) && wr_rd8(MGR + 0x54F5) == 1 && slot < 5;
+}
+int gta2_radio_have_mixtape(void) { return g_have; }
+int gta2_radio_now(void)
+{
+    if (!gta2_radio_live())
+        return -1;
+    return g_mix_on ? 5 : wr_rd8(MGR + 0x54F7);
+}
+uint32_t gta2_radio_slot_station(int k)
+{
+    if (k < 0 || k > 4)
+        return 0;
+    uint32_t s = MGR + 0x5468 + (uint32_t)k * 0x1Cu;
+    uint32_t n = wr_rd32(s + 0x0C);
+    return wr_rd8(s) && n >= 1 && n <= 11 ? n : 0;
+}
+void gta2_radio_request(int dir)
+{
+    wr_wr8(MGR + 0x5504, (uint8_t)dir);
+    g_key_dir = dir;
+}
+
 /* the radio stopped (sub_004B1D80: level end, frontend) */
 void gta2_radio_stopped(void)
 {

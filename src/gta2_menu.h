@@ -23,6 +23,7 @@ int  gta2_pause_map_open(void);   /* the pause menu's MAP page is up: the HUD hi
 int      gta2_quit_prompt_open(void);
 uint32_t gta2_quit_prompt_line(int which, uint32_t str, int32_t y, uint16_t font);
 
+const char *gta2_radio_station_name(uint32_t n);   /* 1..11: HEAD RADIO ... */
 void gta2_radio_label_draw(X86Ctx *ctx);   /* after the HUD: the MIXTAPE label */
 
 /* a sprite of the game's (type 4 objects, 6 the HUD's own) centred at (x, y) pixels of the game screen, Q14 scale */

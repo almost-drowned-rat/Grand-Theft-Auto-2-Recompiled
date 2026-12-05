@@ -15,6 +15,7 @@
 #include "gta2_menu.h"
 #include "gta2_input.h"
 #include "gta2_wheel.h"
+#include "gta2_radio.h"
 
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -1590,6 +1591,7 @@ static void dik_hook(uint8_t st[256])
             st[k] = 0x80;
     }
     gta2_wheel_keys(st, key_of(ACT_NEXT), key_of(ACT_PREV), key_of(ACT_ATTACK));
+    gta2_radio_keys(st, key_of(ACT_ATTACK));   /* RADIO: F2 held back while its button is down */
     gta2_typed_keys(st);
 }
 
@@ -1639,10 +1641,23 @@ void gta2_wheel_step_keys(int *next, int *prev)
 }
 
 /* the right stick for the game's own uses (aim, fire, CAMERA PAN, turret): still while the wheel takes it */
+/* RADIO (gta2_radio.c): RADIO NEXT's button of the car held (controller: MODERN / MODERN 2 / CUSTOM), or its key
+ * (KEYBOARD CUSTOM's, F2 else) */
+int gta2_radio_button(void)
+{
+    if (SCHEME_SLOTS() && slot_down(MC_RADIO_NEXT))
+        return 1;
+    uint8_t kb[256];
+    wr_keys_keyboard_dik(kb);
+    if (kb_custom())
+        return kdown(kb, KM_RADIO_NEXT);
+    return (kb[0x3C] & 0x80) != 0;
+}
+
 int gta2_rstick(float *x, float *y)
 {
     int r = wr_pad_stick_right(x, y);
-    if (gta2_wheel_open()) {
+    if (gta2_wheel_open() || gta2_radio_open()) {
         *x = *y = 0;
         return 0;
     }

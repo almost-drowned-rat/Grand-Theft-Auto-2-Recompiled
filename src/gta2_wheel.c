@@ -18,6 +18,7 @@
 #include "gta2_menu.h"
 #include "gta2_input.h"
 #include "gta2_wheel.h"
+#include "gta2_radio.h"
 uint32_t gta2_game_ticks(void);   /* gta2_framerate.c: logic ticks so far */
 #include "render/gta2_render.h"
 
@@ -71,7 +72,7 @@ static int g_prev_tap;          /* a tap of it: one PREVIOUS WEAPON press to giv
 static int net_game(void) { return wr_rd32(0x00673E2Cu) != 0; }
 
 int gta2_wheel_open(void) { return g_open; }
-int gta2_wheel_slow(void) { return g_open && !net_game(); }
+int gta2_wheel_slow(void) { return (g_open || gta2_radio_open()) && !net_game(); }   /* + the RADIO's */
 /* a network game's switch under way: the HUD shows the weapon wanted, not the ones passed (gta2_manual.c) */
 int gta2_wheel_hud_frame(uint32_t frame)
 {
