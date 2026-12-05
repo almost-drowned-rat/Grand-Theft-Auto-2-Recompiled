@@ -179,14 +179,14 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_NEXT] = { "NEXT WEAPON", -1, CTX_CAR, ACT_NEXT },   /* R1 is CAMERA PAN */
     [MC_SP1] = { "HORN / SIREN", WR_PAD_RSTICK, CTX_CAR, ACT_SPECIAL },
     [MC_SP2] = { "LOOK AROUND", WR_PAD_RB, CTX_CAR, ACT_SPECIAL2 },
-    [MC_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_CAR, ACT_STATUS },
-    [MK_CAMERA] = { "CAMERA ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_CAMERA },
+    [MC_SP3] = { "SPECIAL 3 (UNUSED)", -1, CTX_CAR, ACT_STATUS },
+    [MK_CAMERA] = { "CAMERA ON FOOT", -1, CTX_FOOT, ACT_CAMERA },   /* L2 is ZOOM TO FACTOR (maintainer 2026-12-05) */
     [MK_ZIN] = { "ZOOM IN", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_IN },
     [MK_ZOUT] = { "ZOOM OUT", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_OUT },
     [MF_PUNCH] = { "PUNCH", WR_PAD_WEST, CTX_FOOT, ACT_PUNCH },   /* only with ENHANCEMENTS > PUNCH */
     [MC_RADIO_NEXT] = { "RADIO NEXT", WR_PAD_DPAD_RIGHT, CTX_CAR, ACT_RADIO_NEXT },
     [MC_RADIO_PREV] = { "RADIO PREVIOUS", WR_PAD_DPAD_LEFT, CTX_CAR, ACT_RADIO_PREV },
-    [MC_CAMERA] = { "CAMERA IN A CAR", WR_PAD_WEST, CTX_CAR, ACT_CAMERA },
+    [MC_CAMERA] = { "CAMERA IN A CAR", -1, CTX_CAR, ACT_CAMERA },   /* X is ZOOM TO FACTOR (12-05) */
     [MF_WALK_UP] = { "WALK UP", WR_PAD_LEFT_STICK_UP, CTX_FOOT, ACT_UP },
     [MF_WALK_DOWN] = { "WALK DOWN", WR_PAD_LEFT_STICK_DOWN, CTX_FOOT, ACT_DOWN },
     [MF_WALK_LEFT] = { "WALK LEFT", WR_PAD_LEFT_STICK_LEFT, CTX_FOOT, ACT_LEFT },
@@ -198,8 +198,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
      * wheel (gta2_wheel.c) - any button both are on works so */
     [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_FOOT, ACT_WHEEL },
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
-    [MF_IZOOM] = { "ZOOM TO FACTOR ON FOOT", -1, CTX_FOOT, ACT_IZOOM },
-    [MC_IZOOM] = { "ZOOM TO FACTOR IN A CAR", -1, CTX_CAR, ACT_IZOOM },
+    [MF_IZOOM] = { "ZOOM TO FACTOR ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_IZOOM },
+    [MC_IZOOM] = { "ZOOM TO FACTOR IN A CAR", WR_PAD_WEST, CTX_CAR, ACT_IZOOM },   /* MODERN: L2 brakes in a car */
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -1711,7 +1711,8 @@ static const ov_row k_ov[] = {
     { "JUMP", "B", "B", ACT_JUMP, "R MOUSE / SPACE", MF_JUMP + 1 },
     { "ENTER VEHICLE", "A", "Y", ACT_ENTER, "E", MF_ENTER + 1 },
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MF_PREV + 1 },
-    { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MF_NEXT + 1 },
+    { "NEXT WEAPON", "RB", "-", ACT_NEXT, "R / WHEEL", MF_NEXT + 1 },
+    { "WEAPON WHEEL", "-", "LB", ACT_WHEEL, "T", MF_WHEEL + 1 },
     { "FART / BURP", "Y", "R3", ACT_SPECIAL, "F", MF_SP1 + 1 },
     { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MF_SP2 + 1 },
     { "SPECIAL 3 (UNUSED)", "R3", "-", ACT_STATUS, "C", MF_SP3 + 1 },
@@ -1724,17 +1725,20 @@ static const ov_row k_ov[] = {
     { "ATTACK", "X / RT", "RT", ACT_ATTACK, "L MOUSE", MC_ATTACK + 1 },
     { "EXIT VEHICLE", "A", "Y", ACT_ENTER, "E", MC_EXIT + 1 },
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MC_PREV + 1 },
-    { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MC_NEXT + 1 },
+    { "NEXT WEAPON", "RB", "-", ACT_NEXT, "R / WHEEL", MC_NEXT + 1 },
+    { "WEAPON WHEEL", "-", "LB", ACT_WHEEL, "T", MC_WHEEL + 1 },
     { "HORN / SIREN", "Y", "R3", ACT_SPECIAL, "F", MC_SP1 + 1 },
     { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MC_SP2 + 1 },
-    { "SPECIAL 3 (UNUSED)", "R3", "L3", ACT_STATUS, "C", MC_SP3 + 1 },
+    { "SPECIAL 3 (UNUSED)", "R3", "-", ACT_STATUS, "C", MC_SP3 + 1 },
     { "RADIO", "R-STICK L R", "D-PAD L R", -6, "ARROWS L R" },
     /* the camera buttons; their values come from the bindings (gta2_overview_value) */
     { "CAMERA", NULL, NULL, -1, NULL },
-    { "CAMERA ON FOOT", "-", "LT", ACT_CAMERA, "-", MK_CAMERA + 1 },
-    { "CAMERA IN A CAR", "-", "X", ACT_CAMERA, "-", MC_CAMERA + 1 },
+    { "CAMERA ON FOOT", "-", "-", ACT_CAMERA, "-", MK_CAMERA + 1 },
+    { "CAMERA IN A CAR", "-", "-", ACT_CAMERA, "-", MC_CAMERA + 1 },
     { "ZOOM IN", "-", "-", ACT_ZOOM_IN, "-", MK_ZIN + 1 },
     { "ZOOM OUT", "-", "-", ACT_ZOOM_OUT, "-", MK_ZOUT + 1 },
+    { "ZOOM TO FACTOR ON FOOT", "-", "LT", ACT_IZOOM, "-", MF_IZOOM + 1 },
+    { "ZOOM TO FACTOR IN A CAR", "-", "X", ACT_IZOOM, "-", MC_IZOOM + 1 },
     { "OPEN MAP", "-", "SELECT", ACT_MAP, "-", MK_MAP + 1 },
 };
 
