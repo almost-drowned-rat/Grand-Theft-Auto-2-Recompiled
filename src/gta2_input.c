@@ -198,8 +198,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
      * wheel (gta2_wheel.c) - any button both are on works so */
     [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_FOOT, ACT_WHEEL },
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
-    [MF_IZOOM] = { "INSTANT ZOOM", -1, CTX_FOOT, ACT_IZOOM },
-    [MC_IZOOM] = { "INSTANT ZOOM", -1, CTX_CAR, ACT_IZOOM },
+    [MF_IZOOM] = { "ZOOM TO FACTOR", -1, CTX_FOOT, ACT_IZOOM },
+    [MC_IZOOM] = { "ZOOM TO FACTOR", -1, CTX_CAR, ACT_IZOOM },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -1226,7 +1226,7 @@ static void izoom_key(void)
     int down = (SCHEME_SLOTS() && slot_down(s)) || (kb_custom() && kdown(kb, s));
     if (down && !was) {
         g_izoom = !g_izoom;
-        wr_log("instant zoom: %s", g_izoom ? "on" : "off");
+        wr_log("zoom to factor: %s", g_izoom ? "on" : "off");
     }
     was = down;
 }
