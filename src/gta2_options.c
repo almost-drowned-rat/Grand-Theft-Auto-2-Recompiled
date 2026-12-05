@@ -318,9 +318,9 @@ static const optdef g_def[OPT_COUNT] = {
     /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
     /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
     /* INSTANT ZOOM (maintainer 2026-12-05): its button (CUSTOM MAPPING, no default) glides to this and back */
-    [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 3, apply_nothing },
+    [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 5, apply_nothing },
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },
-    [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 6, apply_nothing },
+    [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 0, apply_nothing },
     [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },
     [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 2, v_pback, l_pback, 1, apply_nothing },   /* CLEAR (maintainer 2026-12-03) */
     [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
