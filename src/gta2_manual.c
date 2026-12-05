@@ -1676,7 +1676,7 @@ void sub_004B1E40(RECOMP_PARAMS)   /* radio volume / static per tick: the game s
 {
     gta2_radio_before_volume();
     sub_004B1E40_gen(ctx, base);
-    if (gta2_mixtape_audible()) {
+    if (gta2_mixtape_audible() || gta2_radio_noise_on()) {
         uint32_t r[6] = { ctx->r_eax, ctx->r_ecx, ctx->r_edx, ctx->r_ebx, ctx->r_esi, ctx->r_edi };
         uint32_t a[2] = { 0, 0 };   /* slot 0, volume 0 */
         ctx->r_ecx = 0x0066C950u;
