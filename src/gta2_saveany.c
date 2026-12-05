@@ -288,6 +288,57 @@ static int g_rescue_count;
 static uint64_t g_rescue_quiet_ms;   /* no rescue before this: after a LOAD GAME the surface (ped+0x254) says air for
                                       * ~1 s at the restored spot (12-01: one harmless rescue onto the same spot) */
 
+/* the map's block at (x, y, z) in blocks, 0 = air (sub_004653C0, thiscall map [0x662C08]; docs/re/minimap.md 1.2) */
+static uint32_t map_block(X86Ctx *ctx, int x, int y, int z)
+{
+    uint32_t map = wr_rd32(0x00662C08u);
+    if (!map || x < 0 || y < 0 || x > 255 || y > 255 || z < 0 || z > 7)
+        return 0;
+    uint32_t a[3] = { (uint32_t)x, (uint32_t)y, (uint32_t)z }, ecx = ctx->r_ecx;
+    ctx->r_ecx = map;
+    uint32_t b = wr_call_guest(ctx, 0x004653C0u, 3, a);
+    ctx->r_ecx = ecx;
+    return b && wr_mem_valid(b, 12) ? b : 0;
+}
+
+/* a cell to stand in: ground under it (a block with a lid and a ground type, flat) and nothing in it */
+static int cell_standable(X86Ctx *ctx, int x, int y, int lz)
+{
+    uint32_t g = map_block(ctx, x, y, lz - 1), c = map_block(ctx, x, y, lz);
+    if (!g || !wr_rd16(g + 8) || !(wr_rd8(g + 11) & 3) || (wr_rd8(g + 11) >> 2))
+        return 0;
+    if (c && (wr_rd16(c) | wr_rd16(c + 2) | wr_rd16(c + 4) | wr_rd16(c + 6) | wr_rd16(c + 8)))
+        return 0;
+    return 1;
+}
+
+/* no safe spot known (after a LOAD GAME, a new ped): the nearest standable cell around (x, y), its centre - street
+ * level 2 first, then 3, 1, 4 */
+static int nearest_ground(X86Ctx *ctx, int32_t x, int32_t y, int32_t out[3])
+{
+    static const int lv[4] = { 2, 3, 1, 4 };
+    int bx = x >> 14, by = y >> 14;
+    for (int r = 0; r <= 3; r++)
+        for (int l = 0; l < 4; l++) {
+            int best = -1;
+            int32_t bd = 0;
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++) {
+                    if ((dx < 0 ? -dx : dx) != r && (dy < 0 ? -dy : dy) != r)
+                        continue;   /* the ring only */
+                    if (!cell_standable(ctx, bx + dx, by + dy, lv[l]))
+                        continue;
+                    int32_t cx = ((bx + dx) << 14) + 0x2000, cy = ((by + dy) << 14) + 0x2000;
+                    int32_t d = (cx - x < 0 ? x - cx : cx - x) + (cy - y < 0 ? y - cy : cy - y);
+                    if (best < 0 || d < bd)
+                        best = 1, bd = d, out[0] = cx, out[1] = cy, out[2] = lv[l] << 14;
+                }
+            if (best >= 0)
+                return 1;
+        }
+    return 0;
+}
+
 static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
 {
     uint32_t surf = wr_rd32(ped + 0x254);
@@ -330,7 +381,10 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
         sx = g_hist[k][0], sy = g_hist[k][1], sz = g_hist[k][2];
     }
     g_last_rescue_ms = SDL_GetTicks();
-    uint32_t a[3] = { (uint32_t)(have ? sx : x), (uint32_t)(have ? sy : y), (uint32_t)(have ? sz : 2 * 0x4000) };
+    int32_t ng[3];
+    int found = !have && nearest_ground(ctx, x, y, ng);
+    uint32_t a[3] = { (uint32_t)(have ? sx : found ? ng[0] : x), (uint32_t)(have ? sy : found ? ng[1] : y),
+                      (uint32_t)(have ? sz : found ? ng[2] : 2 * 0x4000) };
     uint32_t ecx = ctx->r_ecx;
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
@@ -339,7 +393,7 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
     if (g_rescue_count < 20) {
         g_rescue_count++;
         wr_log("air rescue: on air at %.2f,%.2f,%.2f (state %u/%u) -> %s %.2f,%.2f,%.2f", x / 16384.0, y / 16384.0,
-               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), have ? (g_back ? "an earlier safe spot" : "last safe spot") : "level 2 here",
+               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), have ? (g_back ? "an earlier safe spot" : "last safe spot") : found ? "nearest ground" : "level 2 here",
                (int32_t)a[0] / 16384.0, (int32_t)a[1] / 16384.0, (int32_t)a[2] / 16384.0);
     }
     return 1;
