@@ -399,9 +399,45 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
     return 1;
 }
 
+/* dev only (debug_surface = 1): <WR_ROOT>/data/debug_pos.txt "x y z" (blocks) puts the player on foot there and
+ * forgets the safe spots, as a LOAD GAME does - the air rescue's test without a save (2026-12-05, wil 154.03 81.94 2) */
+static void debug_pos_file(X86Ctx *ctx)
+{
+    static int tick;
+    if (!wr_settings_get_int("debug_surface", 0) || ++tick < 30)
+        return;
+    tick = 0;
+    const char *r = getenv("WR_ROOT");
+    char p[1100];
+    snprintf(p, sizeof p, "%s/data/debug_pos.txt", r && *r ? r : ".");
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return;
+    double v[3];
+    int ok = fscanf(f, "%lf %lf %lf", &v[0], &v[1], &v[2]) == 3;
+    fclose(f);
+    remove(p);
+    uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
+    if (!ok || !spr) {
+        wr_log("surface debug: debug_pos.txt - %s", ok ? "not on foot" : "no x y z");
+        return;
+    }
+    uint32_t a[3] = { (uint32_t)(int32_t)(v[0] * 16384.0), (uint32_t)(int32_t)(v[1] * 16384.0),
+                      (uint32_t)(int32_t)(v[2] * 16384.0) }, ecx = ctx->r_ecx;
+    ctx->r_ecx = spr;
+    wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
+    ctx->r_ecx = ecx;
+    g_safe_ped = 0;
+    g_nhist = 0;
+    g_last_rescue_ms = 0;
+    g_zstable = 0;
+    wr_log("surface debug: debug_pos.txt puts the player at %.2f,%.2f,%.2f (safe spots forgotten)", v[0], v[1], v[2]);
+}
+
 void gta2_surface_debug_step(X86Ctx *ctx)
 {
     debug_z_file();
+    debug_pos_file(ctx);
     if (!g_sink_pending) {
         uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
         if (spr)
