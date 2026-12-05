@@ -322,8 +322,8 @@ void gta2_wheel_draw(X86Ctx *ctx)
     float R = 150.0f * p, hub = 40.0f * p, half = TAU / (float)g_nitem / 2.0f;
     float rm = hub + (R - hub) * 0.52f;   /* where the pictures sit */
     float chord = g_nitem > 1 ? 2.0f * rm * sinf(half) : 2.0f * R;
-    /* a weapon picture is about 160 game pixels wide at scale 1 (the rocket launcher): as wide as its piece */
-    float k = fminf(0.55f, chord * 1.0f / (160.0f * p));
+    /* a weapon picture is about 160 game pixels wide at scale 1 (the rocket launcher): 80 % of its piece (maintainer: a little smaller); any count fits, few weapons = big pieces and pictures */
+    float k = fminf(0.50f, chord * 0.8f / (160.0f * p));
     /* the sprite call's own scale has no effect on the HUD pictures' size: the renderer's per-sprite factor does it */
     uint32_t isc = (uint32_t)((float)wr_rd16(0x00672F98u) * 0.55f);
     uint32_t tsc = (uint32_t)(0x2200 * fminf(1.0f, fmaxf(0.6f, k / 0.45f)));
