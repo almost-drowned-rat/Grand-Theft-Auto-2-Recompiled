@@ -1,11 +1,12 @@
 /* WEAPON WHEEL (maintainer 2026-12-05: "Weapon wheel weapon selection"): while its own button is held (CUSTOM
- * MAPPING > WEAPON WHEEL, beside NEXT / PREVIOUS WEAPON; on foot and in a car) the weapons lie on a ring around the
- * screen's centre, in categories (maintainer: "unterteile es in getrennte Kategorien"): MELEE, PISTOLS, SMGS,
- * SHOTGUN, HEAVY, THROWN, each a box of its own. The right stick points at a category; NEXT / PREVIOUS WEAPON page
- * through the weapons in it; letting go of the button takes the shown one. In a car each car weapon is a box.
- * While the wheel is up single player runs in slow motion (a quarter of the speed, "Zeitlupe (Empfohlen)"); a
- * network game keeps its speed. The choice reaches the game as NEXT / PREVIOUS WEAPON presses, as the player's own
- * would: lockstep-safe.
+ * MAPPING > WEAPON WHEEL, beside NEXT / PREVIOUS WEAPON; on foot and in a car) the player's weapons make a closed
+ * pie around the screen's centre: a piece per weapon the player has, every one shown at once (maintainer: no
+ * categories, "mehr Tortenstücke, die Waffen werden daran angepasst, so dass alle Waffen angezeigt werden können" -
+ * the pie keeps its size, the pictures shrink to their pieces; nothing about weapons not found yet). The right
+ * stick points at a piece, NEXT / PREVIOUS WEAPON step through them (the keyboard's way), letting go of the button
+ * takes it. While the wheel is up single player runs in slow motion (a quarter of the speed, "Zeitlupe
+ * (Empfohlen)"); a network game keeps its speed. The choice reaches the game as NEXT / PREVIOUS WEAPON presses, as
+ * the player's own would: lockstep-safe.
  *
  * The weapons: player+0x718 is a slot per weapon type (0..14 on foot, 15..27 a car's), each a weapon object or 0,
  * its ammo the u16 at +0 (0 = empty, skipped by the game's NEXT, sub_004A5460 / sub_004A4F80; shown / 10 as the
@@ -25,46 +26,30 @@
 
 #define W_NONE 0xFFFF
 #define SLOW 4u     /* the slow motion: a tick lasts four times as long */
-#define NCAT_MAX 16
-#define NW_MAX 8
+#define NI_MAX 32
 
-typedef struct {
-    const char *name;
-    uint16_t w[NW_MAX];   /* the weapons the category can hold, W_NONE ends */
-} wcat;
+/* the pie's order on foot, alike ones side by side: fists, electro baton, pistol, dual pistol, machine gun,
+ * silenced machine gun, shotgun, rocket launcher, electrogun, flamethrower, molotov cocktail, grenade, the rest */
+static const uint16_t k_order[] = { W_NONE, 7, 0, 10, 1, 9, 6, 2, 3, 8, 4, 5, 11, 12, 13, 14 };
 
-static const wcat k_foot[] = {
-    { "MELEE",   { W_NONE, 7, W_NONE } },   /* fists, electro baton (first entry W_NONE = fists) */
-    { "PISTOLS", { 0, 10, W_NONE } },
-    { "SMGS",    { 1, 9, W_NONE } },
-    { "SHOTGUN", { 6, W_NONE } },
-    { "HEAVY",   { 2, 3, 8, W_NONE } },
-    { "THROWN",  { 4, 5, W_NONE } },
-};
-#define NFOOT ((int)(sizeof k_foot / sizeof k_foot[0]))
+static int g_driving;
 
 static const char *weapon_name(uint16_t w)
 {
-    static const char *const n[15] = { "PISTOL", "S-UZI", "ROCKET LAUNCHER", "ELECTRO GUN", "MOLOTOV", "GRENADE",
-                                       "SHOTGUN", "ELECTRO BATON", "FLAMETHROWER", "SILENCED S-UZI", "DUAL PISTOL" };
+    /* the names of GTA 2's manual */
+    static const char *const n[15] = { "PISTOL", "MACHINE GUN", "ROCKET LAUNCHER", "ELECTROGUN", "MOLOTOV COCKTAIL",
+                                       "GRENADE", "SHOTGUN", "ELECTRO BATON", "FLAMETHROWER", "SILENCED MACHINE GUN",
+                                       "DUAL PISTOL" };
     if (w == W_NONE)
-        return "FISTS";
-    return w < 15 && n[w] ? n[w] : "CAR WEAPON";
+        return g_driving ? "NO WEAPON" : "FISTS";
+    return w < 15 && n[w] ? n[w] : "VEHICLE WEAPON";
 }
 
-/* the wheel's boxes this frame: per box the weapons the player has (with ammo), in the category's order */
-typedef struct {
-    const char *name;
-    uint16_t have[NW_MAX];
-    int n, shown;   /* the shown one: index into have */
-} wbox;
-
-static wbox g_box[NCAT_MAX];
-static int g_nbox;
+static uint16_t g_item[NI_MAX];   /* the pieces: the weapons the player has, in k_order (in a car: none + the car's) */
+static int g_nitem;
 static int g_open;          /* the wheel is up */
-static int g_sel = -1;      /* the pointed box, -1 none */
-static int g_driving;
-static int g_step_next, g_step_prev;   /* NEXT / PREVIOUS held last frame (edges page) */
+static int g_sel = -1;      /* the pointed piece, -1 none */
+static int g_step_next, g_step_prev;   /* NEXT / PREVIOUS held last frame (edges step) */
 /* after letting go: the weapon wanted, reached by NEXT / PREVIOUS presses */
 static int g_switching;
 static uint16_t g_target;
@@ -99,55 +84,34 @@ static unsigned ammo(uint32_t pl, uint16_t w)
     return wo && wr_mem_valid(wo, 4) ? (wr_rd16(wo) + 9u) / 10u : 0;
 }
 
-/* the boxes again (ammo can run out meanwhile); keeps each box's shown weapon where it can */
+/* the pieces again (ammo can run out meanwhile); the pointed weapon stays pointed where it still is */
 static void collect(uint32_t pl)
 {
-    wbox old[NCAT_MAX];
-    int nold = g_nbox;
-    memcpy(old, g_box, sizeof old);
-    g_nbox = 0;
+    uint16_t was = g_sel >= 0 && g_sel < g_nitem ? g_item[g_sel] : W_NONE;
+    int had = g_sel >= 0;
+    g_nitem = 0;
     if (!g_driving) {
-        for (int c = 0; c < NFOOT; c++) {
-            wbox *b = &g_box[g_nbox++];
-            memset(b, 0, sizeof *b);
-            b->name = k_foot[c].name;
-            for (int i = 0; i < NW_MAX; i++) {
-                uint16_t w = k_foot[c].w[i];
-                if (w == W_NONE && i > 0)
-                    break;
-                if (has_weapon(pl, w))
-                    b->have[b->n++] = w;
-            }
-        }
+        for (int i = 0; i < (int)(sizeof k_order / sizeof k_order[0]); i++)
+            if (has_weapon(pl, k_order[i]))
+                g_item[g_nitem++] = k_order[i];
     } else {
-        wbox *b = &g_box[g_nbox++];
-        memset(b, 0, sizeof *b);
-        b->name = "NONE";
-        b->have[b->n++] = W_NONE;
-        for (int w = 0x0F; w < 0x1C && g_nbox < NCAT_MAX; w++)
-            if (has_weapon(pl, (uint16_t)w)) {
-                b = &g_box[g_nbox++];
-                memset(b, 0, sizeof *b);
-                b->name = "CAR WEAPON";
-                b->have[b->n++] = (uint16_t)w;
-            }
+        g_item[g_nitem++] = W_NONE;
+        for (int w = 0x0F; w < 0x1C; w++)
+            if (has_weapon(pl, (uint16_t)w))
+                g_item[g_nitem++] = (uint16_t)w;
     }
-    for (int i = 0; i < g_nbox && i < nold; i++)
-        if (old[i].name == g_box[i].name && old[i].n > 0 && g_box[i].n > 0)
-            for (int k = 0; k < g_box[i].n; k++)
-                if (g_box[i].have[k] == old[i].have[old[i].shown])
-                    g_box[i].shown = k;
+    g_sel = -1;
+    if (had)
+        for (int i = 0; i < g_nitem; i++)
+            if (g_item[i] == was)
+                g_sel = i;
 }
 
-/* the box and place of weapon w: the box's shown weapon becomes w */
-static int box_of(uint16_t w)
+static int item_of(uint16_t w)
 {
-    for (int i = 0; i < g_nbox; i++)
-        for (int k = 0; k < g_box[i].n; k++)
-            if (g_box[i].have[k] == w) {
-                g_box[i].shown = k;
-                return i;
-            }
+    for (int i = 0; i < g_nitem; i++)
+        if (g_item[i] == w)
+            return i;
     return -1;
 }
 
@@ -189,9 +153,9 @@ static void update(void)
         g_open = 1;
         g_switching = 0;
         g_driving = gta2_player_driving();
-        g_nbox = 0;
+        g_sel = -1;
         collect(pl);
-        g_sel = box_of(cur_weapon(pl));
+        g_sel = item_of(cur_weapon(pl));
         gta2_wheel_step_keys(&g_step_next, &g_step_prev);
         return;
     }
@@ -199,40 +163,36 @@ static void update(void)
         return;
     if (!held) {
         g_open = 0;
-        if (pl && g_sel >= 0 && g_sel < g_nbox && g_box[g_sel].n > 0) {
-            uint16_t w = g_box[g_sel].have[g_box[g_sel].shown];
-            if (w != cur_weapon(pl))
-                start_switch(pl, w);
-        }
+        if (pl && g_sel >= 0 && g_sel < g_nitem && g_item[g_sel] != cur_weapon(pl))
+            start_switch(pl, g_item[g_sel]);
         return;
     }
     if (gta2_player_driving() != g_driving) {
         g_driving = !g_driving;
-        g_nbox = 0;
+        g_sel = -1;
         collect(pl);
-        g_sel = box_of(cur_weapon(pl));
+        g_sel = item_of(cur_weapon(pl));
     }
     collect(pl);
-    /* the right stick points at a box (box 0 at the top, then clockwise); an empty one is not taken */
+    /* the right stick points at a piece (piece 0 at the top, then clockwise) */
     float x = 0, y = 0;
     wr_pad_stick_right(&x, &y);
-    if (x * x + y * y > 0.45f * 0.45f && g_nbox > 0) {
+    if (x * x + y * y > 0.45f * 0.45f && g_nitem > 0) {
         float a = atan2f(x, -y);
         if (a < 0)
             a += 6.2831853f;
-        int s = (int)floorf(a / (6.2831853f / (float)g_nbox) + 0.5f) % g_nbox;
-        if (g_box[s].n > 0)
-            g_sel = s;
+        g_sel = (int)floorf(a / (6.2831853f / (float)g_nitem) + 0.5f) % g_nitem;
     }
-    /* NEXT / PREVIOUS page through the pointed box */
+    /* NEXT / PREVIOUS step round the pie */
     int nx, pv;
     gta2_wheel_step_keys(&nx, &pv);
-    if (g_sel >= 0 && g_sel < g_nbox && g_box[g_sel].n > 1) {
-        wbox *b = &g_box[g_sel];
-        if (nx && !g_step_next)
-            b->shown = (b->shown + 1) % b->n;
-        if (pv && !g_step_prev)
-            b->shown = (b->shown + b->n - 1) % b->n;
+    if (g_nitem > 0) {
+        if (g_sel < 0)
+            g_sel = 0;
+        else if (nx && !g_step_next)
+            g_sel = (g_sel + 1) % g_nitem;
+        else if (pv && !g_step_prev)
+            g_sel = (g_sel + g_nitem - 1) % g_nitem;
     }
     g_step_next = nx;
     g_step_prev = pv;
@@ -271,7 +231,6 @@ void gta2_wheel_keys(uint8_t st[256], uint8_t knext, uint8_t kprev, uint8_t katt
 }
 
 /* ---- drawing ---- */
-
 /* the fists' picture (the HUD has none): a fist in skin tones, no dark rim (maintainer 2026-12-05: "hautfarben ohne
  * schwarzen Rand"); 'k' a darker skin line (fingers, edge), 'g' skin, 'h' light skin, '.' clear */
 static const char *const k_fist[] = {
@@ -351,65 +310,62 @@ static void sector(float cx, float cy, float r0, float r1, float a0, float a1, u
 void gta2_wheel_draw(X86Ctx *ctx)
 {
     update();
-    if (!g_open || !g_gfx.h)
+    if (!g_open || !g_gfx.h || g_nitem <= 0)
         return;
     uint32_t pl = gta2_player();
     float sw = (float)g_gfx.w, sh = (float)g_gfx.h, p = sh / 480.0f;
     float cx = sw * 0.5f, cy = sh * 0.5f;
     gbh_port_rect(0, 0, sw, sh, 0x60000000u);   /* the picture dimmed */
-    /* a pie (maintainer 2026-12-05: "eine Torte", closed - no gap between the pieces): a piece per box; the pointed
-     * one lighter, a little larger, with a yellow edge; a plate in the middle for the name */
-    float R = 150.0f * p, hub = 40.0f * p, gap = 0.0f, half = TAU / (float)g_nbox / 2.0f;
-    uint32_t isc = (uint32_t)((float)wr_rd16(0x00672F98u) * 0.55f);   /* the HUD's sprite scale, smaller */
-    for (int i = 0; i < g_nbox; i++) {
-        wbox *b = &g_box[i];
-        float a = TAU * (float)i / (float)g_nbox, ox = sinf(a) * gap, oy = -cosf(a) * gap;
+    /* a closed pie (maintainer 2026-12-05: "eine Torte", no gaps): a piece per weapon; the pointed one lighter, a
+     * little larger, with a yellow edge; a plate in the middle for the name. More pieces: the same pie, the
+     * pictures smaller (they fit their piece's width where they sit) */
+    float R = 150.0f * p, hub = 40.0f * p, half = TAU / (float)g_nitem / 2.0f;
+    float rm = hub + (R - hub) * 0.52f;   /* where the pictures sit */
+    float chord = g_nitem > 1 ? 2.0f * rm * sinf(half) : 2.0f * R;
+    /* a weapon picture is about 160 game pixels wide at scale 1 (the rocket launcher): as wide as its piece */
+    float k = fminf(0.55f, chord * 1.0f / (160.0f * p));
+    /* the sprite call's own scale has no effect on the HUD pictures' size: the renderer's per-sprite factor does it */
+    uint32_t isc = (uint32_t)((float)wr_rd16(0x00672F98u) * 0.55f);
+    uint32_t tsc = (uint32_t)(0x2200 * fminf(1.0f, fmaxf(0.6f, k / 0.45f)));
+    for (int i = 0; i < g_nitem; i++) {
+        float a = TAU * (float)i / (float)g_nitem;
         int on = i == g_sel;
-        uint32_t fill = on ? 0xE8383838u : b->n ? 0xD0141414u : 0xA0101010u;
         float r1 = on ? R + 6.0f * p : R;
-        sector(cx + ox, cy + oy, 0, r1, a - half, a + half, fill);
+        sector(cx, cy, 0, r1, a - half, a + half, on ? 0xE8383838u : 0xD0141414u);
         if (on)
-            sector(cx + ox, cy + oy, r1, r1 + 4.0f * p, a - half, a + half, 0xF015CCFAu);
-        float rm = (hub + R) * 0.5f - 4.0f * p, x = cx + sinf(a) * rm, y = cy - cosf(a) * rm;
-        /* an empty category: its piece only - no name, no picture (maintainer 2026-12-05: nothing is given away
-         * about weapons the player has not found) */
-        if (b->n == 0)
-            continue;
-        /* the category's name at the outer edge, the picture and ammo in the middle of the piece */
-        float rn = R - 16.0f * p, nx = cx + sinf(a) * rn, ny = cy - cosf(a) * rn;
-        uint32_t lsc = 0x2200u;
-        gta2_menu_put_text(ctx, b->name, (int)(nx - (float)gta2_menu_text_w(ctx, b->name, 0, lsc) / 2),
-                           (int)(ny - 6 * p), 0, lsc);
-        uint16_t w = b->have[b->shown];
+            sector(cx, cy, r1, r1 + 4.0f * p, a - half, a + half, 0xF015CCFAu);
+    }
+    for (int i = 0; i < g_nitem; i++) {
+        float a = TAU * (float)i / (float)g_nitem, x = cx + sinf(a) * rm, y = cy - cosf(a) * rm;
+        uint16_t w = g_item[i];
         if (w == W_NONE) {
-            float fw = FIST_W * 1.5f * p, fh = FIST_H * 1.5f * p;
-            /* pixel by pixel: the image draw shows clear pixels black (maintainer: "der schwarze Rand") */
+            if (g_driving)
+                continue;   /* in a car: an empty piece, its name in the middle when pointed */
+            float fw = FIST_W * 1.5f * p * k / 0.55f, fh = FIST_H * 1.5f * p * k / 0.55f;
             const uint32_t *px = fist_rgba();
-            float cw = fw / FIST_W, ch = fh / FIST_H, x0 = x - fw / 2, y0 = y - fh / 2 - 2 * p;
+            float cw = fw / FIST_W, ch = fh / FIST_H, x0 = x - fw / 2, y0 = y - fh / 2;
             for (int fy = 0; fy < FIST_H; fy++)
                 for (int fx = 0; fx < FIST_W; fx++)
                     if (px[fy * FIST_W + fx])
-                        gbh_port_rect(x0 + (float)fx * cw, y0 + (float)fy * ch, cw + 0.5f, ch + 0.5f, px[fy * FIST_W + fx]);
-        } else {
-            gta2_hud_sprite(ctx, 6, 85u + w, x, y - 4 * p, isc);
-            char t[16];
-            snprintf(t, sizeof t, "%u", ammo(pl, w));
-            gta2_menu_put_text(ctx, t, (int)(x - (float)gta2_menu_text_w(ctx, t, 0, 0x2200u) / 2),
-                               (int)(y + 11 * p), 0, 0x2200u);
+                        gbh_port_rect(x0 + (float)fx * cw, y0 + (float)fy * ch, cw + 0.5f, ch + 0.5f,
+                                      px[fy * FIST_W + fx]);
+            continue;
         }
-        if (b->n > 1)   /* more than one: a dot per weapon, the shown one yellow */
-            for (int k = 0; k < b->n; k++) {
-                float dx = x + ((float)k - (float)(b->n - 1) / 2) * 6 * p;
-                gbh_port_rect(dx - 1.5f * p, y + 24 * p, 3 * p, 3 * p, k == b->shown ? 0xFF15CCFAu : 0xFF707070u);
-            }
+        g_port_quad_scale = k / 0.55f;
+        gta2_hud_sprite(ctx, 6, 85u + w, x, y - 4 * p * k / 0.55f, isc);
+        g_port_quad_scale = 1.0f;
+        char t[16];
+        snprintf(t, sizeof t, "%u", ammo(pl, w));
+        gta2_menu_put_text(ctx, t, (int)(x - (float)gta2_menu_text_w(ctx, t, 0, tsc) / 2),
+                           (int)(y + 22.0f * p * k / 0.55f), 0, tsc);
     }
     gbh_port_atlas_disc(NULL, cx, cy, hub, 0, 0, 0, 0xF0101010u);   /* the plate */
-    if (g_sel >= 0 && g_sel < g_nbox && g_box[g_sel].n > 0) {
-        const char *t = weapon_name(g_box[g_sel].have[g_box[g_sel].shown]);
+    if (g_sel >= 0 && g_sel < g_nitem) {
+        const char *t = weapon_name(g_item[g_sel]);
         uint32_t sc = 0x2400u;
         int tw = gta2_menu_text_w(ctx, t, 0, sc);
-        if ((float)tw > hub * 1.9f)
-            sc = (uint32_t)((float)sc * hub * 1.9f / (float)tw), tw = gta2_menu_text_w(ctx, t, 0, sc);
+        if ((float)tw > hub * 1.85f)
+            sc = (uint32_t)((float)sc * hub * 1.85f / (float)tw), tw = gta2_menu_text_w(ctx, t, 0, sc);
         gta2_menu_put_text(ctx, t, (int)(cx - (float)tw / 2), (int)(cy - 6 * p), 0, sc);
     }
 }
