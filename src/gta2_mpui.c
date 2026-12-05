@@ -378,9 +378,12 @@ static void background(const char *name)
         p->tried = 1;
         p->atlas = bg_make(name);
     }
-    gbh_port_rect(0, 0, SW, SH, 0xFF000000u);
+    /* one pixel past every edge: at most window sizes the screen's edge falls inside a pixel, and the game's own
+     * brighter frontend picture showed through there (a thin line down one side, maintainer 2026-12-05) */
+    gbh_port_rect(-1, -1, SW + 2, SH + 2, 0xFF000000u);
     if (p && p->atlas)
-        gbh_port_atlas_quad(p->atlas, 0, 0, SW, SH, 0, 0, 1, 1, 0xFFFFFFFFu, 0);
+        gbh_port_atlas_quad(p->atlas, -1, -1, SW + 2, SH + 2, 0.5f / BG_W, 0.5f / BG_H, 1 - 0.5f / BG_W, 1 - 0.5f / BG_H,
+                            0xFFFFFFFFu, 0);
 }
 
 /* the map of an area (as the minimap makes it), 256 x 256; made once the choice rests a moment */
@@ -552,6 +555,21 @@ static void go_page(int p)
     }
 }
 
+/* MULTIPLAYER as a teaser (maintainer 2026-12-05): the first page shows, under an UNDER CONSTRUCTION tape, and only
+ * BACK works - no network search either. GTA2_MP_FULL=1 opens it for testing; GTA2_MP_TEASER 0 at build time ends it. */
+#ifndef GTA2_MP_TEASER
+#define GTA2_MP_TEASER 1
+#endif
+static int teaser(void)
+{
+    static int t = -1;
+    if (t < 0) {
+        const char *e = getenv("GTA2_MP_FULL");
+        t = GTA2_MP_TEASER && !(e && *e && *e != '0');
+    }
+    return t && g_page == PG_MAIN && gta2_mp_state() == MP_IDLE;
+}
+
 void gta2_mpui_open(void)
 {
     g_page = gta2_mp_state() != MP_IDLE ? PG_WAIT : PG_MAIN;
@@ -612,6 +630,14 @@ int gta2_mpui_input(X86Ctx *ctx, const uint8_t *dik, int left, int right, int up
         return 0;
     }
     follow_state();
+    if (teaser()) {
+        g_nlan = 0;
+        if (esc) {
+            wr_wr32(FE_SOUND, SND_BACK);
+            return 1;
+        }
+        return 0;
+    }
     g_nlan = g_page == PG_MAIN ? gta2_mp_lan(g_lan, 8) : 0;
     if (g_page == PG_SYMS) {
         if (esc) {
@@ -727,7 +753,9 @@ void gta2_mpui_hints(const char *label[4])
     label[0] = "SELECT";
     label[1] = "BACK";
     label[2] = label[3] = NULL;
-    if (gta2_mp_editing()) {
+    if (teaser())
+        label[0] = NULL;
+    else if (gta2_mp_editing()) {
         label[0] = g_page == PG_CODE ? "JOIN" : "DONE";
         label[1] = g_page == PG_CODE ? "BACK" : "DONE";
         label[2] = "DELETE";   /* typing: Backspace / Delete / Square */
@@ -1159,6 +1187,64 @@ static void osk_draw(void)
                   C_CELL, C_SEL);
 }
 
+/* the UNDER CONSTRUCTION tape across the teaser, bottom left to top right, a little shadow under it */
+static void tape_quad(void *atlas, float s0, float s1, float t0, float t1, float u0, float v0, float u1, float v1,
+                      uint32_t col)
+{
+    const float dx = 0.8f, dy = -0.6f, nx = 0.6f, ny = 0.8f, cx = SW / 2, cy = SH / 2 + 10;   /* along, across */
+    float xy[8] = { cx + dx * s0 + nx * t0, cy + dy * s0 + ny * t0, cx + dx * s1 + nx * t0, cy + dy * s1 + ny * t0,
+                    cx + dx * s1 + nx * t1, cy + dy * s1 + ny * t1, cx + dx * s0 + nx * t1, cy + dy * s0 + ny * t1 };
+    gbh_port_atlas_quad4(atlas, xy, u0, v0, u1, v1, col);
+}
+
+static void tape(void)
+{
+    const float L = 460, T = 54, e = T * 0.07f;   /* half length (past the corners), thickness, black edge */
+    const uint32_t YEL = 0xFF15CCFAu, INK = 0xFF141414u;
+    float sh[8] = { 0 };
+    if (!gbh_port_atlas_quad4(NULL, sh, 0, 0, 0, 0, 0)) {   /* a renderer mod: a plain band */
+        gbh_port_rect(0, SH / 2 - T / 2, SW, T, YEL);
+        text(T_BIG, SW / 2, SH / 2 - 11, "UNDER CONSTRUCTION", INK, 2);
+        return;
+    }
+    tape_quad(NULL, -L + 6, L + 6, -T / 2 + 9, T / 2 + 9, 0, 0, 0, 0, 0x70000000u);   /* shadow */
+    tape_quad(NULL, -L, L, -T / 2, T / 2, 0, 0, 0, 0, YEL);
+    for (float s = -L + 30; s < L; s += 96)   /* a little crumpled */
+        tape_quad(NULL, s, s + 34, -T / 2, T / 2, 0, 0, 0, 0, 0x18FFFFFFu);
+    tape_quad(NULL, -L, L, -T / 2, -T / 2 + e, 0, 0, 0, 0, INK);
+    tape_quad(NULL, -L, L, T / 2 - e, T / 2, 0, 0, 0, 0, INK);
+    ufont *u = font_get(1, 25.0f);
+    if (!u)
+        return;
+    static const char word[] = "UNDER CONSTRUCTION";
+    const ugl *cap = &u->g['U'];
+    float d = u->dev, base = -(cap->yo + cap->h / 2.0f);   /* capitals centred on the tape */
+    float ww = 0;
+    for (const char *c = word; *c; c++)
+        ww += u->g[(unsigned char)*c].adv / d;
+    float gap = 46, step = ww + gap;
+    for (float s0 = -L - step * 0.35f; s0 < L; s0 += step) {
+        float pen = s0 * d;
+        for (const char *c = word; *c; c++) {
+            const ugl *g = &u->g[(unsigned char)*c];
+            if (g->w) {
+                float a = (roundf(pen) + g->xo) / d, b = (base + g->yo) / d;
+                if (a > -L && a + g->w / d < L)
+                    tape_quad(u->atlas, a, a + g->w / d, b, b + g->h / d, (float)g->x / u->aw, (float)g->y / u->ah,
+                              (float)(g->x + g->w) / u->aw, (float)(g->y + g->h) / u->ah, INK);
+            }
+            pen += g->adv;
+        }
+        float m = s0 + ww + gap / 2, r = 6;   /* a diamond between the words */
+        const float dx = 0.8f, dy = -0.6f, nx = 0.6f, ny = 0.8f, cx = SW / 2, cy = SH / 2 + 10;
+        float px = cx + dx * m, py = cy + dy * m;
+        float xy[8] = { px + dx * -r, py + dy * -r, px + nx * -r, py + ny * -r, px + dx * r, py + dy * r,
+                        px + nx * r, py + ny * r };
+        if (m > -L && m < L)
+            gbh_port_atlas_quad4(NULL, xy, 0, 0, 0, 0, INK);
+    }
+}
+
 void gta2_mpui_draw(X86Ctx *ctx)
 {
     (void)ctx;
@@ -1169,6 +1255,8 @@ void gta2_mpui_draw(X86Ctx *ctx)
     case PG_WAIT: draw_wait(); break;
     default: draw_main(); break;
     }
+    if (teaser())
+        tape();
     if (gta2_mp_editing() && gta2_menu_osk_visible())   /* typing with a controller: the on-screen keyboard */
         osk_draw();
 }
