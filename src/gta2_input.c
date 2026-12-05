@@ -1901,6 +1901,10 @@ static const char *act_name(int a, int driving)
     case ACT_CAMERA: return "CAMERA";
     case ACT_ZOOM_IN: return "ZOOM IN";
     case ACT_ZOOM_OUT: return "ZOOM OUT";
+    case ACT_MAP: return "OPEN MAP";
+    case ACT_WHEEL: return "WEAPON WHEEL";
+    case ACT_IZOOM: return "ZOOM TO FACTOR";
+    case ACT_RWHEEL: return driving ? "RADIO WHEEL" : NULL;
     default: return NULL;
     }
 }
