@@ -216,21 +216,27 @@ static int ctl2_default(int i)
 }
 static int is_walk_slot(int i) { return i >= MF_WALK_UP && i <= MF_WALK_RIGHT; }
 
-/* MODERN 2 (maintainer 2026-12-05, from his own mapping; the Android default): MODERN on foot; in a car A gas, X brake /
- * reverse, B handbrake, R2 fires, the d-pad's up / down the radio, its left / right steer too, ZOOM IN on L2 (with
- * CAMERA ON FOOT), no CAMERA IN A CAR and no SPECIAL 3. col 0 / 1 = first / second binding */
+/* MODERN 2 (maintainer 2026-12-05, his own mapping, the Android default). On foot as MODERN, but L2 = ZOOM TO FACTOR (no
+ * CAMERA ON FOOT). In a car: A gas, X brake / reverse, B handbrake, R2 fires, Y out, L1 tap = previous weapon / hold =
+ * the wheel, R1 LOOK AROUND / CAMERA PAN, L3 RADIO NEXT, R3 horn, L2 ZOOM TO FACTOR, stick + d-pad steer; no CAMERA IN A
+ * CAR, ZOOM IN / OUT, RADIO PREVIOUS, SPECIAL 3. col 0 / 1 = first / second binding */
 static int modern2_ctl(int col, int i)
 {
     switch (i) {
+    case MK_CAMERA: return -1;
+    case MF_IZOOM: return col ? -1 : WR_PAD_LT;
     case MC_GAS: return col ? -1 : WR_PAD_SOUTH;
     case MC_BRAKE: return col ? -1 : WR_PAD_WEST;
     case MC_HB: return col ? -1 : WR_PAD_EAST;
     case MC_ATTACK: return col ? -1 : WR_PAD_RT;
+    case MC_PREV: return col ? -1 : WR_PAD_LB;   /* with the wheel: tap / hold */
     case MC_SP3: return -1;
-    case MK_ZIN: return col ? -1 : WR_PAD_LT;
-    case MC_RADIO_NEXT: return col ? -1 : WR_PAD_DPAD_UP;
-    case MC_RADIO_PREV: return col ? -1 : WR_PAD_DPAD_DOWN;
+    case MK_ZIN: return -1;
+    case MK_ZOUT: return -1;
+    case MC_RADIO_NEXT: return col ? -1 : WR_PAD_LSTICK;
+    case MC_RADIO_PREV: return -1;
     case MC_CAMERA: return -1;
+    case MC_IZOOM: return col ? -1 : WR_PAD_LT;
     case MC_STEER_LEFT: return col ? WR_PAD_DPAD_LEFT : WR_PAD_LEFT_STICK_LEFT;
     case MC_STEER_RIGHT: return col ? WR_PAD_DPAD_RIGHT : WR_PAD_LEFT_STICK_RIGHT;
     default: return col ? ctl2_default(i) : k_mslot[i].ctl;
