@@ -327,7 +327,7 @@ static const mline l_delprof[] = { { "NO", L_ACTION, ACT_NO }, { "YES", L_ACTION
 
 static mpage g_pages[VP_COUNT] = {
     [VP_ROOT]    = { "RECOMP OPTIONS", -1, l_root, (int)(sizeof l_root / sizeof l_root[0]) },
-    [VP_SOUND]   = { "SOUND", VP_ROOT, l_sound, 3 },
+    [VP_SOUND]   = { "SOUND", VP_ROOT, l_sound, (int)(sizeof l_sound / sizeof l_sound[0]) },
     [VP_SOUNDTRACK] = { "CUSTOM SOUNDTRACK", VP_SOUND, l_soundtrack, 2 },
     [VP_DISPLAY] = { "RENDERING", VP_ROOT, l_display, (int)(sizeof l_display / sizeof l_display[0]) },
     [VP_PERF]    = { "PERFORMANCE", VP_ROOT, l_perf, 4 },
