@@ -235,7 +235,8 @@ static const mline l_camera[] = { { NULL, L_OPT, OPT_MANUAL_CAMERA }, { NULL, L_
                                   { NULL, L_OPT, OPT_CAMERA_PAN } };
 /* ENHANCEMENTS > RADIO (maintainer 2026-12-05): hold RADIO NEXT for the car radio - turning the TUNE KNOB or a LIST;
  * REMEMBER RADIO STATION */
-static const mline l_radio[] = { { NULL, L_OPT, OPT_RADIO_STYLE }, { NULL, L_OPT, OPT_RADIO_REMEMBER } };
+static const mline l_radio[] = { { NULL, L_OPT, OPT_RADIO_STYLE }, { NULL, L_OPT, OPT_RADIO_REMEMBER },
+                                 { NULL, L_OPT, OPT_RADIO_DOUBLE } };
 /* ENHANCEMENTS > GORE (maintainer 2026-12-03): the bodies, the pools, the tracks - each on its own */
 /* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */
 static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },

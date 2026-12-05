@@ -320,6 +320,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
     /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
     /* INSTANT ZOOM (maintainer 2026-12-05): its button (CUSTOM MAPPING, no default) glides to this and back */
+    [OPT_RADIO_DOUBLE]   = { "DOUBLE CLICK NEXT STATION", "radio_double_click", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_RADIO_STYLE]    = { "RADIO TUNING", "radio_style", 2, v_radiostyle, l_radiostyle, 0, apply_nothing },
     [OPT_RADIO_REMEMBER] = { "REMEMBER RADIO STATION", "radio_remember", 2, v_onoff, l_onoff, 0, apply_nothing },
     [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 5, apply_nothing },

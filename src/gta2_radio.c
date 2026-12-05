@@ -148,8 +148,21 @@ static void update(X86Ctx *ctx)
     static int was, was_shared;
     static uint32_t since;
     uint32_t now = wr_time_ms();
-    if (btn && !was)
+    /* DOUBLE CLICK NEXT STATION (ENHANCEMENTS > RADIO, maintainer 2026-12-05): RADIO WHEEL on a button of its own -
+     * a second press soon after a short one is the next station, no radio */
+    static int short_press, dbl;
+    static uint32_t rel_at;
+    if (btn && !was) {
         since = now;
+        dbl = !shared && opt_get(OPT_RADIO_DOUBLE) && short_press && now - rel_at < 350u;
+    }
+    if (!btn && was) {
+        if (dbl && usable())
+            g_tap = 1;
+        short_press = !dbl && !was_shared && now - since < HOLD_MS;
+        rel_at = now;
+        dbl = 0;
+    }
     if (!btn && was && was_shared && !g_open && now - since < HOLD_MS && usable())
         g_tap = 1;   /* RADIO WHEEL on RADIO NEXT's button: a tap is the next station */
     was = btn;
@@ -157,7 +170,7 @@ static void update(X86Ctx *ctx)
         was_shared = shared;
     g_btn_down = btn && shared;   /* only then RADIO NEXT is held back */
     /* its own button: up at once; shared with RADIO NEXT: after HOLD_MS */
-    int held = btn && (g_open || !shared || now - since >= HOLD_MS) && usable() && !gta2_wheel_open();
+    int held = btn && !dbl && (g_open || !shared || now - since >= HOLD_MS) && usable() && !gta2_wheel_open();
     if (held && !g_open) {
         collect(ctx);
         if (g_nst <= 0)
