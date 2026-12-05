@@ -54,6 +54,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_options.c
     src/gta2_menu.c
     src/gta2_mp.c
+    src/gta2_mpui.c
     src/gta2_state.c
     src/gta2_feel.c
     src/gta2_gameplay.c
@@ -72,6 +73,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_carfire.c
     src/gta2_fx.c
     src/gta2_saveany.c
+    src/gta2_profiles.c
     src/mods/gta2_mods.c
     src/render/vid.c
     src/render/gbh.c

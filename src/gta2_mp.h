@@ -37,4 +37,31 @@ void gta2_mp_back(void);                      /* B / Esc: leave the lobby */
 int  gta2_mp_editing(void);                   /* a name / code is being typed */
 void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down, int enter, int esc);
 
+/* for the MULTIPLAYER screens (gta2_mpui.c) */
+#include "platform/wr_net.h"
+enum { MP_IDLE, MP_JOINING, MP_LOBBY };
+int  gta2_mp_state(void);
+int  gta2_mp_is_host(void);
+const char *gta2_mp_name(void);
+const char *gta2_mp_code_text(void);
+void gta2_mp_code_clear(void);
+const char *gta2_mp_message(void);            /* the last message for a few seconds, else NULL */
+int  gta2_mp_map_count(void);
+int  gta2_mp_map_cur(void);
+int  gta2_mp_map_info(int i, char *desc, size_t dcap, int *players, char *gmp, size_t gcap, char *sty, size_t scap);
+int  gta2_mp_players(int *ids, char (*names)[WR_NET_NAME], int *rtt, int max);
+int  gta2_mp_self(void);
+int  gta2_mp_count(void);
+int  gta2_mp_lan(wr_net_lan_entry *out, int max);
+void gta2_mp_join_addr(const char *addr);
+int  gta2_mp_invite(char *addr, size_t cap, int *open, int *lan_only);
+void gta2_mp_edit_begin(int which);           /* 1 the name, 2 the letter code */
+
+/* gta2_mpui.c: the full-screen MULTIPLAYER screens (maintainer 2026-12-05) */
+void gta2_mpui_open(void);
+int  gta2_mpui_input(X86Ctx *ctx, const uint8_t *dik, int left, int right, int up, int down, int enter, int esc,
+                     int del);                /* 1 = leave MULTIPLAYER (back to the main menu) */
+void gta2_mpui_draw(X86Ctx *ctx);
+void gta2_mpui_hints(const char *label[4]);
+
 #endif

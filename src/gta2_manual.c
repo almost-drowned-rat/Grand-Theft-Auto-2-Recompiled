@@ -537,7 +537,15 @@ static void hud_anchor(X86Ctx *ctx, uint32_t xoff)
 extern void sub_004C71B0_gen(RECOMP_PARAMS);
 void sub_004C71B0(RECOMP_PARAMS) { hud_anchor(ctx, 12); sub_004C71B0_gen(ctx, base); }   /* (type, frame, x, ...) */
 extern void sub_004C7280_gen(RECOMP_PARAMS);
-void sub_004C7280(RECOMP_PARAMS) { hud_anchor(ctx, 8); sub_004C7280_gen(ctx, base); }    /* (str, x, ...) */
+void sub_004C7280(RECOMP_PARAMS)   /* (str, x, y, font, ...) */
+{
+    uint32_t ret = MEM32(g_esp);
+    if (ret == 0x004C8810u || ret == 0x004C8872u)   /* the network quit prompt's ENTER / ESC lines: the port draws them */
+        MEM32(g_esp + 4) = gta2_quit_prompt_line(ret == 0x004C8872u, MEM32(g_esp + 4), (int32_t)MEM32(g_esp + 12),
+                                                 (uint16_t)MEM32(g_esp + 16));
+    hud_anchor(ctx, 8);
+    sub_004C7280_gen(ctx, base);
+}
 extern void sub_004BA2C0_gen(RECOMP_PARAMS);
 void sub_004BA2C0(RECOMP_PARAMS) { hud_anchor(ctx, 8); sub_004BA2C0_gen(ctx, base); }    /* (str, x, y, font) */
 

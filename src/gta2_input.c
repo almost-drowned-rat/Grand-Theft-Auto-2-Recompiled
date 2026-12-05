@@ -449,7 +449,7 @@ static const uint8_t k_kslot_default[KS_N] = {
     [MC_SP2] = 0x22 /* G */, [MC_SP3] = 0x2E /* C */,
     [MK_CAMERA] = 0x2C /* Z */, [MK_ZIN] = 0, [MK_ZOUT] = 0, [MF_PUNCH] = 0x2D /* X */,
     [KM_UP] = 0x11 /* W */, [KM_DOWN] = 0x1F /* S */, [KM_LEFT] = 0x1E /* A */, [KM_RIGHT] = 0x20 /* D */,
-    [KM_RADIO_NEXT] = 0xCD /* Right */, [KM_RADIO_PREV] = 0xCB /* Left */, [KM_MENU] = 0x1C /* Return */,
+    [KM_RADIO_NEXT] = 0xCD /* Right */, [KM_RADIO_PREV] = 0xCB /* Left */, [KM_MENU] = 0 /* none: Esc is the pause (Return was too, until 2026-12-05) */,
     [MC_CAMERA] = 0x2C /* Z */, [MC_STEER_LEFT] = 0x1E /* A */, [MC_STEER_RIGHT] = 0x20 /* D */,
     /* MF_WALK_*: the keyboard walks with KM_UP .. KM_RIGHT */
 };
@@ -504,6 +504,8 @@ static void kbind_load(void)
             int d = col ? kslot2_default(i) : k_kslot_default[i];
             int v = stock() ? d : wr_settings_get_int(key, d);
             g_kbind[col][i] = v >= 0 && v < 256 && v != 0x01 ? (uint8_t)v : (uint8_t)d;   /* Esc: the pause */
+            if (i == KM_MENU && g_kbind[col][i] == 0x1C)   /* Return no longer pauses (maintainer 2026-12-05): Esc */
+                g_kbind[col][i] = 0;                       /* does, Return confirms (the MP quit prompt) */
         }
     /* before 2026-12-03 LEFT / RIGHT steered too: unset STEER keys take theirs */
     if (!stock())
@@ -1083,6 +1085,8 @@ static uint8_t map(int control)
 {
     if (gta2_pause_open())   /* the pause menu: START closes it again (it opened it) */
         return control == WR_PAD_START ? 0x01 : map_menu(control);
+    if (gta2_quit_prompt_open())   /* the network game's quit prompt: A quits (Return), B / START play on (Escape) */
+        return control == WR_PAD_SOUTH ? 0x1C : control == WR_PAD_EAST || control == WR_PAD_START ? 0x01 : 0;
     if (g_gta2_frontend_ms && wr_time_ms() - g_gta2_frontend_ms < 250)
         return map_menu(control);
     int driving = gta2_player_driving();
@@ -1400,7 +1404,7 @@ static void kbm_hook(uint8_t st[256])
 /* KEYBOARD CUSTOM in play (not in the frontend or the pause menu: their own keys) */
 static int kmod_active(void)
 {
-    return kb_custom() && !gta2_pause_open() &&
+    return kb_custom() && !gta2_pause_open() && !gta2_quit_prompt_open() &&   /* the quit prompt: Return / Escape */
            !(g_gta2_frontend_ms && wr_time_ms() - g_gta2_frontend_ms < 250);
 }
 
@@ -1460,10 +1464,30 @@ static void kmod_hook(uint8_t st[256])
 
 static wr_dik_hook_fn g_key_hook;   /* the keyboard scheme's own (KEYBOARD + MOUSE, KEYBOARD CUSTOM) */
 extern void gta2_typed_keys(uint8_t st[256]);   /* gta2_manual.c: on-screen keyboard keys (Android) */
+/* KEYBOARD MODERN (the keyboard as a controller) in a car: W / S are the stick's up / down there, which a car does not
+ * use - so W gas, S brake / reverse, Space handbrake, as every keyboard driving game (maintainer 2026-12-05: gas on P
+ * and brake on Z were no keyboard layout). The controller buttons for them keep working. */
+static void kbpad_car_hook(uint8_t st[256])
+{
+    if (!gta2_player_driving() || gta2_pause_open() || !SDL_WasInit(SDL_INIT_VIDEO))
+        return;
+    int n = 0;
+    const bool *k = SDL_GetKeyboardState(&n);
+    if (key_down(k, n, SDL_SCANCODE_W)) st[key_of(ACT_UP)] = 0x80;
+    if (key_down(k, n, SDL_SCANCODE_S)) st[key_of(ACT_DOWN)] = 0x80;
+    if (key_down(k, n, SDL_SCANCODE_SPACE)) st[key_of(ACT_JUMP)] = 0x80;
+    /* A / D steer too, whatever the controller mapping put on the stick (a CUSTOM mapping may steer by the d-pad
+     * only: maintainer 2026-12-05, W drove but A / D did not steer) */
+    if (key_down(k, n, SDL_SCANCODE_A)) st[key_of(ACT_LEFT)] = 0x80;
+    if (key_down(k, n, SDL_SCANCODE_D)) st[key_of(ACT_RIGHT)] = 0x80;
+}
+
 static void dik_hook(uint8_t st[256])
 {
     if (g_key_hook)
         g_key_hook(st);
+    else if (opt_get(OPT_KEY_SCHEME) == 1)
+        kbpad_car_hook(st);
     combo_tap_keys(st);   /* + a controller modifier's tap */
     gta2_typed_keys(st);
 }
@@ -1472,6 +1496,7 @@ void gta2_keys_apply(void)
 {
     int sc = opt_get(OPT_KEY_SCHEME);
     wr_pad_keyboard_as_pad(sc == 1);   /* MODERN: the keyboard as a fixed controller (preset, unchanged) */
+    wr_pad_keyboard_enter_free(1);     /* but Enter is no START (maintainer 2026-12-05): Esc pauses, Enter confirms */
     g_key_hook = sc == 2 ? kbm_hook : sc == KEY_SCHEME_CUSTOM ? kmod_hook : NULL;
     g_wr_dik_hook = dik_hook;
 }

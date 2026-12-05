@@ -14,6 +14,7 @@
 #include "gta2_mp.h"
 #include "gta2_git.h"
 #include "platform/wr_net.h"
+#include "platform/wr_platform.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -79,16 +80,13 @@ static void maps_load(void)
                 m->players = atoi(v);
         }
         fclose(f);
-        if (m->desc[0] && m->players >= 2) {
-            for (char *c = m->desc; *c; c++)
-                *c = (char)SDL_toupper((unsigned char)*c);
+        if (m->desc[0] && m->players >= 2)   /* the file's own spelling: the MULTIPLAYER screens have lower case */
             g_nmaps++;
-        }
     }
     SDL_free(list);
     for (int i = 0; i < g_nmaps; i++)   /* by name, as the game's list */
         for (int j = i + 1; j < g_nmaps; j++)
-            if (strcmp(g_maps[j].desc, g_maps[i].desc) < 0) {
+            if (SDL_strcasecmp(g_maps[j].desc, g_maps[i].desc) < 0) {
                 mp_map t = g_maps[i];
                 g_maps[i] = g_maps[j];
                 g_maps[j] = t;
@@ -762,7 +760,7 @@ void gta2_mp_line_value(int id, char *v, size_t cap)
 
 int gta2_mp_line_change(int id, int d)
 {
-    if (!g_host || g_state != ST_LOBBY)
+    if (g_net)   /* the settings are chosen before HOST; a running lobby keeps them */
         return 0;
     switch (id) {
     case MPL_MAP: {
@@ -857,6 +855,142 @@ void gta2_mp_back(void)
 
 int gta2_mp_editing(void) { return g_edit != 0; }
 
+/* ---- for the MULTIPLAYER screens (gta2_mpui.c) --------------------------------------------------------------- */
+
+int gta2_mp_state(void) { return g_state; }
+int gta2_mp_is_host(void) { return g_host; }
+const char *gta2_mp_name(void) { return g_name; }
+const char *gta2_mp_code_text(void) { return g_code; }
+void gta2_mp_code_clear(void) { g_code[0] = 0; }
+
+const char *gta2_mp_message(void)
+{
+    return g_msg[0] && wr_time_ms() - g_msg_ms < 6000 ? g_msg : NULL;
+}
+
+int gta2_mp_map_count(void) { return g_nmaps; }
+int gta2_mp_map_cur(void) { return map_index(g_cfg.mmp); }
+
+int gta2_mp_map_info(int i, char *desc, size_t dcap, int *players, char *gmp, size_t gcap, char *sty, size_t scap)
+{
+    if (i < 0 || i >= g_nmaps)
+        return 0;
+    const mp_map *m = &g_maps[i];
+    if (desc)
+        SDL_strlcpy(desc, m->desc, dcap);
+    if (players)
+        *players = m->players;
+    if (gmp || sty) {   /* the .mmp's GMPFile / STYFile, as guest paths "data\..." */
+        char p[1400], line[256];
+        snprintf(p, sizeof p, "%s/data/%s", g_wr_paths.game, m->file);
+        FILE *f = fopen(p, "r");
+        if (gmp && gcap) gmp[0] = 0;
+        if (sty && scap) sty[0] = 0;
+        while (f && fgets(line, sizeof line, f)) {
+            line[strcspn(line, "\r\n")] = 0;
+            char *eq = strchr(line, '=');
+            if (!eq)
+                continue;
+            *eq = 0;
+            char *k = line, *v = eq + 1;
+            for (char *e = eq - 1; e >= k && (*e == ' ' || *e == '\t'); e--)
+                *e = 0;
+            while (*v == ' ' || *v == '\t')
+                v++;
+            if (gmp && !SDL_strcasecmp(k, "GMPFile"))
+                snprintf(gmp, gcap, "data\\%s", v);
+            else if (sty && !SDL_strcasecmp(k, "STYFile"))
+                snprintf(sty, scap, "data\\%s", v);
+        }
+        if (f)
+            fclose(f);
+    }
+    return 1;
+}
+
+/* the players in the lobby: ids (1 = the host), names, round trip ms (-1 unknown / ourselves) */
+int gta2_mp_players(int *ids, char (*names)[WR_NET_NAME], int *rtt, int max)
+{
+    int n = 0;
+    for (int i = 1; i <= WR_NET_MAX_PEERS && n < max && g_net; i++) {
+        int self = i == wr_net_self(g_net);
+        if (!wr_net_peer_on(g_net, i) && !self)
+            continue;
+        ids[n] = i;
+        SDL_strlcpy(names[n], self ? g_name : wr_net_peer_name(g_net, i), WR_NET_NAME);
+        rtt[n] = self ? -1 : wr_net_peer_rtt(g_net, i);
+        n++;
+    }
+    return n;
+}
+int gta2_mp_self(void) { return g_net ? wr_net_self(g_net) : 0; }
+int gta2_mp_count(void) { return g_net ? wr_net_count(g_net) : 0; }
+
+/* the LAN games of this build */
+int gta2_mp_lan(wr_net_lan_entry *out, int max)
+{
+    wr_net_lan_entry all[16];
+    int n = wr_net_lan_list(all, 16), k = 0;
+    for (int i = 0; i < n && k < max; i++)
+        if (all[i].build == g_build)
+            out[k++] = all[i];
+    return k;
+}
+
+void gta2_mp_join_addr(const char *addr) { join(addr); }
+
+/* the host's address for others: the public one once the router answered (open = 1 if a port mapping worked),
+ * else this machine's LAN address; 0 while still asking */
+int gta2_mp_invite(char *addr, size_t cap, int *open, int *lan_only)
+{
+    char pub[48] = "", meth[16];
+    int st = wr_net_nat_state(pub, sizeof pub, meth, sizeof meth);
+    *open = st == WR_NET_NAT_OPEN;
+    *lan_only = 0;
+    if (st == WR_NET_NAT_WORKING)
+        return 0;
+    if (pub[0] && st == WR_NET_NAT_OPEN) {
+        SDL_strlcpy(addr, pub, cap);
+        return 1;
+    }
+    char lan[48];
+    if (!g_net || !wr_net_local_addr(lan, sizeof lan))
+        return 0;
+    snprintf(addr, cap, "%s:%u", lan, wr_net_port(g_net));
+    *lan_only = 1;
+    return 1;
+}
+
+void gta2_mp_edit_begin(int which)   /* 1 the name, 2 the letter code */
+{
+    g_edit = which;
+    g_edit_pos = (int)strlen(which == 1 ? g_name : g_code);
+}
+
+/* 1 if typing c after s still gives a code or an address (JOIN WITH A CODE) */
+static int code_accepts(const char *s, char c)
+{
+    int letters = 0, digits_only = 1, dots = 0, colon = 0, run = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p == '-')
+            continue;
+        if (*p == '.') { dots++; run = 0; continue; }
+        if (*p == ':') { colon = 1; run = 0; continue; }
+        letters++;
+        run++;
+        if (*p < '0' || *p > '9')
+            digits_only = 0;
+    }
+    int address = dots || colon;
+    if (c == '.')
+        return digits_only && !strchr(s, '-') && !colon && dots < 3 && run > 0;
+    if (c == ':')
+        return digits_only && !strchr(s, '-') && !colon && dots == 3 && run > 0;
+    if (address)   /* an address: digits only, up to 3 per group, 5 for the port */
+        return c >= '0' && c <= '9' && run < (colon ? 5 : 3);
+    return letters < 12;
+}
+
 /* typing: letters / digits from the keyboard (DirectInput codes), pad: up / down change the letter at the end */
 void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down, int enter, int esc)
 {
@@ -870,6 +1004,27 @@ void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down
     int cap = g_edit == 1 ? (int)sizeof g_name - 1 : (int)sizeof g_code - 1;
     int n = (int)strlen(s);
     char add = 0;
+    /* the keyboard itself (maintainer 2026-12-05): the menu's state has W A S D as the arrows (the walking keys), so
+     * they moved instead of typing. Delete / Backspace (and the pad's Square, Delete in the menu's state) remove the
+     * last character; Left no longer does. A typing key held: the arrows this step are its echo. */
+    uint8_t st[256];
+    wr_keys_keyboard_dik(st);
+    st[0xD3] |= dik[0xD3];
+    st[0x0E] |= dik[0x0E];
+    {   /* Backspace / Delete straight from SDL: with KEYBOARD MODERN Backspace is the keyboard pad's BACK */
+        int nk = 0;
+        const bool *ks = SDL_GetKeyboardState(&nk);
+        if (ks && SDL_SCANCODE_BACKSPACE < nk && ks[SDL_SCANCODE_BACKSPACE]) st[0x0E] = 0x80;
+        if (ks && SDL_SCANCODE_DELETE < nk && ks[SDL_SCANCODE_DELETE]) st[0xD3] = 0x80;
+    }
+    dik = st;
+    int typing_held = 0;
+    for (int c = 0x02; c < 0x54; c++)
+        if ((st[c] & 0x80) && c != 0x0E && c != 0x1C && c != 0x1D && c != 0x2A && c != 0x36 && c != 0x38 && c != 0x0F)
+            typing_held = 1;
+    if (typing_held)
+        left = right = up = down = 0;
+    (void)left;
     for (int c = 0; c < 256 && !add; c++) {
         if (!(dik[c] & 0x80) || (prev[c] & 0x80))
             continue;
@@ -896,7 +1051,14 @@ void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down
         add = 0;
     }
     memcpy(prev, dik, 256);
-    if (add == '\b' || left) {
+    /* only what makes a code or an address (maintainer 2026-12-05): a code is 12 letters / digits (the dashes come by
+     * themselves), an address digits and dots (four groups of up to 3) and one ':' with up to 5 digits after the
+     * fourth group. '.' / ':' only start an address while nothing but digits was typed. */
+    if (g_edit == 2 && add && add != '\b' && !code_accepts(s, add))
+        add = 0;
+    if (g_edit == 2 && right && !code_accepts(s, 'A'))
+        right = 0;
+    if (add == '\b') {
         if (n)
             s[--n] = 0;
     } else if (add && n < cap) {
@@ -909,6 +1071,32 @@ void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down
     } else if (right && n < cap) {   /* the pad: one letter more */
         s[n++] = 'A';
         s[n] = 0;
+    } else {
+        add = 0;
+    }
+    /* JOIN WITH A CODE: the dash follows by itself after four (maintainer 2026-12-05: XXXX-XXXX-XXXX); an address
+     * ("192.168...") gets none. A deleted letter takes the dash before it along. */
+    if (g_edit == 2 && !strchr(s, '.') && !strchr(s, ':')) {
+        n = (int)strlen(s);
+        if (add == '\b') {
+            if (n && s[n - 1] == '-')
+                s[--n] = 0;
+        } else if (add || right) {   /* the letters again in fours, a dash after a full four */
+            char t[sizeof g_code];
+            int k = 0, letters = 0;
+            for (int i = 0; i < n && k < cap; i++) {
+                if (s[i] == '-')
+                    continue;
+                if (letters && letters % 4 == 0 && letters <= 8 && k < cap)
+                    t[k++] = '-';
+                t[k++] = s[i];
+                letters++;
+            }
+            if ((letters == 4 || letters == 8) && k < cap)
+                t[k++] = '-';
+            t[k] = 0;
+            SDL_strlcpy(s, t, (size_t)cap + 1);
+        }
     }
     if (enter || esc) {
         int was = g_edit;
