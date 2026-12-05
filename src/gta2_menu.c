@@ -763,7 +763,7 @@ static int build_profiles_page(void)
     return used;
 }
 
-/* a profile's page: the unlocked areas and bonus stages, then its saves, then RENAME / DELETE. The profile becomes the
+/* a profile's page: the unlocked areas and bonus stages, then its saves. The profile becomes the
  * game's current one (the save lines and the areas read that slot) */
 static void build_profile_page(X86Ctx *ctx, uint32_t f, int slot)
 {
@@ -800,9 +800,7 @@ static void build_profile_page(X86Ctx *ctx, uint32_t f, int slot)
         }
     if (!saves)
         l_profile[n++] = (mline){ "NO SAVES YET", L_HEAD, 0 };
-    l_profile[n++] = (mline){ "", L_HEAD, 0 };
-    l_profile[n++] = (mline){ "RENAME PROFILE", L_ACTION, ACT_RENAME };
-    l_profile[n++] = (mline){ "DELETE PROFILE", L_ACTION, ACT_DELETE };
+    /* RENAME / DELETE: on the LOAD GAME list with Y / Square now (maintainer 2026-12-05), not here any more */
     g_pages[VP_PROFILE].n = n;
 }
 
@@ -1197,6 +1195,11 @@ static int g_post_cursor = -1, g_post_quit;
 
 /* where the menu is shown: the frontend's page 12, or over the paused game */
 static int g_pause_open;
+static int is_confirm(int vp) { return vp == VP_QUITPROG || vp == VP_QUIT || vp == VP_RESTART; }   /* not VP_EXIT / VP_DELPROF: the main menu's pages keep the old look (maintainer 2026-12-05) */   /* EXIT GAME?: the box in the middle */
+static int g_map_direct;
+static int g_prof_direct;
+static int g_rename_req;   /* F2 pressed this step (frontend): RENAME on the LOAD GAME list (maintainer 2026-12-05) */
+static const char *g_north_key = "HOME";   /* the keyboard's key shown for the Y hint (F2 on the LOAD GAME list) */   /* RENAME / DELETE started on the LOAD GAME list: back to the list afterwards */   /* the MAP page was opened by OPEN MAP (not from the pause menu) */
 static int g_after_quit;   /* 1: land on the main menu, 2: restart the area (page 11 REPLAY), 3: exit */
 
 #define FN_PAUSE      0x0045A6E0u   /* thiscall game: state 2 (single player) */
@@ -1215,6 +1218,7 @@ static void pause_close(X86Ctx *ctx, int resume)
 }
 
 int gta2_pause_open(void) { return g_pause_open; }
+int gta2_pause_map_open(void) { return g_pause_open && g_vp == VP_MAP; }
 
 /* After the game's own input step (it rewrites the result and the cursor). */
 void gta2_menu_after_input(void)
@@ -1250,6 +1254,15 @@ static void go_back(X86Ctx *ctx, uint32_t f)
     wr_wr32(FE_SOUND, SND_BACK);
     if (parent < 0 && g_host == HOST_PAUSE) {   /* B / Esc on PAUSED: back to the game */
         pause_close(ctx, 1);
+        return;
+    }
+    if ((g_vp == VP_RENAME || g_vp == VP_DELPROF) && g_prof_direct) {   /* started on the LOAD GAME list: back there */
+        g_prof_direct = 0;
+        g_name_editing = 0;
+        build_profiles_page();
+        g_vp = VP_PROFILES;
+        g_cur = g_cur_of[VP_PROFILES];
+        g_top = g_cur >= VISIBLE ? g_cur - VISIBLE + 1 : 0;
         return;
     }
     if (g_vp == VP_PROFILE && g_profile_from_list) {   /* a profile's page: back to the profiles */
@@ -1511,6 +1524,27 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
     const mpage *pg = &g_pages[g_vp];
     const mline *l = &pg->l[g_cur];
     /* Square / X (pad) or Delete / Backspace (keyboard) on a CUSTOM MAPPING line: on no button (maintainer 2026-12-05) */
+    /* LOAD GAME: Y / F2 (Home too) renames the profile under the cursor, Square / Delete deletes it - without its page
+     * (maintainer 2026-12-05) */
+    int rename_req = g_rename_req;
+    g_rename_req = 0;
+    if ((g_clear_req || defaults || rename_req) && g_vp == VP_PROFILES && g_cur >= 0 && g_cur < pg->n &&
+        l->kind == L_PROF) {
+        int del = g_clear_req;
+        g_clear_req = 0;
+        g_prof_slot = l->arg;
+        gta2_prof_name(g_prof_slot, g_prof_title, sizeof g_prof_title);
+        g_cur_of[VP_PROFILES] = g_cur;
+        g_prof_direct = 1;
+        g_vp = del ? VP_DELPROF : VP_RENAME;
+        g_cur = g_top = 0;   /* DELETE: NO first */
+        if (!del) {
+            snprintf(g_name_buf, sizeof g_name_buf, "%s", g_prof_title);
+            g_name_editing = 1;
+        }
+        wr_wr32(FE_SOUND, SND_SELECT);
+        return;
+    }
     if (g_clear_req) {
         g_clear_req = 0;
         if (g_cur >= 0 && g_cur < pg->n && l->kind == L_BIND) {
@@ -1542,6 +1576,9 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
         go_back(ctx, f);
     } else if (defaults) {
         page_defaults(ctx);
+    } else if ((left || right) && is_confirm(g_vp)) {   /* EXIT GAME?: YES on the left, NO on the right */
+        g_cur = left ? 1 : 0;   /* lines: 0 NO, 1 YES */
+        wr_wr32(FE_SOUND, right ? SND_DOWN : SND_UP);
     } else if (up || down) {
         int tries = pg->n;
         do   /* past headings and empty lines */
@@ -1651,6 +1688,15 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
             g_cur = g_top = 0;
             g_name_editing = 1;
             wr_wr32(FE_SOUND, SND_SELECT);
+        } else if (l->kind == L_ACTION && l->arg == ACT_RENAME_DONE && g_prof_direct) {   /* back to the list */
+            if (g_name_buf[0])
+                gta2_prof_rename(ctx, f, g_prof_slot, g_name_buf);
+            g_prof_direct = 0;
+            build_profiles_page();
+            g_vp = VP_PROFILES;
+            g_cur = g_cur_of[VP_PROFILES];
+            g_top = g_cur >= VISIBLE ? g_cur - VISIBLE + 1 : 0;
+            wr_wr32(FE_SOUND, g_name_buf[0] ? SND_SELECT : SND_BACK);
         } else if (l->kind == L_ACTION && l->arg == ACT_RENAME_DONE) {
             if (g_name_buf[0])
                 gta2_prof_rename(ctx, f, g_prof_slot, g_name_buf);
@@ -1665,6 +1711,7 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
             g_cur = g_top = 0;   /* NO first */
             wr_wr32(FE_SOUND, SND_SELECT);
         } else if (l->kind == L_ACTION && l->arg == ACT_DELETE_YES) {   /* back to the profiles, or the main menu */
+            g_prof_direct = 0;
             gta2_prof_delete(ctx, f, g_prof_slot);
             int used = build_profiles_page();
             for (int s = 0; s < GTA2_PROFILES; s++)   /* the current profile: one that is still there */
@@ -1889,8 +1936,13 @@ int gta2_menu_input(X86Ctx *ctx)
     uint8_t del = (wr_rd8(f + 8 + 0xD3) | wr_rd8(f + 8 + 0x0E)) & 0x80;   /* Delete / Backspace (pad Square) */
     g_clear_req = del && !del_prev;
     del_prev = del;
+    static uint8_t f2_prev;
+    uint8_t f2 = wr_rd8(f + 8 + 0x3C) & 0x80;   /* F2: RENAME on the LOAD GAME list */
+    g_rename_req = f2 && !f2_prev;
+    f2_prev = f2;
     if (g_name_editing && (g_vp == VP_NEWGAME || g_vp == VP_RENAME)) {   /* the name being typed takes every key */
         g_clear_req = 0;
+        g_rename_req = 0;
         osk_filter(GTA2_OSK_NAME, &left, &right, &up, &down, &enter, defaults, name_inject);
         int r = name_edit_step((const uint8_t *)wr_ptr(f + 8), left, right, up, down, enter, esc);
         if (r > 0) {   /* Enter: on to START / DONE */
@@ -1906,6 +1958,7 @@ int gta2_menu_input(X86Ctx *ctx)
     if (g_vp == VP_MP || g_vp == VP_MPLOBBY) {   /* the MULTIPLAYER screens take every key (gta2_mpui.c) */
         int clear = g_clear_req;
         g_clear_req = 0;
+        g_rename_req = 0;
         if (gta2_mp_editing())
             osk_filter(gta2_mp_edit_kind() == 2 ? GTA2_OSK_CODE : GTA2_OSK_NAME, &left, &right, &up, &down, &enter,
                        defaults, gta2_mp_edit_inject);
@@ -2111,6 +2164,8 @@ static int hint_device(void)
     int key = 0;
     for (int i = 4; ks && i < nk && !key; i++)   /* 4: SDL_SCANCODE_A, the first real one */
         key = ks[i];
+    if (dev < 0 && getenv("WR_INPUT") && *getenv("WR_INPUT"))   /* a scripted test run types on the keyboard: no OSK */
+        dev = HD_KEYS;
     if (key)
         dev = HD_KEYS;
     else if (wr_pad_controls() || dev < 0) {
@@ -2177,7 +2232,7 @@ static float hint_sym_w(float th) { return th * SYM_D * SYM_W; }
 /* one symbol with its middle at (cx, cy); b = WR_PAD_SOUTH .. NORTH */
 static void hint_sym(int dev, int b, float cx, float cy, float th)
 {
-    int cell = dev == HD_KEYS ? pr_key_cell(k_hint_key[b]) : pr_pad_cell(dev, b);
+    int cell = dev == HD_KEYS ? pr_key_cell(b == HB_NORTH ? g_north_key : k_hint_key[b]) : pr_pad_cell(dev, b);
     if (cell >= 0)
         pr_draw(cell, cx, cy, th * SYM_D);
 }
@@ -2341,12 +2396,19 @@ static void page_hints(const char *label[4])
     label[HB_SOUTH] = "CONFIRM";
     label[HB_EAST] = "BACK";
     label[HB_WEST] = label[HB_NORTH] = NULL;
+    g_north_key = "HOME";
     if (g_vp == VP_MAP) {
         label[HB_SOUTH] = "SET MARKER";
         return;
     }
     if (g_name_editing) {   /* typing a name: Backspace / Delete / Square remove the last letter */
         label[HB_WEST] = "DELETE";
+        return;
+    }
+    if (g_vp == VP_PROFILES && g_pages[VP_PROFILES].n && g_pages[VP_PROFILES].l[0].kind == L_PROF) {
+        label[HB_NORTH] = "RENAME";
+        label[HB_WEST] = "DELETE";
+        g_north_key = "F2";
         return;
     }
     const mpage *pg = &g_pages[g_vp];
@@ -2395,6 +2457,31 @@ static void name_entry_panel(X86Ctx *ctx, uint32_t f)
 #endif
 }
 
+/* EXIT GAME? (maintainer 2026-12-05): a box in the middle of the screen, the question above, YES left and NO right */
+static void draw_confirm(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi, uint32_t tsc, uint32_t sc,
+                         uint32_t hsc)
+{
+    const mpage *pg = &g_pages[g_vp];
+    int bw = sw * 45 / 100, bh = sh * 26 / 100;
+    if (bw < 300)
+        bw = 300;
+    int bx = (sw - bw) / 2, by = (sh - bh) / 2;
+    if (opt_get(OPT_PAUSE_BACK) == 0)   /* the panel as PAUSE BACKGROUND says: DARK a box, CLEAR none (maintainer 12-05) */
+        gbh_port_rect((float)bx, (float)by, (float)bw, (float)bh, 0xC0201410u);
+    int tw = text_w(ctx, pg->title, hi, tsc);
+    if (tw > bw - 20 && tw > 0) {   /* a long question ("EXIT TO MAIN MENU?") smaller, inside the box */
+        tsc = (uint32_t)((uint64_t)tsc * (uint32_t)(bw - 20) / (uint32_t)tw);
+        tw = text_w(ctx, pg->title, hi, tsc);
+    }
+    put_text(ctx, pg->title, (sw - tw) / 2, by + bh / 5, hi, tsc);
+    for (int i = 0; i < pg->n && i < 2; i++) {
+        uint16_t fo = i == g_cur ? hi : font;
+        uint32_t s = i == g_cur ? hsc : sc;
+        int w = text_w(ctx, pg->l[i].label, fo, s), cx = sw / 2 + (i ? -1 : 1) * bw / 4;   /* line 1 YES left, line 0 NO right */
+        put_text(ctx, pg->l[i].label, cx - w / 2, by + bh * 3 / 5, fo, s);
+    }
+}
+
 static void menu_draw_page(X86Ctx *ctx, uint32_t f);
 void gta2_menu_draw(X86Ctx *ctx)
 {
@@ -2439,6 +2526,10 @@ static void menu_draw_page(X86Ctx *ctx, uint32_t f)
     }
     if (g_vp == VP_PADVIEW) {
         draw_padview(ctx, 640, 480, font, hi, 0x2400u, 0x3000u);
+        return;
+    }
+    if (is_confirm(g_vp)) {
+        draw_confirm(ctx, 640, 480, font, hi, 0x4000, SCALE, SCALE);
         return;
     }
     if (g_vp == VP_SHADERS || g_vp == VP_SHBROWSE || g_vp == VP_SHPARAMS) {
@@ -2617,8 +2708,18 @@ void gta2_pause_tick(X86Ctx *ctx)
             g_pages[VP_PAUSE].n = n;
         }
         g_wr_input_captured = 1;
-        g_vp = mapkey && !esc ? VP_MAP : VP_PAUSE;   /* BACK from it: the pause menu */
+        g_vp = mapkey && !esc ? VP_MAP : VP_PAUSE;
+        g_map_direct = g_vp == VP_MAP;   /* opened by OPEN MAP: B / Esc or OPEN MAP again go straight back to the game */
         g_cur = g_top = 0;
+        return;
+    }
+    /* OPEN MAP again on the MAP page closes it (from the pause menu's MAP line too); B / Esc on a map OPEN MAP opened
+     * goes back to the game, not through the pause menu (maintainer 2026-12-05: the key did not close it, and leaving
+     * showed the pause menu for a moment) */
+    if (g_vp == VP_MAP && (mapkey || (esc && g_map_direct))) {
+        g_map_direct = 0;
+        pause_close(ctx, 1);
+        wr_wr32(FE_SOUND, SND_BACK);
         return;
     }
     /* OWN WAYPOINT (maintainer 2026-12-04): on the MAP page the arrows / stick / d-pad move a cursor (faster the longer
@@ -2975,28 +3076,49 @@ static void pause_draw_page(X86Ctx *ctx)
     int pback = opt_get(OPT_PAUSE_BACK);   /* 0 DARK, 1 CLEAR (maintainer 2026-12-03; BORDER dropped) */
     if (pback == 0)
         gbh_port_rect(0, 0, (float)sw, (float)sh, 0xA0000000u);   /* dim the game */
+    if (is_confirm(g_vp)) {
+        draw_confirm(ctx, sw, sh, P_FONT, P_HI, 0x4000, P_FONT_SCALE, P_HI_SCALE);
+        return;
+    }
     if (g_vp == VP_MAP) {   /* PAUSE MAP: the district as big as the screen's height allows, the title above */
         /* the map on the left, the legend in the room to its right (maintainer 2026-11-27); 4:3 too */
         float s = (float)sh * 0.80f, y = (float)sh * 0.15f;
+        /* the game's lines (score ... tokens) under the legend: their place does not depend on the map's size, so
+         * the map's bottom edge goes level with the last line's foot (TOKENS COLLECTED, maintainer 2026-12-05) */
+        float ostep = (float)sh * 0.05f, od = (float)sh * 0.032f;
+        float gy0 = y + 10 - (float)sh * 0.06f + (float)(gta2_radar_legend_count() + 1) * ostep;
+        float lstep0 = ostep * 1.2f, room0 = (float)sh * 0.90f - gy0;
+        if (lstep0 * 7.0f > room0)
+            lstep0 = room0 / 7.0f;
+        float gfoot = gy0 + 6.0f * lstep0 - od * 0.6f + (float)sh * 0.024f;   /* the line's put y + the glyphs */
+        if (gfoot - y > (float)sh * 0.5f && gfoot - y < s)
+            s = gfoot - y;
         float lw = (float)sw * 0.26f;                       /* the legend's column */
         float x = ((float)sw - s - lw) / 2;
         if (!gta2_radar_draw_full(ctx, x, y, s)) {
             put_text(ctx, "NO MAP", (int)x, (int)y, P_FONT, P_FONT_SCALE);
         } else {
-            float lx = x + s + (float)sw * 0.03f, ly = y + 10, d = (float)sh * 0.032f, step = (float)sh * 0.05f;
+            /* the legend's first symbol level with the map's top, the game's last line with its bottom, all a little
+             * smaller (maintainer 2026-12-05: YOU stood above the map, TOKENS under it reached the key hints) */
+            float d = (float)sh * 0.028f, step = (float)sh * 0.047f;   /* the big symbols (power-up ... police) clear of each other */
+            float lx = x + s + (float)sw * 0.015f, ly = y + d / 2;   /* closer to the map (maintainer 2026-12-05) */
             const char *t;
             int n = 0;
             for (; (t = gta2_radar_legend(ctx, n, lx + d / 2, ly + (float)n * step, d)) != NULL; n++)
                 put_text(ctx, t, (int)(lx + d * 1.6f), (int)(ly + (float)n * step - d * 0.6f), P_FONT,
-                         P_FONT_SCALE * 5 / 8);
+                         P_FONT_SCALE * 9 / 16);
             /* the game's pause list (F6 / F7 step through it there), all of it at once: score, the gangs' jobs,
              * missions, secrets, bonuses with their symbols (maintainer 2026-12-03), a line's gap under the legend */
-            float gy = ly + (float)(n + 1) * step;
+            float gtop = ly + ((float)n + 0.5f) * step;   /* the lowest they may start: half a line under the legend */
             /* text only, from the legend's left edge (maintainer 2026-12-03: the symbols out, room for the words) */
             int colw = (int)((float)sw - lx - (float)sw * 0.01f);
             uint16_t gfont = wr_rd16(0x00672F24u);
-            /* seven lines in what is left of the screen's height under a long legend */
-            float lstep = step * 1.2f, room = (float)sh * 0.97f - gy;
+            /* the game's lines where and as they were before the legend got smaller (maintainer 2026-12-05: "den
+             * textblock wieder so wie er war"): a line's gap under the old legend's place, at most down to 90 % */
+            float gy = y + 10 - (float)sh * 0.06f + (float)(n + 1) * ostep;
+            if (gy < gtop)
+                gy = gtop;
+            float lstep = ostep * 1.2f, room = (float)sh * 0.90f - gy;
             if (lstep * 7.0f > room)
                 lstep = room / 7.0f;
             for (int k = 0; k < 7; k++) {
@@ -3007,11 +3129,11 @@ static void pause_draw_page(X86Ctx *ctx)
                 int tw = wtext_w(ctx, g_wbuf, gfont, tsc);
                 if (tw > colw && tw > 0)
                     tsc = (uint32_t)((uint64_t)tsc * (uint32_t)colw / (uint32_t)tw);
-                put_wtext(ctx, g_wbuf, (int)lx, (int)(gy - d * 0.6f), gfont, tsc);
+                put_wtext(ctx, g_wbuf, (int)lx, (int)(gy - od * 0.6f), gfont, tsc);
                 gy += lstep;
             }
         }
-        put_text(ctx, "MAP", (int)x, (int)((float)sh * 0.02f), P_HI, P_HI_SCALE * 2);   /* over it, above it */
+        /* no "MAP" title above it any more (maintainer 2026-12-05) */
         return;
     }
     const mpage *pg = &g_pages[g_vp];

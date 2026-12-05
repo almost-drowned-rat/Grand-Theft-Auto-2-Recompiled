@@ -155,9 +155,9 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MF_ENTER] = { "ENTER VEHICLE", WR_PAD_NORTH, CTX_FOOT, ACT_ENTER },
     [MF_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_FOOT, ACT_PREV },
     [MF_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_FOOT, ACT_NEXT },
-    [MF_SP1] = { "SPECIAL 1", WR_PAD_RSTICK, CTX_FOOT, ACT_SPECIAL },
-    [MF_SP2] = { "SPECIAL 2", WR_PAD_BACK, CTX_FOOT, ACT_SPECIAL2 },
-    [MF_SP3] = { "SPECIAL 3", WR_PAD_LSTICK, CTX_FOOT, ACT_STATUS },
+    [MF_SP1] = { "FART / BURP", WR_PAD_RSTICK, CTX_FOOT, ACT_SPECIAL },
+    [MF_SP2] = { "LOOK AROUND", WR_PAD_BACK, CTX_FOOT, ACT_SPECIAL2 },
+    [MF_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_FOOT, ACT_STATUS },
     /* MODERN in a car since 2026-12-03 (maintainer; issues #12, #14, PR #7): R2 gas, L2 brake (analogue), A handbrake,
      * the right stick fires, the d-pad's left / right the radio, X the camera */
     [MC_GAS] = { "GAS", WR_PAD_RT, CTX_CAR, ACT_UP },
@@ -167,9 +167,9 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_EXIT] = { "EXIT VEHICLE", WR_PAD_NORTH, CTX_CAR, ACT_ENTER },
     [MC_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_CAR, ACT_PREV },
     [MC_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_CAR, ACT_NEXT },
-    [MC_SP1] = { "SPECIAL 1", WR_PAD_RSTICK, CTX_CAR, ACT_SPECIAL },
-    [MC_SP2] = { "SPECIAL 2", WR_PAD_BACK, CTX_CAR, ACT_SPECIAL2 },
-    [MC_SP3] = { "SPECIAL 3", WR_PAD_LSTICK, CTX_CAR, ACT_STATUS },
+    [MC_SP1] = { "HORN / SIREN", WR_PAD_RSTICK, CTX_CAR, ACT_SPECIAL },
+    [MC_SP2] = { "LOOK AROUND", WR_PAD_BACK, CTX_CAR, ACT_SPECIAL2 },
+    [MC_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_CAR, ACT_STATUS },
     [MK_CAMERA] = { "CAMERA ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_CAMERA },
     [MK_ZIN] = { "ZOOM IN", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_IN },
     [MK_ZOUT] = { "ZOOM OUT", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_OUT },
@@ -420,8 +420,8 @@ static uint32_t g_dik_time;
 static const struct { const char *label; int act; } k_fn[GTA2_BIND_N] = {
     { "FORWARD", ACT_UP }, { "BACKWARD", ACT_DOWN }, { "LEFT", ACT_LEFT }, { "RIGHT", ACT_RIGHT },
     { "ATTACK", ACT_ATTACK }, { "ENTER / EXIT", ACT_ENTER }, { "JUMP / HANDBRAKE", ACT_JUMP },
-    { "PREVIOUS WEAPON", ACT_PREV }, { "NEXT WEAPON", ACT_NEXT }, { "SPECIAL 1", ACT_SPECIAL },
-    { "SPECIAL 2", ACT_SPECIAL2 }, { "SPECIAL 3", ACT_STATUS }, { "SPRINT", ACT_SPRINT },
+    { "PREVIOUS WEAPON", ACT_PREV }, { "NEXT WEAPON", ACT_NEXT }, { "HORN / FART", ACT_SPECIAL },
+    { "LOOK AROUND", ACT_SPECIAL2 }, { "SPECIAL 3 (UNUSED)", ACT_STATUS }, { "SPRINT", ACT_SPRINT },
     { "RADIO NEXT", ACT_RADIO_NEXT }, { "RADIO PREVIOUS", ACT_RADIO_PREV }, { "MENU", ACT_ESCAPE },
     { "CAMERA", ACT_CAMERA }, { "ZOOM IN", ACT_ZOOM_IN }, { "ZOOM OUT", ACT_ZOOM_OUT },
 };
@@ -1489,6 +1489,16 @@ static void dik_hook(uint8_t st[256])
     else if (opt_get(OPT_KEY_SCHEME) == 1)
         kbpad_car_hook(st);
     combo_tap_keys(st);   /* + a controller modifier's tap */
+    /* CAMERA PAN: while its SPECIAL 2 button is held the game must see SPECIAL 2 too - the game's look-around
+     * (sub_004A4CF0, before the ped / car control sub_004A76D0) then takes the stick's four directions and clears
+     * them. Without it (the button also on another function of the situation, e.g. CUSTOM NEXT WEAPON + SPECIAL 2
+     * on L1 in a car, where the other function wins) the directions reached the car: up = gas (maintainer
+     * 2026-12-05). */
+    if (gta2_pan_held()) {
+        uint8_t k = key_of(ACT_SPECIAL2);
+        if (k)
+            st[k] = 0x80;
+    }
     gta2_typed_keys(st);
 }
 
@@ -1555,9 +1565,9 @@ static const ov_row k_ov[] = {
     { "ENTER VEHICLE", "A", "Y", ACT_ENTER, "E", MF_ENTER + 1 },
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MF_PREV + 1 },
     { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MF_NEXT + 1 },
-    { "SPECIAL 1", "Y", "R3", ACT_SPECIAL, "F", MF_SP1 + 1 },
-    { "SPECIAL 2", "LT", "SELECT", ACT_SPECIAL2, "G", MF_SP2 + 1 },
-    { "SPECIAL 3", "R3", "L3", ACT_STATUS, "C", MF_SP3 + 1 },
+    { "FART / BURP", "Y", "R3", ACT_SPECIAL, "F", MF_SP1 + 1 },
+    { "LOOK AROUND", "LT", "SELECT", ACT_SPECIAL2, "G", MF_SP2 + 1 },
+    { "SPECIAL 3 (UNUSED)", "R3", "L3", ACT_STATUS, "C", MF_SP3 + 1 },
     { "MENU", "START", "START", -4, "ESC" },
     { "IN A CAR", NULL, NULL, -1, NULL },
     { "GAS", "STICK / D-PAD UP", "A", ACT_UP, "W", MC_GAS + 1 },
@@ -1568,9 +1578,9 @@ static const ov_row k_ov[] = {
     { "EXIT VEHICLE", "A", "Y", ACT_ENTER, "E", MC_EXIT + 1 },
     { "PREVIOUS WEAPON", "LB", "LB", ACT_PREV, "Q / WHEEL", MC_PREV + 1 },
     { "NEXT WEAPON", "RB", "RB", ACT_NEXT, "R / WHEEL", MC_NEXT + 1 },
-    { "SPECIAL 1", "Y", "R3", ACT_SPECIAL, "F", MC_SP1 + 1 },
-    { "SPECIAL 2", "LT", "SELECT", ACT_SPECIAL2, "G", MC_SP2 + 1 },
-    { "SPECIAL 3", "R3", "L3", ACT_STATUS, "C", MC_SP3 + 1 },
+    { "HORN / SIREN", "Y", "R3", ACT_SPECIAL, "F", MC_SP1 + 1 },
+    { "LOOK AROUND", "LT", "SELECT", ACT_SPECIAL2, "G", MC_SP2 + 1 },
+    { "SPECIAL 3 (UNUSED)", "R3", "L3", ACT_STATUS, "C", MC_SP3 + 1 },
     { "RADIO", "R-STICK L R", "D-PAD L R", -6, "ARROWS L R" },
     /* the camera buttons; their values come from the bindings (gta2_overview_value) */
     { "CAMERA", NULL, NULL, -1, NULL },
@@ -1699,9 +1709,9 @@ static const char *act_name(int a, int driving)
     case ACT_JUMP: return driving ? "HANDBRAKE" : "JUMP";
     case ACT_PREV: return "PREV WEAPON";
     case ACT_NEXT: return "NEXT WEAPON";
-    case ACT_SPECIAL: return "SPECIAL 1";
-    case ACT_SPECIAL2: return "SPECIAL 2";
-    case ACT_STATUS: return "SPECIAL 3";
+    case ACT_SPECIAL: return driving ? "HORN / SIREN" : "FART / BURP";   /* what the game does with it (maintainer 2026-12-05) */
+    case ACT_SPECIAL2: return "LOOK AROUND";
+    case ACT_STATUS: return "SPECIAL 3 (UNUSED)";   /* the game never reads it (only sub_004A4AE0 stores it) */
     case ACT_ESCAPE: return "MENU";
     case ACT_RADIO_NEXT: case ACT_RADIO_PREV: return driving ? "RADIO" : NULL;
     case ACT_SPRINT: return driving ? NULL : "SPRINT";

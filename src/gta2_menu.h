@@ -16,6 +16,7 @@ void gta2_pause_tick(X86Ctx *ctx);      /* before sub_00462A30 (between loop ste
 void gta2_pause_draw(X86Ctx *ctx);      /* after sub_004CA440 (HUD) */
 int  gta2_pause_hide_panel(void);       /* skip sub_004C9FA0 (the game's PAUSED panel) */
 int  gta2_pause_open(void);
+int  gta2_pause_map_open(void);   /* the pause menu's MAP page is up: the HUD hides (money stays) */
 /* the network game's quit prompt (quit2 / quit3): drawn by the port with the key's symbol */
 int      gta2_quit_prompt_open(void);
 uint32_t gta2_quit_prompt_line(int which, uint32_t str, int32_t y, uint16_t font);
