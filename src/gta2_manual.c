@@ -609,6 +609,14 @@ void sub_004C71B0(RECOMP_PARAMS)   /* (type, frame, x, ...) */
         g_esp += 4 + 0x24;
         return;
     }
+    if (MEM32(g_esp) == 0x004C9AACu && MEM32(g_esp + 4) == 6) {   /* the HUD's weapon picture */
+        int f = gta2_wheel_hud_frame(MEM32(g_esp + 8));
+        if (f < 0) {
+            g_esp += 4 + 0x24;
+            return;
+        }
+        MEM32(g_esp + 8) = (uint32_t)f;
+    }
     hud_anchor(ctx, 12);
     sub_004C71B0_gen(ctx, base);
 }

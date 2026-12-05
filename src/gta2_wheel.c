@@ -69,6 +69,13 @@ static int net_game(void) { return wr_rd32(0x00673E2Cu) != 0; }
 
 int gta2_wheel_open(void) { return g_open; }
 int gta2_wheel_slow(void) { return g_open && !net_game(); }
+/* a network game's switch under way: the HUD shows the weapon wanted, not the ones passed (gta2_manual.c) */
+int gta2_wheel_hud_frame(uint32_t frame)
+{
+    if (!g_switching || frame < 85u || frame >= 85u + 0x1Cu)
+        return (int)frame;
+    return g_target == W_NONE ? -1 : (int)(85u + g_target);
+}
 
 uint32_t gta2_wheel_tick_ms(uint32_t ms)
 {
@@ -254,6 +261,16 @@ void gta2_wheel_keys(uint8_t st[256], uint8_t knext, uint8_t kprev, uint8_t katt
     if (!pl || !wr_mem_valid(pl, 0x790) || !gta2_player_ped() || g_steps > 0x1D) {
         wr_log("wheel: switch given up (steps %d, now %d)", g_steps, pl ? (int16_t)cur_weapon(pl) : -2);
         g_switching = 0;
+        return;
+    }
+    /* single player: the weapon set at once, as PUNCH puts it away and back (gta2_state.c) - no weapons flicking
+     * by on the HUD (maintainer 2026-12-05); a network game must go by the presses every player sees */
+    if (!net_game()) {
+        wr_wr16(pl + 0x788, g_target);
+        wr_log("wheel: set %d", (int16_t)g_target);
+        g_switching = 0;
+        if (knext) st[knext] = 0;
+        if (kprev) st[kprev] = 0;
         return;
     }
     static uint32_t last_tick;

@@ -263,6 +263,27 @@ static void surface_watch(uint32_t ped)
  * then the same x/y at level 2 (street level in the test, 12-01). Never while a debug sink is wanted. */
 static int32_t g_safe_x, g_safe_y, g_safe_z;
 static uint32_t g_safe_ped;
+/* the safe spots before, a block apart at least (newest first): a rescue soon after another goes one further back -
+ * the last safe spot can be the edge of the hole itself (2026-12-05: "ich falle immer wieder hinein", the player
+ * put back onto 154.03,81.94 and through the floor again every two seconds) */
+#define SAFE_N 8
+static int32_t g_hist[SAFE_N][3];
+static int g_nhist;
+static int g_back;                 /* how far back the last rescue went */
+static uint64_t g_last_rescue_ms;
+
+static void safe_remember(int32_t x, int32_t y, int32_t z)
+{
+    if (g_nhist > 0) {
+        int32_t dx = x - g_hist[0][0], dy = y - g_hist[0][1], dz = z - g_hist[0][2];
+        if (dx < 0x4000 && dx > -0x4000 && dy < 0x4000 && dy > -0x4000 && dz < 0x4000 && dz > -0x4000)
+            return;   /* still about the newest one */
+    }
+    memmove(g_hist[1], g_hist[0], sizeof g_hist[0] * (SAFE_N - 1));
+    g_hist[0][0] = x, g_hist[0][1] = y, g_hist[0][2] = z;
+    if (g_nhist < SAFE_N)
+        g_nhist++;
+}
 static int g_rescue_count;
 static uint64_t g_rescue_quiet_ms;   /* no rescue before this: after a LOAD GAME the surface (ped+0x254) says air for
                                       * ~1 s at the restored spot (12-01: one harmless rescue onto the same spot) */
@@ -275,9 +296,17 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
         /* real ground (not water), height still - by the ped's own height too: right after a debug sink / LEVEL the
          * sprite is already down while ped+0x1B4 and the surface still say the old spot (12-01: a rescue loop put the
          * player back on air every second) */
-        if (surf != 4 && g_zstable >= 15 && z >= 0 && z == (int32_t)wr_rd32(ped + 0x1B4) &&
+        /* and not at a block's edge: an explosion threw the player along a wall into the corner below a house's
+         * front (wil 154,81: no ground under the wall, z 1.99) - the spot recorded there, 0.06 from the edge, put
+         * him back into the hole again and again (2026-12-05) */
+        int32_t fx = x & 0x3FFF, fy = y & 0x3FFF, m = 0x4000 * 15 / 100;
+        int inner = fx >= m && fx <= 0x4000 - m && fy >= m && fy <= 0x4000 - m;
+        if (surf != 4 && inner && g_zstable >= 15 && z >= 0 && z == (int32_t)wr_rd32(ped + 0x1B4) &&
             !(g_sink_done && SDL_GetTicks() - g_sink_ms < 1000)) {
+            if (g_safe_ped != ped)
+                g_nhist = 0;
             g_safe_x = x, g_safe_y = y, g_safe_z = z, g_safe_ped = ped;
+            safe_remember(x, y, z);
         }
         return 0;
     }
@@ -293,8 +322,15 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
     if (!(z < 0 || g_zstable >= 60))
         return 0;   /* a normal fall or jump */
     int have = g_safe_ped == ped;
-    uint32_t a[3] = { (uint32_t)(have ? g_safe_x : x), (uint32_t)(have ? g_safe_y : y),
-                      (uint32_t)(have ? g_safe_z : 2 * 0x4000) };
+    int32_t sx = g_safe_x, sy = g_safe_y, sz = g_safe_z;
+    if (have && g_nhist > 0) {
+        /* again within 10 s: one spot further back each time */
+        g_back = g_last_rescue_ms && SDL_GetTicks() - g_last_rescue_ms < 10000 ? g_back + 1 : 0;
+        int k = g_back < g_nhist ? g_back : g_nhist - 1;
+        sx = g_hist[k][0], sy = g_hist[k][1], sz = g_hist[k][2];
+    }
+    g_last_rescue_ms = SDL_GetTicks();
+    uint32_t a[3] = { (uint32_t)(have ? sx : x), (uint32_t)(have ? sy : y), (uint32_t)(have ? sz : 2 * 0x4000) };
     uint32_t ecx = ctx->r_ecx;
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
@@ -303,7 +339,7 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
     if (g_rescue_count < 20) {
         g_rescue_count++;
         wr_log("air rescue: on air at %.2f,%.2f,%.2f (state %u/%u) -> %s %.2f,%.2f,%.2f", x / 16384.0, y / 16384.0,
-               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), have ? "last safe spot" : "level 2 here",
+               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), have ? (g_back ? "an earlier safe spot" : "last safe spot") : "level 2 here",
                (int32_t)a[0] / 16384.0, (int32_t)a[1] / 16384.0, (int32_t)a[2] / 16384.0);
     }
     return 1;

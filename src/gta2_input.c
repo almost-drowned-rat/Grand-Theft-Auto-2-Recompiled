@@ -1562,8 +1562,10 @@ static void dik_hook(uint8_t st[256])
 int gta2_wheel_held(void)
 {
     int s = gta2_player_driving() ? MC_WHEEL : MF_WHEEL;
-    if (SCHEME_SLOTS() && slot_down(s))
+    if (SCHEME_SLOTS() && slot_down(s)) {
+        static int n; if (getenv("WR_WHEEL_LOG") && n++ < 5) wr_log("wheel held: slot %d binds %d / %d", s, mb(s), mb2(s));
         return 1;
+    }
     uint8_t kb[256];
     wr_keys_keyboard_dik(kb);
     if (kb_custom())
