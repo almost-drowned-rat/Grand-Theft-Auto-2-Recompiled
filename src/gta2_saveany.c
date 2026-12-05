@@ -425,9 +425,10 @@ static void debug_pos_file(X86Ctx *ctx)
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
     ctx->r_ecx = ecx;
-    if (!keep)
+    if (!keep) {   /* as after a LOAD GAME: no safe spot, no rescue just before */
         g_safe_ped = 0;
-    g_last_rescue_ms = 0;
+        g_last_rescue_ms = 0;
+    }
     g_zstable = 0;
     wr_log("surface debug: debug_pos.txt puts the player at %.2f,%.2f,%.2f (safe spot %s)", v[0], v[1], v[2],
            keep ? "kept" : "forgotten");
