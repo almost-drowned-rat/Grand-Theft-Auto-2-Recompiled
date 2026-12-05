@@ -3053,9 +3053,36 @@ static void quit_prompt_draw(X86Ctx *ctx)
 
 /* After the game drew its HUD (sub_004CA440, inside Begin/EndScene). */
 static void pause_draw_page(X86Ctx *ctx);
+/* OUT OF SYNC in a network game (gta2_mp.c): a box in the middle for a few seconds, then the game ends - as EXIT TO
+ * MAIN MENU; after a network game the port starts normally again */
+static void desync_step(X86Ctx *ctx)
+{
+    int st = gta2_mp_desync_state();
+    if (!st)
+        return;
+    static int ended;
+    if (st == 2 && !ended) {
+        ended = 1;
+        uint32_t g = gta2_game(), a2[2] = { 1, 2 };
+        if (g)
+            call_this(ctx, FN_END_GAME, g, 2, a2);
+        return;
+    }
+    if (!g_strbuf)   /* the pause menu may never have been open */
+        g_strbuf = wr_galloc(256);
+    int sw = (int)g_gfx.w, sh = (int)g_gfx.h;
+    float bw = (float)sw * 0.5f, bh = (float)sh * 0.2f, bx = ((float)sw - bw) / 2, by = ((float)sh - bh) / 2;
+    gbh_port_rect(bx, by, bw, bh, 0xC0201410u);
+    const char *t1 = "OUT OF SYNC", *t2 = "THE GAME ENDS";
+    int w1 = text_w(ctx, t1, P_HI, P_HI_SCALE), w2 = text_w(ctx, t2, P_FONT, P_FONT_SCALE);
+    put_text(ctx, t1, (sw - w1) / 2, (int)(by + bh * 0.2f), P_HI, P_HI_SCALE);
+    put_text(ctx, t2, (sw - w2) / 2, (int)(by + bh * 0.6f), P_FONT, P_FONT_SCALE);
+}
+
 void gta2_pause_draw(X86Ctx *ctx)
 {
     quit_prompt_draw(ctx);
+    desync_step(ctx);
     if (!g_pause_open || g_gta2_test_grab > 0)   /* TAKE TEST PICTURE: the game's picture without the menu */
         return;
     pause_draw_page(ctx);

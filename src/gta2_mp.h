@@ -6,6 +6,19 @@
 #include <stdint.h>
 #include "wr.h"
 
+/* NETWORK VERSION (maintainer 2026-12-05: instead of the build id, so a day-old release still plays together).
+ * Only equal numbers play together (lockstep: every machine runs the same world). RAISE IT whenever the world can
+ * differ between two builds: a relift / anything in gen (config/game.toml, config/variants, the toolkit's recomp),
+ * a change in what the game simulates (gameplay options that reach the world, gta2_manual.c / gta2_gameplay.c /
+ * gta2_state.c hooks that change game state, the MP rules), or the net code (wr_net / dplay wire format, gta2_mp
+ * lockstep). Menus, drawing, sound, input mapping do not need it. tools/check_netver.sh stops a release where such
+ * files changed since the last release tag but the number did not. */
+#define GTA2_MP_PROTO 1
+uint32_t gta2_mp_netver(void);
+/* OUT OF SYNC (maintainer 2026-12-05): 0 in sync, 1 just found (show the message), 2 the message has shown - end the
+ * game now (gta2_menu.c) */
+int  gta2_mp_desync_state(void);
+
 /* menu lines (ids); headings have MPL_HEAD set */
 enum {
     MPL_HEAD = 0x1000,

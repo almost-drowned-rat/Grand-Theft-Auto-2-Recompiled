@@ -196,11 +196,16 @@ static void session_remove(void)
 
 void gta2_mp_init(void)
 {
-    uint32_t h = 2166136261u;   /* the build: only the same port build plays together (lockstep) */
-    for (const char *c = GTA2_GIT; *c; c++)
-        h = (h ^ (uint8_t)*c) * 16777619u;
-    g_build = h;
+    g_build = GTA2_MP_PROTO;   /* the network version (gta2_mp.h), no longer a hash of the build */
+    if (getenv("GTA2_MP_NETVER_TEST"))   /* tests: play another network version (the "please update" messages) */
+        g_build = (uint32_t)atoi(getenv("GTA2_MP_NETVER_TEST"));
     wr_dplay_set_build(g_build);
+    char ver[64];   /* named in "please update"; a dev build's "-dirty" left out (the text has 23 letters) */
+    SDL_strlcpy(ver, GTA2_GIT, sizeof ver);
+    char *dirty = strstr(ver, "-dirty");
+    if (dirty)
+        *dirty = 0;
+    wr_net_set_version_text(ver);
     cfg_load();
 }
 
@@ -332,6 +337,10 @@ void gta2_mp_netui(X86Ctx *ctx, uint32_t ui)
         return;
     }
     session_remove();   /* used once */
+    /* the game's own desync check on (do_sync_check, every machine alike - the 31-byte join block compares it):
+     * each tick's input dword1 then carries a check value (gta2_mp_sync_value), a mismatch ends the game
+     * (gta2_mp_desync) instead of the original's fatal error 0x7EC */
+    wr_wr8(0x005EADA8u, 1);
     static const struct { uint32_t setter; void (*cb)(RECOMP_PARAMS); } k_cbs[] = {
         { 0x00409620u, cb2 },        /* ev5 sessions (ctx, p) */
         { 0x004099B0u, cb3 },        /* ev2 joined (ctx, name, data) */
@@ -434,7 +443,7 @@ enum { ST_IDLE, ST_JOINING, ST_LOBBY };
 static wr_net *g_net;
 static int g_state, g_host;
 static char g_host_addr[64];   /* the address we joined (a guest's way back in step 2) */
-static char g_msg[64];
+static char g_msg[128];
 static uint32_t g_msg_ms;
 static char g_code[24];        /* JOIN WITH CODE being typed (or an address "192.168.1.20:27820") */
 
@@ -572,7 +581,10 @@ void gta2_mp_tick(void)
             say("JOINED");
             break;
         case WR_NET_EV_FAILED: {
-            char m[64];
+            char m[128];
+            if (e.reason == WR_NET_FAIL_VERSION && e.data && e.len > 1)   /* the host's text: who has to update */
+                snprintf(m, sizeof m, "%.*s", e.len, (const char *)e.data);
+            else
             snprintf(m, sizeof m, "%s", e.reason == WR_NET_FAIL_VERSION ? "A DIFFERENT GAME VERSION" :
                                         e.reason == WR_NET_FAIL_FULL ? "THE GAME IS FULL" :
                                         e.reason == WR_NET_FAIL_STARTED ? "THE GAME HAS STARTED" : "NO ANSWER");
@@ -622,7 +634,7 @@ int gta2_mp_lines(int page, int *ids, int max)
         g_nlan = wr_net_lan_list(g_lan, 8);
         int shown = 0;
         for (int i = 0; i < g_nlan; i++)
-            if (g_lan[i].build == g_build) {
+            {   /* other network versions too: marked, joining one says who has to update */
                 ADD(MPL_LAN0 + i);
                 shown++;
             }
@@ -929,15 +941,71 @@ int gta2_mp_players(int *ids, char (*names)[WR_NET_NAME], int *rtt, int max)
 int gta2_mp_self(void) { return g_net ? wr_net_self(g_net) : 0; }
 int gta2_mp_count(void) { return g_net ? wr_net_count(g_net) : 0; }
 
-/* the LAN games of this build */
+/* the LAN games, other network versions too (the list marks them; gta2_mp_netver) */
 int gta2_mp_lan(wr_net_lan_entry *out, int max)
 {
     wr_net_lan_entry all[16];
     int n = wr_net_lan_list(all, 16), k = 0;
     for (int i = 0; i < n && k < max; i++)
-        if (all[i].build == g_build)
-            out[k++] = all[i];
+        out[k++] = all[i];
     return k;
+}
+uint32_t gta2_mp_netver(void) { return g_build; }
+
+/* ---- OUT OF SYNC (maintainer 2026-12-05) -----------------------------------------------------------------------
+ * Every tick each machine puts a check value into its input's dword1 (the original: random(100), the RNG only): ours
+ * also folds in the game RNG's state and every player ped's position, so a world that drifted apart is caught even
+ * where no random number differs. The game compares the dword1 of all players each tick (0x004622B7); on a
+ * mismatch the hook below takes the place of the fatal error: a message for a few seconds, then the game ends on
+ * every machine (all of them see the same mismatch at the same tick) and the port starts normally again. */
+static uint32_t g_desync_ms;
+
+static uint32_t fnv(uint32_t h, uint32_t v)
+{
+    for (int i = 0; i < 4; i++, v >>= 8)
+        h = (h ^ (v & 0xFF)) * 16777619u;
+    return h;
+}
+
+/* hook after 0x00462481 (mov [esi+0x6626FC], ecx: this machine's dword1 = random(100)) */
+void gta2_mp_sync_value(RECOMP_PARAMS)
+{
+    uint32_t h = 2166136261u;
+    h = fnv(h, wr_rd32(0x00663764u));   /* the game RNG (sub_00472E00's object) */
+    h = fnv(h, wr_rd32(0x00663768u));
+    uint32_t g = wr_rd32(0x005EB4FCu);
+    for (int i = 0; g && i < 6; i++) {
+        uint32_t p = wr_rd32(g + 4 + 4 * (uint32_t)i);
+        uint32_t ped = p && wr_mem_valid(p, 0x2D0) ? wr_rd32(p + 0x2C4) : 0;
+        if (ped && wr_mem_valid(ped, 0x1B8)) {
+            h = fnv(h, wr_rd32(ped + 0x1AC));
+            h = fnv(h, wr_rd32(ped + 0x1B0));
+            h = fnv(h, wr_rd32(ped + 0x1B4));
+        }
+    }
+    static uint32_t ticks;   /* tests: GTA2_MP_DESYNC_TEST=<tick> - this machine's value goes wrong from that tick on */
+    const char *t = getenv("GTA2_MP_DESYNC_TEST");
+    if (t && ++ticks >= (uint32_t)atoi(t))
+        h ^= 1;
+    wr_wr32(ctx->r_esi + 0x006626FCu, wr_rd32(ctx->r_esi + 0x006626FCu) ^ (h & 0x7FFFFFFFu));
+}
+
+/* hook at 0x004622CF (the dword1 mismatch, before the fatal error 0x7EC): on_true skips the error */
+int gta2_mp_desync(RECOMP_PARAMS)
+{
+    if (!g_desync_ms) {
+        g_desync_ms = wr_time_ms() | 1;
+        wr_log("mp: OUT OF SYNC - check value 0x%08X, ours 0x%08X (slot %u); the game ends", ctx->r_eax, ctx->r_ecx,
+               wr_rd32(0x00662780u));
+    }
+    return 1;
+}
+
+int gta2_mp_desync_state(void)
+{
+    if (!g_desync_ms)
+        return 0;
+    return wr_time_ms() - g_desync_ms < 4000 ? 1 : 2;
 }
 
 void gta2_mp_join_addr(const char *addr) { join(addr); }

@@ -76,6 +76,11 @@ round trip (host relay: guest -> host -> guest).
   prompt) travel inside the input, every machine runs every player's chat (sub_004CA5D0) - no chat message needed.
 - Input dword1 (only with do_sync_check [0x5EADA8]): random(100) from the game RNG 0x663764; a mismatch = error
   0x7EC "Sync error (random)" (0x004622DB) - the only desync check ("(mission)" 0x7ED is never raised).
+  **The port (2026-12-05):** do_sync_check is set on every machine of a network game (gta2_mp_netui); a hook after
+  0x00462481 folds a check value into this machine's dword1 (FNV of the RNG's first two dwords and every player
+  ped's x / y / z, ped = player+0x2C4, +0x1AC..+0x1B4), so a drifted world is caught even when the RNG agrees; the
+  mismatch at 0x004622CF goes to gta2_mp_desync instead of the fatal error: "OUT OF SYNC" for 4 s, then the match
+  ends (FN_END_GAME, the normal results screen). Test: GTA2_MP_DESYNC_TEST=<tick> on one machine.
 - A missing input: every 1000 ms the last two inputs are sent again to the missing player; after 6 rounds (25 on
   the first tick, [0x662784]) the player is dropped (wire 6, sub_00461DD0) and the game goes on. The host or
   ourselves dropped = the game ends.
@@ -85,7 +90,10 @@ round trip (host relay: guest -> host -> guest).
 Each machine sends a 31-byte block (sub_00461C60): debug-flag bits, .gmp size, .sty size, .scr byte sum, version
 major/minor [0x673F54]/[0x673F58], data\nyc.gci byte sum, language flag, slot. sub_00462850 compares; any
 difference: message box and exit(1) on the machine that sees it (sub_00462820). The port adds its own version check
-on join (wr_net HELLO build number), so mismatched builds never get that far.
+on join (wr_net HELLO build number), so mismatched builds never get that far. Since 2026-12-05 that number is the
+**network version** `GTA2_MP_PROTO` (src/gta2_mp.h; raised only when the world can differ, checked before a
+release by tools/check_netver.sh), not a hash of the build: a day-old release still plays. HELLO and the LAN TELL
+carry the version text too; the host's refusal says who has to update, the LAN list marks newer / older games.
 
 ## 6. 6 players -> 12
 

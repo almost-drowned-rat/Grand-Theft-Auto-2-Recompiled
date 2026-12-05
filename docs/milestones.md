@@ -194,9 +194,12 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [ ] A fallback for networks where that fails (e.g. mobile data)
 - [ ] Tested over the real internet (two networks)
 - [x] A dropped player never freezes the game; others are told (time-out and goodbye, "player left")
-- [ ] Network version instead of the build id: a protocol number raised only when the world can differ (relift,
+- [x] Network version instead of the build id: a protocol number raised only when the world can differ (relift,
       world-changing options, net code), so a day-old release still plays; a state checksum that ends a desynced
-      game with a message; clear "please update" messages and marks in the LAN list (maintainer 2026-12-05)
+      game with a message; clear "please update" messages and marks in the LAN list (maintainer 2026-12-05).
+      Done 2026-12-05: `GTA2_MP_PROTO` (src/gta2_mp.h), `tools/check_netver.sh` (release_linux.sh runs it), the
+      game's own sync check on with our check value (RNG + player positions), OUT OF SYNC box then the match ends;
+      loopback-tested (90 s clean, a forced desync caught on both machines at the same tick)
 
 ### M9.3 — Main menu: MULTIPLAYER
 - [x] A new main-menu line **MULTIPLAYER** - host and join from the game itself, no separate program like the

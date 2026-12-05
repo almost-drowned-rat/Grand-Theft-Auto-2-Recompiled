@@ -678,6 +678,16 @@ int gta2_mpui_input(X86Ctx *ctx, const uint8_t *dik, int left, int right, int up
         gta2_mp_edit_begin(2);
         break;
     case R_LAN:
+        if (g_lan[c->arg].build != gta2_mp_netver()) {   /* another network version: who has to update */
+            char t[128];
+            const char *hv = g_lan[c->arg].ver[0] ? g_lan[c->arg].ver : "an older version";
+            snprintf(t, sizeof t, g_lan[c->arg].build > gta2_mp_netver() ? "That game has %s " CH_DASH " please update"
+                                                                         : "That game has %s " CH_DASH " the host needs to update",
+                     hv);
+            status(t);
+            wr_wr32(FE_SOUND, SND_BACK);
+            return 0;
+        }
         if (g_lan[c->arg].started) {
             status("That game is already running");
             wr_wr32(FE_SOUND, SND_BACK);
@@ -846,7 +856,10 @@ static void draw_main(void)
                 col = C_DIM;
             } else {
                 l = g_lan[c->arg].name;
-                if (g_lan[c->arg].started)
+                if (g_lan[c->arg].build != gta2_mp_netver()) {
+                    snprintf(v, sizeof v, g_lan[c->arg].build > gta2_mp_netver() ? "newer" : "older");
+                    col = C_DIM;
+                } else if (g_lan[c->arg].started)
                     snprintf(v, sizeof v, "playing");
                 else
                     snprintf(v, sizeof v, "%d / %d", g_lan[c->arg].players, g_lan[c->arg].max_players);
@@ -878,6 +891,13 @@ static void draw_main(void)
         char t[96];
         snprintf(t, sizeof t, "%d of %d players in", e->players, e->max_players);
         text(T_BODY, rx, ry + 50, t, C_GREY, 0);
+        if (e->build != gta2_mp_netver()) {   /* another network version */
+            snprintf(t, sizeof t, "%s %s", e->ver[0] ? e->ver : "Another version",
+                     e->build > gta2_mp_netver() ? CH_DASH " newer than yours: please update"
+                                                 : CH_DASH " older than yours: the host needs to update");
+            text(T_BODY, rx, ry + 68, t, C_GOLD, 0);
+            return;
+        }
         text(T_BODY, rx, ry + 68, e->started ? "Already playing " CH_DASH " wait for the next round" :
                                                "Select to join; the host chooses the area and the rules", C_GREY, 0);
         return;
