@@ -370,15 +370,17 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
         return 0;
     if (!(z < 0 || g_zstable >= 60))
         return 0;   /* a normal fall or jump */
-    /* again within 10 s of a rescue: the safe spot did not hold - the nearest ground by the map instead */
+    /* maintainer 2026-12-05: FIRST the nearest ground by the map, beside the fall; the safe spot (last 1 s standstill
+     * or the last LOAD GAME spot) only when there is none within 3 blocks, or when the player fell again within 10 s
+     * of a rescue (the ground beside did not hold) */
     int again = g_last_rescue_ms && SDL_GetTicks() - g_last_rescue_ms < 10000;
-    int have = g_safe_ped == ped && !again;
+    int32_t ng[3];
+    int found = !again && nearest_ground(ctx, x, y, ng);
+    int have = !found && g_safe_ped == ped;
     int32_t sx = g_safe_x, sy = g_safe_y, sz = g_safe_z;
     g_last_rescue_ms = SDL_GetTicks();
-    int32_t ng[3];
-    int found = !have && nearest_ground(ctx, x, y, ng);
-    uint32_t a[3] = { (uint32_t)(have ? sx : found ? ng[0] : x), (uint32_t)(have ? sy : found ? ng[1] : y),
-                      (uint32_t)(have ? sz : found ? ng[2] : 2 * 0x4000) };
+    uint32_t a[3] = { (uint32_t)(found ? ng[0] : have ? sx : x), (uint32_t)(found ? ng[1] : have ? sy : y),
+                      (uint32_t)(found ? ng[2] : have ? sz : 2 * 0x4000) };
     uint32_t ecx = ctx->r_ecx;
     ctx->r_ecx = spr;
     wr_call_guest(ctx, FN_SPRITE_SETPOS, 3, a);
@@ -387,7 +389,7 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
     if (g_rescue_count < 20) {
         g_rescue_count++;
         wr_log("air rescue: on air at %.2f,%.2f,%.2f (state %u/%u) -> %s %.2f,%.2f,%.2f", x / 16384.0, y / 16384.0,
-               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), have ? "safe spot" : found ? (again ? "nearest ground (fell again)" : "nearest ground") : "level 2 here",
+               z / 16384.0, wr_rd32(ped + 0x278), wr_rd32(ped + 0x27C), found ? "nearest ground" : have ? (again ? "safe spot (fell again)" : "safe spot (no ground near)") : "level 2 here",
                (int32_t)a[0] / 16384.0, (int32_t)a[1] / 16384.0, (int32_t)a[2] / 16384.0);
     }
     return 1;
