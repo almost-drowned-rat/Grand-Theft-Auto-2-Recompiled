@@ -79,6 +79,9 @@ extern void sub_00462A30_gen(RECOMP_PARAMS);
 extern uint64_t gta2_frames_presented(void);
 static int g_fps_set_catchup;   /* FRAME RATE turned the game's catch-up pacing on */
 static int g_fps_own_draw;      /* the port's own frame (FRAME RATE 60 / 120) is being drawn */
+static uint32_t g_pause_ticks;  /* logic ticks while the pause menu was open */
+int gta2_pause_open(void);      /* gta2_menu.c */
+uint32_t gta2_pause_ticks(void) { return g_pause_ticks; }
 void sub_00462A30(RECOMP_PARAMS)
 {
     {   /* the pause menu (gta2_menu.c) between two loop steps */
@@ -96,6 +99,8 @@ void sub_00462A30(RECOMP_PARAMS)
     if (next != next0)
         gta2_pan_post();   /* ANALOGUE: the look-around made snappier */
     if (next != next0) {
+        if (gta2_pause_open())
+            g_pause_ticks++;      /* DAY / NIGHT: the clock stands in the pause menu (Android #3) */
         gta2_fps_after_tick();    /* FRAME RATE: the tick's positions for interpolation */
         wr_overlay_game_tick();   /* GAME SPEED */
         gta2_traffic_tick();      /* TRAFFIC: more spawn credit */
@@ -132,6 +137,20 @@ void sub_00462A30(RECOMP_PARAMS)
         if (!MEM8(0x00673598u)) {
             MEM8(0x00673598u) = 1;
             g_fps_set_catchup = 1;
+        }
+        {   /* catch-up only for short delays: after a long stall (Android: the app in the background, the
+             * game thread stood; a PC window held by the system) the schedule lies seconds behind, and the
+             * catch-up mode would run every missed tick back to back - the game at 170-180 % until it has
+             * caught up (GTA 2 Android issue #3). More than 250 ms behind: the schedule starts again now. */
+            uint32_t now_ms = wr_time_ms();
+            int32_t behind = (int32_t)(now_ms - next);
+            if (behind > 250) {
+                static int n_rebase;
+                if (n_rebase++ < 20)
+                    wr_log("pacing: %d ms behind (a stall), the schedule starts again now", behind);
+                MEM32(0x00662748u) = now_ms;
+                next = now_ms;
+            }
         }
         uint64_t wait;
         if (gta2_fps_frame_due(&wait)) {
