@@ -371,13 +371,15 @@ void gta2_wheel_draw(X86Ctx *ctx)
         if (on)
             sector(cx + ox, cy + oy, r1, r1 + 4.0f * p, a - half, a + half, 0xF015CCFAu);
         float rm = (hub + R) * 0.5f - 4.0f * p, x = cx + sinf(a) * rm, y = cy - cosf(a) * rm;
+        /* an empty category: its piece only - no name, no picture (maintainer 2026-12-05: nothing is given away
+         * about weapons the player has not found) */
+        if (b->n == 0)
+            continue;
         /* the category's name at the outer edge, the picture and ammo in the middle of the piece */
         float rn = R - 16.0f * p, nx = cx + sinf(a) * rn, ny = cy - cosf(a) * rn;
         uint32_t lsc = 0x2200u;
         gta2_menu_put_text(ctx, b->name, (int)(nx - (float)gta2_menu_text_w(ctx, b->name, 0, lsc) / 2),
                            (int)(ny - 6 * p), 0, lsc);
-        if (b->n == 0)
-            continue;
         uint16_t w = b->have[b->shown];
         if (w == W_NONE) {
             float fw = FIST_W * 1.5f * p, fh = FIST_H * 1.5f * p;
