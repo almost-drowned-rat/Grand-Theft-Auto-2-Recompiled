@@ -198,8 +198,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
      * wheel (gta2_wheel.c) - any button both are on works so */
     [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_FOOT, ACT_WHEEL },
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
-    [MF_IZOOM] = { "ZOOM TO FACTOR", -1, CTX_FOOT, ACT_IZOOM },
-    [MC_IZOOM] = { "ZOOM TO FACTOR", -1, CTX_CAR, ACT_IZOOM },
+    [MF_IZOOM] = { "ZOOM TO FACTOR ON FOOT", -1, CTX_FOOT, ACT_IZOOM },
+    [MC_IZOOM] = { "ZOOM TO FACTOR IN A CAR", -1, CTX_CAR, ACT_IZOOM },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -619,20 +619,20 @@ typedef struct { const char *head; int bind; } bind_row;
 #define B(i) { NULL, i }
 static const bind_row k_rows_modern[] = {
     H("ON FOOT"), B(MF_WALK_UP), B(MF_WALK_DOWN), B(MF_WALK_LEFT), B(MF_WALK_RIGHT),
-    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL), B(MF_IZOOM),
+    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_IZOOM), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
-    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
+    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), B(MF_IZOOM), B(MC_IZOOM), H(""),
     H("GAME"), B(MK_MAP),
 };
 static const bind_row k_rows_kmodern[] = {   /* KEYBOARD CUSTOM (kslot) */
     H("ON FOOT"), B(KM_UP), B(KM_DOWN), B(KM_LEFT), B(KM_RIGHT),
-    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL), B(MF_IZOOM),
+    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_IZOOM), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
-    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
+    H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), B(MF_IZOOM), B(MC_IZOOM), H(""),
     H("GAME"), B(KM_MENU), B(MK_MAP),
 };
 static const bind_row k_rows_keys[] = {     /* keyboard lines (kb_fn) */
