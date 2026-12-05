@@ -160,10 +160,10 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MF_ATTACK] = { "ATTACK", WR_PAD_RT, CTX_FOOT, ACT_ATTACK },
     [MF_JUMP] = { "JUMP", WR_PAD_EAST, CTX_FOOT, ACT_JUMP },
     [MF_ENTER] = { "ENTER VEHICLE", WR_PAD_NORTH, CTX_FOOT, ACT_ENTER },
-    [MF_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_FOOT, ACT_PREV },
-    [MF_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_FOOT, ACT_NEXT },
+    [MF_PREV] = { "PREVIOUS WEAPON", -1, CTX_FOOT, ACT_PREV },   /* the wheel on LB picks (maintainer 2026-12-05) */
+    [MF_NEXT] = { "NEXT WEAPON", -1, CTX_FOOT, ACT_NEXT },
     [MF_SP1] = { "FART / BURP", WR_PAD_RSTICK, CTX_FOOT, ACT_SPECIAL },
-    [MF_SP2] = { "LOOK AROUND", WR_PAD_LSTICK, CTX_FOOT, ACT_SPECIAL2 },
+    [MF_SP2] = { "LOOK AROUND", WR_PAD_RB, CTX_FOOT, ACT_SPECIAL2 },   /* + CAMERA PAN: R1 (maintainer 2026-12-05, was L3) */
     [MF_SP3] = { "SPECIAL 3 (UNUSED)", -1, CTX_FOOT, ACT_STATUS },
     /* MODERN in a car since 2026-12-03 (maintainer; issues #12, #14, PR #7): R2 gas, L2 brake (analogue), A handbrake,
      * the right stick fires, the d-pad's left / right the radio, X the camera */
@@ -173,9 +173,9 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_ATTACK] = { "ATTACK", CTL_RS_ANY, CTX_CAR, ACT_ATTACK },
     [MC_EXIT] = { "EXIT VEHICLE", WR_PAD_NORTH, CTX_CAR, ACT_ENTER },
     [MC_PREV] = { "PREVIOUS WEAPON", WR_PAD_LB, CTX_CAR, ACT_PREV },
-    [MC_NEXT] = { "NEXT WEAPON", WR_PAD_RB, CTX_CAR, ACT_NEXT },
+    [MC_NEXT] = { "NEXT WEAPON", -1, CTX_CAR, ACT_NEXT },   /* RB is CAMERA PAN; LB: tap previous, hold the wheel */
     [MC_SP1] = { "HORN / SIREN", WR_PAD_RSTICK, CTX_CAR, ACT_SPECIAL },
-    [MC_SP2] = { "LOOK AROUND", WR_PAD_LSTICK, CTX_CAR, ACT_SPECIAL2 },
+    [MC_SP2] = { "LOOK AROUND", WR_PAD_RB, CTX_CAR, ACT_SPECIAL2 },
     [MC_SP3] = { "SPECIAL 3 (UNUSED)", WR_PAD_LSTICK, CTX_CAR, ACT_STATUS },
     [MK_CAMERA] = { "CAMERA ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_CAMERA },
     [MK_ZIN] = { "ZOOM IN", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_IN },
