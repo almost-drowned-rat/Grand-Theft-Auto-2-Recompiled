@@ -349,10 +349,6 @@ void gta2_radio_draw(X86Ctx *ctx)
     float sw = (float)g_gfx.w, sh = (float)g_gfx.h, p = sh / 480.0f;
     float W = 340.0f * p, u = W / 360.0f, H = 110.0f * u;
     float x0 = (sw - W) * 0.5f, y0 = sh - H - 36.0f * p;
-    /* LIST (test, maintainer 2026-12-05): the list at the bottom, the radio above it */
-    float list_rh = 17.0f * p, list_y = sh - 36.0f * p - list_rh * (float)g_nst;
-    if (opt_get(OPT_RADIO_STYLE) == 1)
-        y0 = list_y - 16.0f * p - H;
     gbh_port_rect(0, 0, sw, sh, 0x38000000u);
     gbh_port_atlas_quad(g_tex, x0, y0, W, H, 0, 0, 1, 1, 0xFFFFFFFFu, 0);
     /* the display: the name when locked, else the frequency */
@@ -386,7 +382,7 @@ void gta2_radio_draw(X86Ctx *ctx)
                     cx + sx * r1 + nx * hw, cy + cyy * r1 + ny * hw, cx + sx * r0 + nx * hw, cy + cyy * r0 + ny * hw };
     gbh_port_atlas_quad4(NULL, xy, 0, 0, 0, 0, 0xFFD8D8D8u);
     if (opt_get(OPT_RADIO_STYLE) == 1) {   /* LIST: the stations above the radio, the one playing orange */
-        float rh = list_rh, lw = 220.0f * p, lx = (sw - lw) * 0.5f, ly = list_y;
+        float rh = 17.0f * p, lw = 220.0f * p, lx = (sw - lw) * 0.5f, ly = y0 - 10.0f * p - rh * (float)g_nst;
         gbh_port_rect(lx - 6.0f * p, ly - 6.0f * p, lw + 12.0f * p, rh * (float)g_nst + 12.0f * p, 0xD0101010u);
         for (int i = 0; i < g_nst; i++) {
             float ry = ly + rh * (float)i;
