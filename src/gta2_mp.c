@@ -220,6 +220,16 @@ static void env_set(const char *name, const char *val)
 #endif
 }
 
+/* tests: GTA2_MP_TEST_DIE=<s> ends this network game hard after s seconds (no goodbye: the others must time it out) */
+static int die_thread(void *arg)
+{
+    SDL_Delay((Uint32)(uintptr_t)arg);
+    wr_log("mp: test - this game dies now (GTA2_MP_TEST_DIE)");
+    SDL_Delay(100);
+    _Exit(3);
+    return 0;
+}
+
 int gta2_mp_boot(void)
 {
     /* the network game set WR_IGNORE_FOCUS for itself (below): the next normal start inherits it - undo */
@@ -247,6 +257,12 @@ int gta2_mp_boot(void)
         SDL_strlcpy(f, getenv("WR_IGNORE_FOCUS"), sizeof f);
     env_set("GTA2_MP_FOCUS_WAS", f);
     env_set("WR_IGNORE_FOCUS", "1");
+    if (getenv("GTA2_MP_TEST_DIE") && atoi(getenv("GTA2_MP_TEST_DIE")) > 0) {
+        SDL_Thread *t = SDL_CreateThread(die_thread, "mp_test_die",
+                                         (void *)(uintptr_t)(atoi(getenv("GTA2_MP_TEST_DIE")) * 1000));
+        if (t)
+            SDL_DetachThread(t);
+    }
     return 1;
 }
 
