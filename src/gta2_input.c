@@ -188,8 +188,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MK_ZIN] = { "ZOOM IN", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_IN },
     [MK_ZOUT] = { "ZOOM OUT", -1, CTX_FOOT | CTX_CAR, ACT_ZOOM_OUT },
     [MF_PUNCH] = { "PUNCH", WR_PAD_WEST, CTX_FOOT, ACT_PUNCH },   /* only with ENHANCEMENTS > PUNCH */
-    [MC_RADIO_NEXT] = { "RADIO NEXT", WR_PAD_DPAD_RIGHT, CTX_CAR, ACT_RADIO_NEXT },
-    [MC_RADIO_PREV] = { "RADIO PREVIOUS", WR_PAD_DPAD_LEFT, CTX_CAR, ACT_RADIO_PREV },
+    [MC_RADIO_NEXT] = { "RADIO NEXT", -1, CTX_CAR, ACT_RADIO_NEXT },   /* MODERN 2026-12-05: RADIO WHEEL on L3 instead */
+    [MC_RADIO_PREV] = { "RADIO PREVIOUS", -1, CTX_CAR, ACT_RADIO_PREV },
     [MC_CAMERA] = { "CAMERA IN A CAR", -1, CTX_CAR, ACT_CAMERA },   /* X is ZOOM TO FACTOR (12-05) */
     [MF_WALK_UP] = { "WALK UP", WR_PAD_LEFT_STICK_UP, CTX_FOOT, ACT_UP },
     [MF_WALK_DOWN] = { "WALK DOWN", WR_PAD_LEFT_STICK_DOWN, CTX_FOOT, ACT_DOWN },
@@ -204,7 +204,7 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
     [MF_IZOOM] = { "ZOOM TO FACTOR ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_IZOOM },
     [MC_IZOOM] = { "ZOOM TO FACTOR IN A CAR", WR_PAD_WEST, CTX_CAR, ACT_IZOOM },   /* MODERN: L2 brakes in a car */
-    [MC_RWHEEL] = { "RADIO WHEEL", WR_PAD_DPAD_RIGHT, CTX_CAR, ACT_RWHEEL },
+    [MC_RWHEEL] = { "RADIO WHEEL", WR_PAD_LSTICK, CTX_CAR, ACT_RWHEEL },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -216,6 +216,8 @@ static int ctl2_default(int i)
     case MF_WALK_LEFT: return WR_PAD_DPAD_LEFT;
     case MF_WALK_RIGHT: return WR_PAD_DPAD_RIGHT;
     case MC_ATTACK: return WR_PAD_EAST;   /* B fires too (the keyboard as a controller has no right stick: L) */
+    case MC_STEER_LEFT: return WR_PAD_DPAD_LEFT;     /* MODERN (maintainer 2026-12-05): the d-pad steers too */
+    case MC_STEER_RIGHT: return WR_PAD_DPAD_RIGHT;
     default: return -1;
     }
 }
@@ -1749,7 +1751,7 @@ static const ov_row k_ov[] = {
     { "IN A CAR", NULL, NULL, -1, NULL },
     { "GAS", "STICK / D-PAD UP", "A", ACT_UP, "W", MC_GAS + 1 },
     { "BRAKE / REVERSE", "STICK / D-PAD DOWN", "X", ACT_DOWN, "S", MC_BRAKE + 1 },
-    { "STEER", "STICK / D-PAD L R", "STICK L R", -5, "A / D" },
+    { "STEER", "STICK / D-PAD L R", "STICK / D-PAD L R", -5, "A / D" },
     { "HANDBRAKE", "B", "B", ACT_JUMP, "R MOUSE / SPACE", MC_HB + 1 },
     { "ATTACK", "X / RT", "RT", ACT_ATTACK, "L MOUSE", MC_ATTACK + 1 },
     { "EXIT VEHICLE", "A", "Y", ACT_ENTER, "E", MC_EXIT + 1 },
@@ -1759,8 +1761,8 @@ static const ov_row k_ov[] = {
     { "HORN / SIREN", "Y", "R3", ACT_SPECIAL, "F", MC_SP1 + 1 },
     { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MC_SP2 + 1 },
     { "SPECIAL 3 (UNUSED)", "R3", "-", ACT_STATUS, "C", MC_SP3 + 1 },
-    { "RADIO", "R-STICK L R", "D-PAD L R", -6, "ARROWS L R" },
-    { "RADIO WHEEL", "-", "D-PAD R", ACT_RWHEEL, "RIGHT", MC_RWHEEL + 1 },
+    { "RADIO", "R-STICK L R", "-", -6, "ARROWS L R" },
+    { "RADIO WHEEL", "-", "L3", ACT_RWHEEL, "RIGHT", MC_RWHEEL + 1 },
     /* the camera buttons; their values come from the bindings (gta2_overview_value) */
     { "CAMERA", NULL, NULL, -1, NULL },
     { "CAMERA ON FOOT", "-", "-", ACT_CAMERA, "-", MK_CAMERA + 1 },
