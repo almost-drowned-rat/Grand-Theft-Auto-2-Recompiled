@@ -105,6 +105,8 @@ static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X"
 /* ZOOM SPEED (maintainer 2026-12-05): the camera's zoom glide this many times as fast */
 static const char *const v_zoomspd[] = { "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "4", "5" };
 static const char *const l_zoomspd[] = { "0.25X", "0.5X", "0.75X", "1.0X", "1.5X", "2.0X", "3.0X", "4.0X", "5.0X" };
+static const char *const v_radiostyle[] = { "knob", "list" };
+static const char *const l_radiostyle[] = { "TUNE KNOB", "LIST" };
 static const char *const v_camspeed[] = { "off", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camspeed[] = { "OFF", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
 static const char *const v_pback[] = { "dark", "clear" };   /* BORDER dropped (maintainer 2026-12-03) */
@@ -318,6 +320,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* DARK as before; CLEAR: the game undimmed, no panel; BORDER: a black frame round the lines (maintainer 2026-12-03) */
     /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
     /* INSTANT ZOOM (maintainer 2026-12-05): its button (CUSTOM MAPPING, no default) glides to this and back */
+    [OPT_RADIO_STYLE]    = { "RADIO TUNING", "radio_style", 2, v_radiostyle, l_radiostyle, 0, apply_nothing },
     [OPT_RADIO_REMEMBER] = { "REMEMBER RADIO STATION", "radio_remember", 2, v_onoff, l_onoff, 0, apply_nothing },
     [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 5, apply_nothing },
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },

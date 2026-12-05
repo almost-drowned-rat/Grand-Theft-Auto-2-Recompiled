@@ -141,7 +141,8 @@ static const mline l_root[] = {
 };
 static const mline l_sound[] = {
     { "MUSIC VOLUME", L_VOL, VOL_MUSIC }, { "EFFECTS VOLUME", L_VOL, VOL_SFX },
-    { "CUSTOM SOUNDTRACK", L_PAGE, VP_SOUNDTRACK }, { NULL, L_OPT, OPT_RADIO_REMEMBER },
+    { "CUSTOM SOUNDTRACK", L_PAGE, VP_SOUNDTRACK }, { NULL, L_OPT, OPT_RADIO_STYLE },
+    { NULL, L_OPT, OPT_RADIO_REMEMBER },
 };
 /* the MIXTAPE radio station's music (maintainer 2026-11-26) */
 static const mline l_soundtrack[] = { { "SOURCE", L_MTSRC, 0 }, { "PLAYBACK MODE", L_MTMODE, 0 } };

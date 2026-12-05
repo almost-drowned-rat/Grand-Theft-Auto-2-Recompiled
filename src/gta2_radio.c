@@ -176,9 +176,32 @@ static void update(X86Ctx *ctx)
             start_switch(g_st_slot[pick]);
         return;
     }
-    /* the right stick round = the knob: the angle's change turns the dial (clockwise = up) */
     float x = 0, y = 0;
     wr_pad_stick_right(&x, &y);
+    if (opt_get(OPT_RADIO_STYLE) == 1) {   /* LIST: a stick (either) or Up / Down steps through the stations */
+        float lx = 0, ly = 0;
+        wr_pad_stick(&lx, &ly);
+        if (fabsf(ly) > fabsf(y))
+            y = ly;
+        uint8_t kb[256];
+        wr_keys_keyboard_dik(kb);
+        int dir = y < -0.55f || (kb[0xC8] & 0x80) ? -1 : y > 0.55f || (kb[0xD0] & 0x80) ? 1 : 0;
+        static int ldir;
+        static uint32_t lms;
+        int cur = g_lock >= 0 ? g_lock : nearest();
+        if (dir && (dir != ldir || now - lms > 260u) && cur >= 0) {
+            cur = (cur + dir + g_nst) % g_nst;
+            g_freq = g_st_f[cur];
+            lms = now;
+        }
+        ldir = dir;
+        int was_lock = g_lock;
+        find_lock();
+        if (g_lock >= 0 && g_lock != was_lock && usable())
+            start_switch(g_st_slot[g_lock]);
+        return;
+    }
+    /* the right stick round = the knob: the angle's change turns the dial (clockwise = up) */
     if (x * x + y * y > 0.5f * 0.5f) {
         float a = atan2f(x, -y);
         if (g_have_angle) {
@@ -358,6 +381,27 @@ void gta2_radio_draw(X86Ctx *ctx)
     float xy[8] = { cx + sx * r0 - nx * hw, cy + cyy * r0 - ny * hw, cx + sx * r1 - nx * hw, cy + cyy * r1 - ny * hw,
                     cx + sx * r1 + nx * hw, cy + cyy * r1 + ny * hw, cx + sx * r0 + nx * hw, cy + cyy * r0 + ny * hw };
     gbh_port_atlas_quad4(NULL, xy, 0, 0, 0, 0, 0xFFD8D8D8u);
+    if (opt_get(OPT_RADIO_STYLE) == 1) {   /* LIST: the stations above the radio, the one playing orange */
+        float rh = 17.0f * p, lw = 220.0f * p, lx = (sw - lw) * 0.5f, ly = y0 - 10.0f * p - rh * (float)g_nst;
+        gbh_port_rect(lx - 6.0f * p, ly - 6.0f * p, lw + 12.0f * p, rh * (float)g_nst + 12.0f * p, 0xD0101010u);
+        for (int i = 0; i < g_nst; i++) {
+            float ry = ly + rh * (float)i;
+            int on = i == g_lock;
+            if (on)
+                gbh_port_rect(lx - 2.0f * p, ry, lw + 4.0f * p, rh, 0xFF303030u);
+            uint32_t col = on ? 0xFF1F5AFFu : 0xFFC8C8C8u;
+            char f[16];
+            const char *nm = g_st_slot[i] == SLOT_MIX ? "MIXTAPE"
+                                                     : gta2_radio_station_name(gta2_radio_slot_station(g_st_slot[i]));
+            if (g_st_slot[i] == SLOT_MIX)
+                snprintf(f, sizeof f, "TAPE");
+            else
+                snprintf(f, sizeof f, "%.1f", (double)g_st_f[i]);
+            gta2_ui_text(1, 10.0f * p, lx + 4.0f * p, ry + 3.0f * p, f, col, 0);
+            gta2_ui_text(1, 10.0f * p, lx + 58.0f * p, ry + 3.0f * p, nm, col, 0);
+        }
+        return;
+    }
     /* the dial under the radio: the band, the stations' marks, the needle */
     float bx = x0 + 70.0f * u, bw = 226.0f * u, by = y0 + H + 6.0f * p;
     float span = top_freq() - F_LO;
