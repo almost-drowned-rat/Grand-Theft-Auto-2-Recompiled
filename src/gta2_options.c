@@ -321,7 +321,7 @@ static const optdef g_def[OPT_COUNT] = {
     /* issue #18 (parabolee): a second distance for fast driving, the view glides there with the speed - no swing */
     /* INSTANT ZOOM (maintainer 2026-12-05): its button (CUSTOM MAPPING, no default) glides to this and back */
     [OPT_RADIO_DOUBLE]   = { "DOUBLE PRESS NEXT STATION", "radio_double_click", 2, v_onoff, l_onoff, 1, apply_nothing },
-    [OPT_RADIO_STYLE]    = { "RADIO TUNING", "radio_style", 2, v_radiostyle, l_radiostyle, 0, apply_nothing },
+    [OPT_RADIO_STYLE]    = { "RADIO TUNING", "radio_style", 2, v_radiostyle, l_radiostyle, 1, apply_nothing },   /* LIST (maintainer 2026-12-05) */
     [OPT_RADIO_REMEMBER] = { "REMEMBER RADIO STATION", "radio_remember", 2, v_onoff, l_onoff, 0, apply_nothing },
     [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 5, apply_nothing },
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },
@@ -441,6 +441,21 @@ void opt_load_all(void)
         wr_settings_set("camera_pan", v_onoff[1]);
         wr_settings_set("controls_reset_20261205", "done");
         wr_log("options: controller reset once to MODERN, CAMERA PAN on (release 2026-12-05)");
+    }
+    /* v1.3.1 (maintainer 2026-12-05: the new standards for everyone, once): the controller back on its scheme's default
+     * (MODERN; Android MODERN 2) and every camera and RADIO option on its default; CUSTOM's own buttons and the
+     * profiles stay stored - switching back finds them */
+    if (!wr_settings_get("settings_reset_131", NULL)) {
+        static const int k_reset[] = { OPT_CONTROL_SCHEME, OPT_MANUAL_CAMERA, OPT_CAMERA_DISTANCE, OPT_CAMERA_DISTANCE_CAR,
+                                       OPT_CAMERA_SPEED, OPT_ZOOM_SPEED, OPT_IZOOM, OPT_IZOOM_CAR, OPT_CAMERA_PAN,
+                                       OPT_RADIO_STYLE, OPT_RADIO_REMEMBER, OPT_RADIO_DOUBLE };
+        for (size_t i = 0; i < sizeof k_reset / sizeof k_reset[0]; i++) {
+            int id = k_reset[i];
+            g_val[id] = id == OPT_CONTROL_SCHEME ? SCHEME_DEF : g_def[id].def;
+            wr_settings_set(g_def[id].key, g_def[id].values[g_val[id]]);
+        }
+        wr_settings_set("settings_reset_131", "done");
+        wr_log("options: controller, camera and RADIO reset once to the new defaults (v1.3.1)");
     }
     /* DAY / NIGHT: the DAY LENGTH of before (24 / 48 / 96), and the PRESET "1" / "2" / "3" of v1.1.0 (the same three),
      * become the presets of those lengths (index 1 / 2 / 3; 0 = the new 12 minutes); a preset sets the four lengths */
