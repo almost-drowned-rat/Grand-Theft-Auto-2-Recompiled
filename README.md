@@ -45,7 +45,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play, the HUD out of the way<br>- your own waypoint, set on the map |
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
-| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- MODERN by default (gas and brake on the triggers, look around on L3, map on Select), CLASSIC or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
+| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble<br>- MODERN by default (gas and brake on the triggers, look around on L3, map on Select), MODERN 2 (gas on A, brake on X; the Android default), CLASSIC or your own mapping<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- an illustrated controller layout<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
 | 🌙 | **Day / night and camera** | - day, sunset, night and sunrise<br>- street lamps at night, headlights from dusk<br>- a full day in 12, 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the swinging<br>- one distance on foot and one in a car, gliding between them<br>- the view pulls out smoothly as the car gets faster |
 | 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- 10 save slots and an autosave when a job starts<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
 | 🏠 | **Main menu and profiles** | - a main menu in the game's own look: PLAY, MULTIPLAYER, RECOMP OPTIONS<br>- a page per profile: areas, bonus stages, save games<br>- rename and delete a profile right in the LOAD GAME list<br>- cheats per profile<br>- an on-screen keyboard for typing with a controller<br>- multiplayer: coming soon |
@@ -201,7 +201,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 
 - **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions), a classic and a modern pad layout plus your
   own mapping. MODERN (the default): gas and brake on the triggers, aiming with the right stick, LOOK AROUND on L3 (with the
-  right stick: CAMERA PAN), OPEN MAP on Select. CUSTOM: every function on foot and
+  right stick: CAMERA PAN), OPEN MAP on Select. MODERN 2 (the Android default): MODERN on foot; in a car A gas, X brake /
+  reverse, B handbrake, R2 fires, the d-pad's up / down the radio. CUSTOM: every function on foot and
   in a car mapped apart, walking and steering too, and each function on up to two buttons (press a second button
   and it is added; press again on a function with two and it is replaced) - e.g. walk with the d-pad and the stick;
   three mapping profiles beside the stock one. Keyboard only or keyboard + mouse (KEYBOARD MODERN in a car: W gas, S brake / reverse, A / D steer,
@@ -210,7 +211,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   curve, smoothing), gas and brake on a stick or the triggers - the press sets the speed the car drives at (from each
   model's own top speed), the brake brakes as hard as you press - with their dead zone and full point, and walking
   with the stick (three presets, dead zone); all on by default. Turret aim with the right stick (fire truck, tank, ...)
-  always; in ENHANCEMENTS, PUNCH (with the weapon put away; off by default) and CAMERA PAN (L3 + right stick; on by
+  always; in ENHANCEMENTS, PUNCH (with the weapon put away, X / Square; on by default) and CAMERA PAN (L3 + right stick; on by
   default)
 - **Button combinations** in CUSTOM MAPPING: hold one button and press another (e.g. LB + A), so every function fits
   on the controller; a button used first in a combination still does its own function - on a short tap, or held
