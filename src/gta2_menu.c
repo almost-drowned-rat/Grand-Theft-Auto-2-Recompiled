@@ -2038,20 +2038,87 @@ static void draw_overview_row(X86Ctx *ctx, const mline *l, const char *v, int x0
 
 /* CONTROLLER LAYOUT: the drawn pad over the whole screen (sw x sh), the labels at its lines */
 static int text_w(X86Ctx *ctx, const char *s, uint16_t font, uint32_t scale);
+enum { HD_KEYS, HD_XBOX, HD_PS, HD_NIN };
+static int pr_ready(void);
+static void pr_draw(int cell, float cx, float cy, float d);
+static int pr_pad_cell(int kind, int c);
+static int pad_kind(int *ps_gen);
 static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi, uint32_t sc, uint32_t title_sc)
 {
+    /* the controls' buttons (-1 / -2 / -3: the left stick, the d-pad, the right stick: their names) */
+    static const int k_ctl[PV_N] = {
+        [PV_LT] = WR_PAD_LT, [PV_LB] = WR_PAD_LB, [PV_LSTICK] = -1, [PV_L3] = WR_PAD_LSTICK, [PV_DPAD] = -2,
+        [PV_SELECT] = WR_PAD_BACK, [PV_RT] = WR_PAD_RT, [PV_RB] = WR_PAD_RB, [PV_Y] = WR_PAD_NORTH,
+        [PV_B] = WR_PAD_EAST, [PV_A] = WR_PAD_SOUTH, [PV_X] = WR_PAD_WEST, [PV_RSTICK] = -3,
+        [PV_R3] = WR_PAD_RSTICK, [PV_START] = WR_PAD_START,
+    };
     float fx = (float)sw / 640.0f, fy = (float)sh / 480.0f;
-    gbh_port_image(gta2_pad_picture(), 640, 480, 0, 0, (float)sw, (float)sh);
+    int hk = pad_kind(NULL);   /* the pad plugged in; none / unknown: Xbox */
+    int kind = hk == HD_PS ? PV_PAD_PS : hk == HD_NIN ? PV_PAD_NIN : PV_PAD_XBOX;
+    int sk = hk == HD_KEYS ? HD_XBOX : hk;   /* the symbols' kind */
+    gbh_port_rect(0, 0, (float)sw, (float)sh, 0xFF141010u);
+    float asp = 1.6f;
+    void *tex = gta2_pad_picture(kind, &asp);
+    float pw = 290.0f * fx, ph = pw / asp;
+    if (ph > 210.0f * fy)
+        ph = 210.0f * fy, pw = ph * asp;
+    float px = ((float)sw - pw) / 2, py = 232.0f * fy - ph / 2;
+    if (tex)
+        gbh_port_atlas_quad(tex, px, py, pw, ph, 0, 0, 1, 1, 0xFFFFFFFFu, 0);
     put_text(ctx, "CONTROLLER LAYOUT", (int)(40 * fx), (int)(30 * fy), hi, title_sc);
     char t[64];
     snprintf(t, sizeof t, "CONTROLLER %s", opt_choice_label(OPT_CONTROL_SCHEME, opt_get(OPT_CONTROL_SCHEME)));
     put_text(ctx, t, (int)(40 * fx), (int)(62 * fy), font, sc);
-    for (int i = 0; i < PV_N; i++) {
-        const pv_item *it = &g_pv_items[i];
-        gta2_pad_function(it->id, g_pv_car, t, sizeof t);
-        int y = (int)((float)it->ly * fy);
-        int x = it->right ? (int)(PV_RX * fx) : (int)(PV_LX * fx) - text_w(ctx, t, font, sc);
-        put_text(ctx, t, x, y, font, sc);
+    float th = (float)text_w(ctx, "M", font, sc) * 1.1f;
+    int sym = pr_ready() && th >= 4;
+    /* each side's labels in the order of their points top to bottom (no crossing lines), rows round the middle */
+    for (int side = 0; side < 2; side++) {
+        int ids[PV_N], n = 0;
+        float ay[PV_N];
+        for (int i = 0; i < PV_N; i++)
+            if (gta2_pad_right(i) == side) {
+                float ax, a;
+                gta2_pad_anchor(kind, i, &ax, &a);
+                int k = n++;
+                while (k > 0 && ay[k - 1] > a) {
+                    ay[k] = ay[k - 1], ids[k] = ids[k - 1];
+                    k--;
+                }
+                ay[k] = a, ids[k] = i;
+            }
+        float step = 27.0f * fy, y0 = 232.0f * fy - step * (float)(n - 1) / 2;
+        float edge = side ? (float)sw / 2 + pw / 2 + 14.0f * fx : (float)sw / 2 - pw / 2 - 14.0f * fx;
+        for (int r = 0; r < n; r++) {
+            int id = ids[r], c = k_ctl[id];
+            float cy = y0 + step * (float)r;
+            char f[64];
+            gta2_pad_function(id, g_pv_car, f, sizeof f);
+            const char *fn = strstr(f, "  ");
+            fn = fn ? fn + 2 : f;
+            const char *nm = c == -1 ? "L-STICK" : c == -2 ? "D-PAD" : c == -3 ? "R-STICK" : NULL;
+            int cell = !nm && sym ? pr_pad_cell(sk, c) : -1;
+            if (!nm && cell < 0)
+                nm = wr_pad_control_name(c);
+            float d = th * 1.5f, gap = th * 0.5f;
+            float tw = (float)text_w(ctx, fn, font, sc), lw = nm ? (float)text_w(ctx, nm, font, sc) : d;
+            float w = lw + gap + tw, x = side ? edge + 6.0f * fx : edge - 6.0f * fx - w;
+            if (nm)
+                put_text(ctx, nm, (int)x, (int)(cy - th / 2), font, sc);
+            else
+                pr_draw(cell, x + d / 2, cy, d);
+            put_text(ctx, fn, (int)(x + lw + gap), (int)(cy - th / 2), font, sc);
+            /* the line: from the label's edge to the control, a dot there */
+            float ax, a;
+            gta2_pad_anchor(kind, id, &ax, &a);
+            ax = px + ax * pw, a = py + a * ph;
+            float lx = edge, ly = cy, dx = ax - lx, dy = a - ly, len = sqrtf(dx * dx + dy * dy);
+            if (len > 1) {
+                float hw = 0.8f * fy, nx = -dy / len * hw, ny = dx / len * hw;
+                float q[8] = { lx + nx, ly + ny, ax + nx, a + ny, ax - nx, a - ny, lx - nx, ly - ny };
+                gbh_port_atlas_quad4(NULL, q, 0, 0, 0, 0, 0xE078BEC8u);
+            }
+            gbh_port_rect(ax - 2.0f * fy, a - 2.0f * fy, 4.0f * fy, 4.0f * fy, 0xFF8CE1F0u);
+        }
     }
     const char *v = g_pv_car ? "<  IN A CAR  >" : "<  ON FOOT  >";
     put_text(ctx, v, (sw - text_w(ctx, v, hi, title_sc)) / 2, (int)(410 * fy), hi, title_sc);
@@ -2061,7 +2128,6 @@ static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi
  * In every menu, at the bottom right: line 1 CONFIRM and BACK, line 2 (pages that have them) CLEAR and DEFAULT, the
  * symbols of a column one above the other. The device used last decides the symbols: the keyboard's keys, or the
  * pad's own buttons (Xbox A B X Y, PlayStation's four shapes, Nintendo's B A Y X - by their place on the pad). */
-enum { HD_KEYS, HD_XBOX, HD_PS, HD_NIN };
 enum { HB_SOUTH, HB_EAST, HB_WEST, HB_NORTH };   /* CONFIRM, BACK, CLEAR, DEFAULT */
 /* The symbols: Kenney's "Input Prompts" (CC0, www.kenney.nl) in one atlas, src/gta2_prompts.h (tools/make_prompts.py).
  * A cell's picture fills about 3/4 of it: drawn at SYM_D times the text's height, a symbol is a little taller than
