@@ -25,6 +25,8 @@
 #include <string.h>
 
 #define W_NONE 0xFFFF
+#define W_TOGGLE 0xFFFE   /* in a car: the piece that switches between the car's weapons and the normal ones */
+#define TOGGLE_MS 350u     /* pointed this long, the toggle switches */
 #define SLOW 4u     /* the slow motion: a tick lasts four times as long */
 #define NI_MAX 32
 
@@ -33,6 +35,10 @@
 static const uint16_t k_order[] = { W_NONE, 7, 0, 10, 1, 9, 6, 2, 3, 8, 4, 5, 11, 12, 13, 14 };
 
 static int g_driving;
+static int g_view_foot;   /* in a car: the normal weapons shown (maintainer: on top the way to the normal weapon
+                           * menu, the car's weapon below) */
+static uint32_t g_sel_ms;  /* when the pointed piece last changed (the toggle's wait) */
+static int g_toggle_armed; /* the toggle may switch: the pointer has been elsewhere since the last switch */
 
 static const char *weapon_name(uint16_t w)
 {
@@ -40,8 +46,10 @@ static const char *weapon_name(uint16_t w)
     static const char *const n[15] = { "PISTOL", "MACHINE GUN", "ROCKET LAUNCHER", "ELECTROGUN", "MOLOTOV COCKTAIL",
                                        "GRENADE", "SHOTGUN", "ELECTRO BATON", "FLAMETHROWER", "SILENCED MACHINE GUN",
                                        "DUAL PISTOL" };
+    if (w == W_TOGGLE)
+        return g_view_foot ? "VEHICLE WEAPONS" : "WEAPONS";
     if (w == W_NONE)
-        return g_driving ? "NO WEAPON" : "FISTS";
+        return "FISTS";
     return w < 15 && n[w] ? n[w] : "VEHICLE WEAPON";
 }
 
@@ -90,12 +98,16 @@ static void collect(uint32_t pl)
     uint16_t was = g_sel >= 0 && g_sel < g_nitem ? g_item[g_sel] : W_NONE;
     int had = g_sel >= 0;
     g_nitem = 0;
-    if (!g_driving) {
+    int car_any = 0;
+    for (int w = 0x0F; w < 0x1C; w++)
+        car_any |= has_weapon(pl, (uint16_t)w);
+    if (g_driving && car_any)
+        g_item[g_nitem++] = W_TOGGLE;   /* on top */
+    if (!g_driving || !car_any || g_view_foot) {
         for (int i = 0; i < (int)(sizeof k_order / sizeof k_order[0]); i++)
             if (has_weapon(pl, k_order[i]))
                 g_item[g_nitem++] = k_order[i];
     } else {
-        g_item[g_nitem++] = W_NONE;
         for (int w = 0x0F; w < 0x1C; w++)
             if (has_weapon(pl, (uint16_t)w))
                 g_item[g_nitem++] = (uint16_t)w;
@@ -155,9 +167,12 @@ static void update(void)
         g_open = 1;
         g_switching = 0;
         g_driving = gta2_player_driving();
+        g_view_foot = g_driving && (cur_weapon(pl) < 0x0F || cur_weapon(pl) == W_NONE);
         g_sel = -1;
         collect(pl);
         g_sel = item_of(cur_weapon(pl));
+        g_sel_ms = wr_time_ms();
+        g_toggle_armed = 1;
         gta2_wheel_step_keys(&g_step_next, &g_step_prev);
         return;
     }
@@ -165,12 +180,13 @@ static void update(void)
         return;
     if (!held) {
         g_open = 0;
-        if (pl && g_sel >= 0 && g_sel < g_nitem && g_item[g_sel] != cur_weapon(pl))
+        if (pl && g_sel >= 0 && g_sel < g_nitem && g_item[g_sel] != W_TOGGLE && g_item[g_sel] != cur_weapon(pl))
             start_switch(pl, g_item[g_sel]);
         return;
     }
     if (gta2_player_driving() != g_driving) {
         g_driving = !g_driving;
+        g_view_foot = 0;
         g_sel = -1;
         collect(pl);
         g_sel = item_of(cur_weapon(pl));
@@ -198,6 +214,23 @@ static void update(void)
     }
     g_step_next = nx;
     g_step_prev = pv;
+    /* the toggle: pointed for a moment, the other weapons; again only once the pointer has left it */
+    static int last_sel = -2;
+    if (g_sel != last_sel) {
+        last_sel = g_sel;
+        g_sel_ms = wr_time_ms();
+        if (g_sel < 0 || g_sel >= g_nitem || g_item[g_sel] != W_TOGGLE)
+            g_toggle_armed = 1;
+    }
+    if (g_toggle_armed && g_sel >= 0 && g_sel < g_nitem && g_item[g_sel] == W_TOGGLE &&
+        wr_time_ms() - g_sel_ms >= TOGGLE_MS) {
+        g_view_foot = !g_view_foot;
+        g_toggle_armed = 0;
+        g_sel = -1;
+        collect(pl);
+        g_sel = 0;   /* still on the (new) toggle, which waits for the pointer to leave */
+        last_sel = 0;
+    }
 }
 
 /* the input step (dik hook, before every game tick): while open the game sees neither weapon key nor attack;
@@ -340,9 +373,13 @@ void gta2_wheel_draw(X86Ctx *ctx)
     for (int i = 0; i < g_nitem; i++) {
         float a = TAU * (float)i / (float)g_nitem, x = cx + sinf(a) * rm, y = cy - cosf(a) * rm;
         uint16_t w = g_item[i];
+        if (w == W_TOGGLE) {   /* the way to the other weapons: its word in the piece */
+            const char *t = g_view_foot ? "VEHICLE" : "WEAPONS";
+            gta2_menu_put_text(ctx, t, (int)(x - (float)gta2_menu_text_w(ctx, t, 0, 0x2400u) / 2), (int)(y - 6 * p),
+                               0, 0x2400u);
+            continue;
+        }
         if (w == W_NONE) {
-            if (g_driving)
-                continue;   /* in a car: an empty piece, its name in the middle when pointed */
             float fw = FIST_W * 1.5f * p * k / 0.55f, fh = FIST_H * 1.5f * p * k / 0.55f;
             const uint32_t *px = fist_rgba();
             float cw = fw / FIST_W, ch = fh / FIST_H, x0 = x - fw / 2, y0 = y - fh / 2;
