@@ -120,13 +120,15 @@ static int usable(void)
     return gta2_player_ped() && !gta2_pause_open() && !gta2_pause_map_open();
 }
 
-/* the game's NEXT order: none, then the slots upward; the shorter way round decides NEXT or PREVIOUS */
+/* the game's NEXT order (sub_004A5460): none, then the slots upward - on foot 0..14, in a car ALL of 0..27 (the
+ * on-foot ones too: going forward from none in a car passed the pistol first, maintainer 2026-12-05); the shorter
+ * way round decides NEXT or PREVIOUS (a car weapon: back from none) */
 static void start_switch(uint32_t pl, uint16_t want)
 {
     uint16_t order[0x1D];
     int n = 0, from = -1, to = -1;
     order[n++] = W_NONE;
-    for (int w = g_driving ? 0x0F : 0; w < (g_driving ? 0x1C : 0x0F); w++)
+    for (int w = 0; w < (g_driving ? 0x1C : 0x0F); w++)
         if (has_weapon(pl, (uint16_t)w))
             order[n++] = (uint16_t)w;
     for (int i = 0; i < n; i++) {
