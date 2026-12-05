@@ -81,6 +81,10 @@ round trip (host relay: guest -> host -> guest).
   ped's x / y / z, ped = player+0x2C4, +0x1AC..+0x1B4), so a drifted world is caught even when the RNG agrees; the
   mismatch at 0x004622CF goes to gta2_mp_desync instead of the fatal error: "OUT OF SYNC" for 4 s, then the match
   ends (FN_END_GAME, the normal results screen). Test: GTA2_MP_DESYNC_TEST=<tick> on one machine.
+
+**Teaser (release 2026-12-05):** MULTIPLAYER shows only its first page under an UNDER CONSTRUCTION tape; BACK is the
+only key, no network search (`teaser()` in src/gta2_mpui.c). Every MP test needs **GTA2_MP_FULL=1**; the build
+define GTA2_MP_TEASER 0 ends the teaser once multiplayer is released.
 - A missing input: every 1000 ms the last two inputs are sent again to the missing player; after 6 rounds (25 on
   the first tick, [0x662784]) the player is dropped (wire 6, sub_00461DD0) and the game goes on. The host or
   ourselves dropped = the game ends.
