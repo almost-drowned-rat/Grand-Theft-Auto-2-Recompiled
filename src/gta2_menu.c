@@ -229,6 +229,7 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
  * in a car (issues #17, #18; the camera buttons step the one of the moment), CAMERA PAN (PR #7: SPECIAL 2 + right stick) */
 static const mline l_camera[] = { { NULL, L_OPT, OPT_MANUAL_CAMERA }, { NULL, L_OPT, OPT_CAMERA_DISTANCE },
                                   { NULL, L_OPT, OPT_CAMERA_DISTANCE_CAR }, { NULL, L_OPT, OPT_CAMERA_SPEED },
+                                  { NULL, L_OPT, OPT_IZOOM }, { NULL, L_OPT, OPT_IZOOM_CAR },
                                   { NULL, L_OPT, OPT_CAMERA_PAN } };
 /* ENHANCEMENTS > GORE (maintainer 2026-12-03): the bodies, the pools, the tracks - each on its own */
 /* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */

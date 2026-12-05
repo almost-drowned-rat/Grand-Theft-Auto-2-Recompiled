@@ -92,6 +92,7 @@ enum {
     OPT_PAUSE_BACK,        /* DARK / CLEAR / BORDER: the pause menu's background (maintainer 2026-12-03) */
     OPT_CAMERA_SPEED,      /* OFF / 0.8X .. 2.0X: in a car the view glides out to this at top speed (issue #18) */
     OPT_AUTOSAVE,          /* OFF / ON: with SAVE ANYWHERE, an autosave when a job starts (LOAD GAME > AUTOSAVE) */
+    OPT_IZOOM, OPT_IZOOM_CAR, /* INSTANT ZOOM's factor on foot / in a car, 0.6X .. 2.0X (maintainer 2026-12-05) */
     OPT_COUNT
 };
 

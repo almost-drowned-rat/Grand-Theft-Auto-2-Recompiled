@@ -17,6 +17,7 @@
  */
 #include "gta2_gameplay.h"
 #include "gta2_options.h"
+#include "gta2_input.h"
 #include "gta2_state.h"
 #include "wr.h"
 #include <SDL3/SDL_timer.h>
@@ -431,9 +432,16 @@ void gta2_camera_distance_apply(void)
     /* on foot and in a car each their own (issues #17, #18): getting in or out glides to the other one */
     int manual = opt_get(OPT_MANUAL_CAMERA);
     int c = manual ? opt_get(gta2_player_driving() ? OPT_CAMERA_DISTANCE_CAR : OPT_CAMERA_DISTANCE) : CAM_DIST_1X;
+    int iz = gta2_izoom_on();   /* INSTANT ZOOM: its factor instead (and no speed glide) */
+    if (iz)
+        c = opt_get(gta2_player_driving() ? OPT_IZOOM_CAR : OPT_IZOOM);
     if (c < 0 || c >= N_F)
         c = CAM_DIST_1X;
     uint32_t f = f_q14[c];
+    if (iz)
+        manual = 0, c += 100;   /* c only tells "changed" for the log below */
+    else
+        manual = opt_get(OPT_MANUAL_CAMERA);
     /* DISTANCE AT SPEED: between the car's distance and this one by the speed (also out of the car, gliding back) */
     int sp = manual ? opt_get(OPT_CAMERA_SPEED) : 0;
     float share = speed_share();
@@ -458,6 +466,8 @@ void gta2_camera_distance_apply(void)
     if (c == applied)
         return;   /* a speed glide: no log line per frame */
     applied = c;
+    if (c >= 100)
+        c -= 100;
     wr_log("camera distance: %s (zoom 0x%X -> 0x%X, chase 0x%X/0x%X -> 0x%X/0x%X)",
            opt_choice_label(OPT_CAMERA_DISTANCE, c), orig_walk, wr_rd32(ZOOM_WALK), orig_accel, orig_top,
            wr_rd32(CHASE_ACCEL), wr_rd32(CHASE_TOP));

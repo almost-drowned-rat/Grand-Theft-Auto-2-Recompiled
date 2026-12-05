@@ -35,7 +35,9 @@ enum { ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_ATTACK, ACT_ENTER, ACT_JUMP, A
        /* OPEN MAP (maintainer 2026-12-03): the pause menu's MAP page at once; read by the port (gta2_map_key_pressed) */
        ACT_MAP,
        /* WEAPON WHEEL (maintainer 2026-12-05): held, the wheel (gta2_wheel.c); read by the port (gta2_wheel_button / gta2_wheel_key_held) */
-       ACT_WHEEL };
+       ACT_WHEEL,
+       /* INSTANT ZOOM (maintainer 2026-12-05): a press glides to its factor and back; read by the port */
+       ACT_IZOOM };
 
 static const uint8_t k_default_dik[ACT_N] = { 0xC8, 0xD0, 0xCB, 0xCD, 0x1D, 0x1C, 0x39, 0x2C, 0x2D, 0x0F, 0x38, 0x36 };
 
@@ -145,6 +147,7 @@ enum { MF_SPRINT, MF_ATTACK, MF_JUMP, MF_ENTER, MF_PREV, MF_NEXT, MF_SP1, MF_SP2
        MC_CAMERA, MF_WALK_UP, MF_WALK_DOWN, MF_WALK_LEFT, MF_WALK_RIGHT, MC_STEER_LEFT, MC_STEER_RIGHT,
        MK_MAP,   /* OPEN MAP (maintainer 2026-12-03), on no button at first; appended */
        MF_WHEEL, MC_WHEEL,   /* WEAPON WHEEL on foot / in a car (maintainer 2026-12-05), on no button at first; appended */
+       MF_IZOOM, MC_IZOOM,   /* INSTANT ZOOM on foot / in a car (maintainer 2026-12-05), no default button; appended */
        MS_N };
 #define MS_N_OLD 25   /* MS_N before 2026-12-03: KEYBOARD's own slots (KM_*) were stored after it */
 /* a binding of "the right stick, any direction" (MODERN's car ATTACK, issue #12 / PR #7): beside WR_PAD_N, below
@@ -195,6 +198,8 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
      * wheel (gta2_wheel.c) - any button both are on works so */
     [MF_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_FOOT, ACT_WHEEL },
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
+    [MF_IZOOM] = { "INSTANT ZOOM", -1, CTX_FOOT, ACT_IZOOM },
+    [MC_IZOOM] = { "INSTANT ZOOM", -1, CTX_CAR, ACT_IZOOM },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -614,19 +619,19 @@ typedef struct { const char *head; int bind; } bind_row;
 #define B(i) { NULL, i }
 static const bind_row k_rows_modern[] = {
     H("ON FOOT"), B(MF_WALK_UP), B(MF_WALK_DOWN), B(MF_WALK_LEFT), B(MF_WALK_RIGHT),
-    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
+    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL), B(MF_IZOOM),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_IZOOM), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
     H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
     H("GAME"), B(MK_MAP),
 };
 static const bind_row k_rows_kmodern[] = {   /* KEYBOARD CUSTOM (kslot) */
     H("ON FOOT"), B(KM_UP), B(KM_DOWN), B(KM_LEFT), B(KM_RIGHT),
-    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
+    B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL), B(MF_IZOOM),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_IZOOM), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
     H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), H(""),
     H("GAME"), B(KM_MENU), B(MK_MAP),
 };
@@ -1159,7 +1164,7 @@ static uint8_t map(int control)
 /* the game's key for action a (0 = none: the camera and SPRINT read their buttons themselves) */
 static uint8_t act_dik(int a)
 {
-    if (a < 0 || is_cam_act(a) || a == ACT_WHEEL)
+    if (a < 0 || is_cam_act(a) || a == ACT_WHEEL || a == ACT_IZOOM)
         return 0;
     if (a == ACT_ESCAPE)
         return 0x01;
@@ -1204,8 +1209,31 @@ static int cam_pad_button(int act)
 /* The camera buttons (maintainer 2026-11-27): CAMERA and ZOOM OUT one CAMERA DISTANCE step out, ZOOM IN one
  * in, each going round at the end, so one button alone reaches every step. Nothing is on them by default
  * except MODERN's LT (CAMERA). Once per frame from the HUD. */
+/* INSTANT ZOOM (maintainer 2026-12-05): its button of this situation (CUSTOM MAPPING / KEYBOARD CUSTOM, no
+ * default) switches the camera to INSTANT ZOOM's factor and back; the game's own glide takes it there */
+static int g_izoom;
+int gta2_izoom_on(void) { return g_izoom; }
+static void izoom_key(void)
+{
+    static int was = 1;
+    if (gta2_pause_open()) {
+        was = 1;
+        return;
+    }
+    uint8_t kb[256];
+    wr_keys_keyboard_dik(kb);
+    int s = gta2_player_driving() ? MC_IZOOM : MF_IZOOM;
+    int down = (SCHEME_SLOTS() && slot_down(s)) || (kb_custom() && kdown(kb, s));
+    if (down && !was) {
+        g_izoom = !g_izoom;
+        wr_log("instant zoom: %s", g_izoom ? "on" : "off");
+    }
+    was = down;
+}
+
 void gta2_camera_keys(void)
 {
+    izoom_key();
     static int was[3];
     if (gta2_pause_open() || !opt_get(OPT_MANUAL_CAMERA)) {   /* MANUAL CAMERA off: the buttons do nothing */
         was[0] = was[1] = was[2] = 1;   /* a press held over the menu does not count when it closes */
