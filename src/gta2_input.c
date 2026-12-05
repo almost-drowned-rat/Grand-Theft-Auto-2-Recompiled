@@ -38,7 +38,9 @@ enum { ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_ATTACK, ACT_ENTER, ACT_JUMP, A
        /* WEAPON WHEEL (maintainer 2026-12-05): held, the wheel (gta2_wheel.c); read by the port (gta2_wheel_button / gta2_wheel_key_held) */
        ACT_WHEEL,
        /* INSTANT ZOOM (maintainer 2026-12-05): a press glides to its factor and back; read by the port */
-       ACT_IZOOM };
+       ACT_IZOOM,
+       /* RADIO WHEEL (maintainer 2026-12-05): held in a car, the car radio (gta2_radio.c); read by the port */
+       ACT_RWHEEL };
 
 static const uint8_t k_default_dik[ACT_N] = { 0xC8, 0xD0, 0xCB, 0xCD, 0x1D, 0x1C, 0x39, 0x2C, 0x2D, 0x0F, 0x38, 0x36 };
 
@@ -149,6 +151,7 @@ enum { MF_SPRINT, MF_ATTACK, MF_JUMP, MF_ENTER, MF_PREV, MF_NEXT, MF_SP1, MF_SP2
        MK_MAP,   /* OPEN MAP (maintainer 2026-12-03), on no button at first; appended */
        MF_WHEEL, MC_WHEEL,   /* WEAPON WHEEL on foot / in a car (maintainer 2026-12-05), on no button at first; appended */
        MF_IZOOM, MC_IZOOM,   /* INSTANT ZOOM on foot / in a car (maintainer 2026-12-05), no default button; appended */
+       MC_RWHEEL,            /* RADIO WHEEL in a car (maintainer 2026-12-05): RADIO NEXT's button (tap next, hold the radio) */
        MS_N };
 #define MS_N_OLD 25   /* MS_N before 2026-12-03: KEYBOARD's own slots (KM_*) were stored after it */
 /* a binding of "the right stick, any direction" (MODERN's car ATTACK, issue #12 / PR #7): beside WR_PAD_N, below
@@ -201,6 +204,7 @@ static const struct { const char *label; int ctl, ctx, act; } k_mslot[MS_N] = {
     [MC_WHEEL] = { "WEAPON WHEEL", WR_PAD_LB, CTX_CAR, ACT_WHEEL },
     [MF_IZOOM] = { "ZOOM TO FACTOR ON FOOT", WR_PAD_LT, CTX_FOOT, ACT_IZOOM },
     [MC_IZOOM] = { "ZOOM TO FACTOR IN A CAR", WR_PAD_WEST, CTX_CAR, ACT_IZOOM },   /* MODERN: L2 brakes in a car */
+    [MC_RWHEEL] = { "RADIO WHEEL", WR_PAD_DPAD_RIGHT, CTX_CAR, ACT_RWHEEL },
 };
 /* the second binding of each function (maintainer 2026-12-03: "double bindings must be possible" - the stick and the
  * d-pad both walk, as before); -1 none */
@@ -235,6 +239,7 @@ static int modern2_ctl(int col, int i)
     case MK_ZIN: return -1;
     case MK_ZOUT: return -1;
     case MC_RADIO_NEXT: return col ? -1 : WR_PAD_LSTICK;
+    case MC_RWHEEL: return col ? -1 : WR_PAD_LSTICK;
     case MC_RADIO_PREV: return -1;
     case MC_CAMERA: return -1;
     case MC_IZOOM: return col ? -1 : WR_PAD_LT;
@@ -522,7 +527,7 @@ static const uint8_t k_kslot_default[KS_N] = {
     [MK_CAMERA] = 0x2C /* Z */, [MK_ZIN] = 0, [MK_ZOUT] = 0, [MF_PUNCH] = 0x2D /* X */,
     [KM_UP] = 0x11 /* W */, [KM_DOWN] = 0x1F /* S */, [KM_LEFT] = 0x1E /* A */, [KM_RIGHT] = 0x20 /* D */,
     [KM_RADIO_NEXT] = 0xCD /* Right */, [KM_RADIO_PREV] = 0xCB /* Left */, [KM_MENU] = 0 /* none: Esc is the pause (Return was too, until 2026-12-05) */,
-    [MF_WHEEL] = 0x14 /* T */, [MC_WHEEL] = 0x14 /* T */,
+    [MF_WHEEL] = 0x14 /* T */, [MC_WHEEL] = 0x14 /* T */, [MC_RWHEEL] = 0xCD /* Right */,
     [MC_CAMERA] = 0x2C /* Z */, [MC_STEER_LEFT] = 0x1E /* A */, [MC_STEER_RIGHT] = 0x20 /* D */,
     /* MF_WALK_*: the keyboard walks with KM_UP .. KM_RIGHT */
 };
@@ -629,7 +634,7 @@ static const bind_row k_rows_modern[] = {
     B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(MC_RADIO_NEXT), B(MC_RADIO_PREV), B(MC_RWHEEL), H(""),
     H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), B(MF_IZOOM), B(MC_IZOOM), H(""),
     H("GAME"), B(MK_MAP),
 };
@@ -638,7 +643,7 @@ static const bind_row k_rows_kmodern[] = {   /* KEYBOARD CUSTOM (kslot) */
     B(MF_SPRINT), B(MF_ATTACK), B(MF_JUMP), B(MF_ENTER), B(MF_PREV), B(MF_NEXT), B(MF_WHEEL),
     B(MF_SP1), B(MF_SP2), B(MF_SP3), B(MF_PUNCH), H(""),
     H("IN A CAR"), B(MC_GAS), B(MC_BRAKE), B(MC_STEER_LEFT), B(MC_STEER_RIGHT), B(MC_HB), B(MC_ATTACK), B(MC_EXIT),
-    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), H(""),
+    B(MC_PREV), B(MC_NEXT), B(MC_WHEEL), B(MC_SP1), B(MC_SP2), B(MC_SP3), B(KM_RADIO_NEXT), B(KM_RADIO_PREV), B(MC_RWHEEL), H(""),
     H("CAMERA"), B(MK_CAMERA), B(MC_CAMERA), B(MK_ZIN), B(MK_ZOUT), B(MF_IZOOM), B(MC_IZOOM), H(""),
     H("GAME"), B(KM_MENU), B(MK_MAP),
 };
@@ -1171,7 +1176,7 @@ static uint8_t map(int control)
 /* the game's key for action a (0 = none: the camera and SPRINT read their buttons themselves) */
 static uint8_t act_dik(int a)
 {
-    if (a < 0 || is_cam_act(a) || a == ACT_WHEEL || a == ACT_IZOOM)
+    if (a < 0 || is_cam_act(a) || a == ACT_WHEEL || a == ACT_IZOOM || a == ACT_RWHEEL)
         return 0;
     if (a == ACT_ESCAPE)
         return 0x01;
@@ -1643,14 +1648,23 @@ void gta2_wheel_step_keys(int *next, int *prev)
 /* the right stick for the game's own uses (aim, fire, CAMERA PAN, turret): still while the wheel takes it */
 /* RADIO (gta2_radio.c): RADIO NEXT's button of the car held (controller: MODERN / MODERN 2 / CUSTOM), or its key
  * (KEYBOARD CUSTOM's, F2 else) */
-int gta2_radio_button(void)
+int gta2_radio_button(int *shared)
 {
-    if (SCHEME_SLOTS() && slot_down(MC_RADIO_NEXT))
+    *shared = 1;
+    if (SCHEME_SLOTS() && slot_down(MC_RWHEEL)) {   /* RADIO WHEEL's own row (CUSTOM MAPPING, 2026-12-05) */
+        int b1 = mb(MC_RWHEEL), b2 = mb2(MC_RWHEEL), n1 = mb(MC_RADIO_NEXT), n2 = mb2(MC_RADIO_NEXT);
+        *shared = (b1 >= 0 && (b1 == n1 || b1 == n2)) || (b2 >= 0 && (b2 == n1 || b2 == n2));
         return 1;
+    }
     uint8_t kb[256];
     wr_keys_keyboard_dik(kb);
-    if (kb_custom())
-        return kdown(kb, KM_RADIO_NEXT);
+    if (kb_custom()) {
+        kbind_load();
+        uint8_t w1 = g_kbind[0][MC_RWHEEL], w2 = g_kbind[1][MC_RWHEEL];
+        uint8_t n1 = g_kbind[0][KM_RADIO_NEXT], n2 = g_kbind[1][KM_RADIO_NEXT];
+        *shared = (w1 && (w1 == n1 || w1 == n2)) || (w2 && (w2 == n1 || w2 == n2));
+        return kdown(kb, MC_RWHEEL);
+    }
     return (kb[0x3C] & 0x80) != 0;
 }
 
@@ -1746,6 +1760,7 @@ static const ov_row k_ov[] = {
     { "LOOK AROUND", "LT", "L3", ACT_SPECIAL2, "G", MC_SP2 + 1 },
     { "SPECIAL 3 (UNUSED)", "R3", "-", ACT_STATUS, "C", MC_SP3 + 1 },
     { "RADIO", "R-STICK L R", "D-PAD L R", -6, "ARROWS L R" },
+    { "RADIO WHEEL", "-", "D-PAD R", ACT_RWHEEL, "RIGHT", MC_RWHEEL + 1 },
     /* the camera buttons; their values come from the bindings (gta2_overview_value) */
     { "CAMERA", NULL, NULL, -1, NULL },
     { "CAMERA ON FOOT", "-", "-", ACT_CAMERA, "-", MK_CAMERA + 1 },

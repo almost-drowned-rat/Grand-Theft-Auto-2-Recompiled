@@ -144,17 +144,20 @@ static int nearest(void)
 
 static void update(X86Ctx *ctx)
 {
-    int btn = gta2_radio_button();
-    static int was;
+    int shared = 1, btn = gta2_radio_button(&shared);
+    static int was, was_shared;
     static uint32_t since;
     uint32_t now = wr_time_ms();
     if (btn && !was)
         since = now;
-    if (!btn && was && !g_open && now - since < HOLD_MS && usable())
-        g_tap = 1;
+    if (!btn && was && was_shared && !g_open && now - since < HOLD_MS && usable())
+        g_tap = 1;   /* RADIO WHEEL on RADIO NEXT's button: a tap is the next station */
     was = btn;
-    g_btn_down = btn;
-    int held = btn && (g_open || now - since >= HOLD_MS) && usable() && !gta2_wheel_open();
+    if (btn)
+        was_shared = shared;
+    g_btn_down = btn && shared;   /* only then RADIO NEXT is held back */
+    /* its own button: up at once; shared with RADIO NEXT: after HOLD_MS */
+    int held = btn && (g_open || !shared || now - since >= HOLD_MS) && usable() && !gta2_wheel_open();
     if (held && !g_open) {
         collect(ctx);
         if (g_nst <= 0)
