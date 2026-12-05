@@ -305,8 +305,14 @@ void gta2_radio_cycle(X86Ctx *ctx, void (*gen)(X86Ctx *, uint8_t *), uint8_t *ba
 }
 
 /* before the volume / static step (sub_004B1E40): no static while MIXTAPE plays */
+int gta2_radio_static(void);   /* gta2_radio.c */
 void gta2_radio_before_volume(void)
 {
+    if (gta2_radio_static()) {   /* the RADIO between stations: the game's static, nothing else */
+        if (wr_rd8(MGR + 0x5506) < 3)
+            wr_wr8(MGR + 0x5506, 3);
+        return;
+    }
     if (g_audible) {
         wr_wr8(MGR + 0x5506, 0);
         wr_wr8(MGR + 0x54F6, 0x7F);
@@ -332,7 +338,7 @@ void gta2_radio_after_tick(void)
         return;
     }
     hold(0);
-    int listen = tuned && !paused;
+    int listen = tuned && !paused && !gta2_radio_static();
     {   /* the game station now (1..11), 0 = none / MIXTAPE: for its info label */
         uint8_t slot = wr_rd8(m + 0x54F7);
         g_station = !g_mix_on && in == 1 && slot < 5 ? wr_rd32(m + 0x5468 + slot * 0x1Cu + 0x0C) : 0;

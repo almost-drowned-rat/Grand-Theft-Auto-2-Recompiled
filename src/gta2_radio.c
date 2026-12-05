@@ -40,7 +40,7 @@ float gta2_ui_text_w(int bold, float size, const char *s);
 #define F_HI 108.0f
 #define F_TAPE 108.8f      /* past the band: the tape */
 #define LOCK 0.3f          /* MHz either side of a station: locked */
-#define MHZ_TURN 6.0f      /* one turn of the stick */
+#define MHZ_TURN 12.0f     /* one turn of the stick (maintainer: shorter turns; was 6) */
 #define TAU 6.2831853f
 #define SLOT_MIX 5
 
@@ -60,6 +60,9 @@ static int g_remember;   /* the station heard last: its number, 100 = MIXTAPE, 0
 static int net_game(void) { return wr_rd32(0x00673E2Cu) != 0; }
 int gta2_radio_open(void) { return g_open; }
 int gta2_radio_slow(void) { return g_open && !net_game(); }
+/* the game's own radio static wanted (maintainer: live while turning): between stations, and while the change to the
+ * station locked runs */
+int gta2_radio_static(void) { return g_open && (g_lock < 0 || g_switching); }
 
 static int usable(void)
 {
@@ -213,7 +216,11 @@ static void update(X86Ctx *ctx)
         g_freq = F_LO;
     if (g_freq > top_freq())
         g_freq = top_freq();
+    int was_lock = g_lock;
     find_lock();
+    /* locked on a station: it plays at once (maintainer: "direkt der Radiosender gewählt, nicht erst beim Loslassen") */
+    if (g_lock >= 0 && g_lock != was_lock && usable())
+        start_switch(g_st_slot[g_lock]);
 }
 
 void gta2_radio_tick(X86Ctx *ctx)
@@ -236,6 +243,7 @@ void gta2_radio_tick(X86Ctx *ctx)
             g_switching = 0;
         } else if (now == g_target) {
             g_switching = 0;
+            wr_wr8(MGR + 0x5506, 0);   /* no static after the change: the station at once */
             wr_log("radio: tuned after %d step(s)", g_tries);
         } else if (!wr_rd8(MGR + 0x5504)) {
             if (++g_tries > 8) {
