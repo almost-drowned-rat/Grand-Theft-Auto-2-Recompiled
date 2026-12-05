@@ -146,9 +146,28 @@ Tests (environment): `GTA2_MP_AUTO=host|join:<addr>` opens the lobby by itself, 
 host start at n players, `GTA2_MP_NAME`, `GTA2_MP_SESSION` (a session file of its own, two games on one machine),
 `GTA2_MP_INPUT` (the input script for the network game). Script: `D:\MyFiles\projects\gta2\pcw_mp_test.ps1`.
 
-### 9.2 Open points (2026-12-05)
-- Fewer players than the map's PlayerCount (the game's own dialog always filled the map?) - test with a 6P map.
+### 9.2 Tested (2026-12-05, Windows, two games on one machine over 127.0.0.1)
+- Lobby -> START -> both start again -> the game's own host / join -> Frag on Industrial-2P: 90 s of lockstep at
+  25 ticks/s (25 input messages a second each way), both players walking, no sync error.
+- Industrial-6P with 2 players (4 free places): starts and runs.
+- A guest that dies hard (no goodbye) at 40 s: the host stands still ~6.8 s (the game's own wait, 6 rounds of 1 s),
+  drops the player (its score leaves the HUD) and plays on.
+- Found on the way: the game pauses without the window focus, and in lockstep that stops everyone (now: a network
+  game and an open lobby keep running); the guest's busy wait for input (~750000 Receive calls a second, now ~2000);
+  `wr_net` sent big bursts faster than the receiver's window (Linux test; now a send window of 256).
+- `wr_net` test (15 % loss, 40 ms lag, 4 nodes): passes on Windows and Linux (WSL Ubuntu, gcc 13).
+
+### 9.3 Open points (2026-12-05)
+- Two machines over a real network (the Windows firewall asks once per exe; nothing tested beyond 127.0.0.1).
+- Internet without UPnP / NAT-PMP: the join code carries the STUN address, but nothing punches the host's NAT for
+  a guest yet (no server: works only with an open / full-cone NAT, or a port opened by hand). A fallback without a
+  server of our own is still to be decided.
+- The network game runs at the game's 25 ticks/s, drawn at 25 (the port's 60 fps mode is off in a network game:
+  `gta2_framerate.c`); smooth drawing between ticks would be render-only and could come later.
+- A dropped player stops the others ~6-7 s (the original's wait); shorter needs care (lag spikes on the internet).
+- Bots for free places: not in the game's network code (free places stay empty).
 - The end of a match (time / score limit): what the game does next, and the restart into the menu.
+- Linux and Android builds of the whole port with the network code (only `wr_net` tested on Linux).
 - Sync check (do_sync_check) with the port's extras on: equal on every machine or off in a network game.
 - Android: text input for name / code, app in the background while hosting.
 - 12 players (M9.4, the 6-player sites in section 6).
