@@ -35,6 +35,8 @@ int  gta2_mp_line_change(int id, int d);      /* 1 = changed */
 int  gta2_mp_line_enter(int id);             /* 1 = done something (sound select), 0 = refused */
 void gta2_mp_back(void);                      /* B / Esc: leave the lobby */
 int  gta2_mp_editing(void);                   /* a name / code is being typed */
+int  gta2_mp_edit_kind(void);                 /* 1 the name, 2 the letter code, 0 none */
+void gta2_mp_edit_inject(char c);             /* a key of the on-screen keyboard ('' deletes) */
 void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down, int enter, int esc);
 
 /* for the MULTIPLAYER screens (gta2_mpui.c) */

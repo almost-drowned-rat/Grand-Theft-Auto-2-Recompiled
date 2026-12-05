@@ -854,6 +854,9 @@ void gta2_mp_back(void)
 }
 
 int gta2_mp_editing(void) { return g_edit != 0; }
+int gta2_mp_edit_kind(void) { return g_edit; }
+static char g_edit_inject;   /* a key of the on-screen keyboard (gta2_osk.c), typed at the next step */
+void gta2_mp_edit_inject(char c) { g_edit_inject = c; }
 
 /* ---- for the MULTIPLAYER screens (gta2_mpui.c) --------------------------------------------------------------- */
 
@@ -1051,6 +1054,11 @@ void gta2_mp_edit_step(const uint8_t *dik, int left, int right, int up, int down
         add = 0;
     }
     memcpy(prev, dik, 256);
+    if (g_edit_inject) {   /* the on-screen keyboard's key */
+        if (!add)
+            add = g_edit_inject;
+        g_edit_inject = 0;
+    }
     /* only what makes a code or an address (maintainer 2026-12-05): a code is 12 letters / digits (the dashes come by
      * themselves), an address digits and dots (four groups of up to 3) and one ':' with up to 5 digits after the
      * fourth group. '.' / ':' only start an address while nothing but digits was typed. */

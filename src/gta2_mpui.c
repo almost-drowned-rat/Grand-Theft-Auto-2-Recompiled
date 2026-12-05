@@ -11,6 +11,8 @@
 #include "wr.h"
 #include "render/gta2_render.h"
 #include "gta2_mp.h"
+#include "gta2_osk.h"
+#include "gta2_menu.h"
 #include "gta2_radar_map.h"
 
 #include <SDL3/SDL.h>
@@ -449,6 +451,19 @@ static void symbol(int k, float x, float y, float s)
     gbh_port_atlas_quad(g_sym_atlas, x, y, s, s, u0, v0, u0 + 0.125f, v0 + 0.25f, 0xFFFFFFFFu, 0);
 }
 
+/* the eight symbols as two fours with a dash between (maintainer 2026-12-05, as the letter code's fours) */
+static float sym_x(float x0, int k, float step, float dash_w)
+{
+    return x0 + (float)k * step + (k >= WR_NET_SYM_PLACES / 2 ? dash_w : 0);
+}
+
+static void sym_dash(float x0, float step, float dash_w, float y, float h)
+{
+    float gap_l = x0 + (float)(WR_NET_SYM_PLACES / 2) * step;   /* the space after the fourth cell's step */
+    float w = dash_w * 0.6f;
+    gbh_port_rect(gap_l + (dash_w - w) / 2 - 1.5f, y + h / 2 - 1.5f, w, 3, C_GREY);
+}
+
 /* ---- the pages ----------------------------------------------------------------------------------------------- */
 
 enum { PG_MAIN, PG_HOST, PG_SYMS, PG_CODE, PG_WAIT };
@@ -874,7 +889,8 @@ static void draw_main(void)
                                          "Works in your home network and over the internet.", NULL };
         para(rx, ry + 22, t);
         for (int k = 0; k < WR_NET_SYM_PLACES; k++)
-            symbol((k * 5 + 3) % WR_NET_SYM_COUNT, rx + k * 42, ry + 80, 36);
+            symbol((k * 5 + 3) % WR_NET_SYM_COUNT, sym_x(rx, k, 34, 16), ry + 80, 30);
+        sym_dash(rx, 34, 16, ry + 80, 30);
         return;
     }
     if (c && c->kind == R_JOINCODE) {
@@ -953,14 +969,15 @@ static void draw_syms(void)
     frame("Join with symbols", "2_Bonus1");
     panel(24, 60, 592, PANEL_H);
     text(T_HEAD, 40, 72, "THE HOST'S EIGHT SYMBOLS", C_GOLD, 0);
-    float sx = 40, sy = 92, ss = 56, gap = 72;
+    float sx = 40, sy = 96, ss = 44, gap = 54, dw = 26;   /* two fours with a dash (maintainer 2026-12-05) */
+    sym_dash(sx, gap, dw, sy, ss + 4);
     for (int k = 0; k < WR_NET_SYM_PLACES; k++) {
-        float x = sx + k * gap;
+        float x = sym_x(sx, k, gap, dw);
         gbh_port_rect(x, sy, ss + 4, ss + 4, k == g_nsym ? 0x50FFFFFFu : C_CELL);
         if (k < g_nsym)
             symbol(g_sym[k], x + 2, sy + 2, ss);
         else
-            text(T_BIG, x + (ss + 4) / 2, sy + 18, k == g_nsym && (wr_time_ms() / 400) & 1 ? "_" : "", C_GREY, 2);
+            text(T_BIG, x + (ss + 4) / 2, sy + 12, k == g_nsym && (wr_time_ms() / 400) & 1 ? "_" : "", C_GREY, 2);
     }
     text(T_HEAD, 40, 172, "PICK THEM IN ORDER", C_GOLD, 0);
     float gx = 40, gy = 192, cs = 52, cg = 70;   /* 4 rows end at 406, above the key hints */
@@ -1070,9 +1087,10 @@ static void draw_wait(void)
             char code[24];
             if (wr_net_sym_make(addr, sym)) {
                 for (int k = 0; k < WR_NET_SYM_PLACES; k++) {
-                    gbh_port_rect(rx + k * 36, ry + 20, 33, 33, C_CELL);
-                    symbol(sym[k], rx + k * 36 + 1.5f, ry + 21.5f, 30);
+                    gbh_port_rect(sym_x(rx, k, 31, 16), ry + 20, 28, 28, C_CELL);
+                    symbol(sym[k], sym_x(rx, k, 31, 16) + 1.5f, ry + 21.5f, 25);
                 }
+                sym_dash(rx, 31, 16, ry + 20, 28);
             } else {
                 text(T_SMALL, rx, ry + 26, "Your router changes the port: use the code below", C_GREY, 0);
             }
@@ -1105,6 +1123,22 @@ static void draw_wait(void)
     }
 }
 
+static void osk_text(void *u, const char *s, float cx, float cy, int hi, int off)
+{
+    (void)u;
+    (void)hi;
+    text(T_BODY, cx, cy - 9, s, off ? 0x40FFFFFFu : C_WHITE, 2);
+}
+
+/* the on-screen keyboard over the bottom of the panel (gta2_osk.c) */
+static void osk_draw(void)
+{
+    float kh = 32, w = 512, x = (SW - w) / 2, y = PANEL_END - kh * GTA2_OSK_ROWS - 14;
+    gbh_port_rect(x - 10, y - 10, w + 20, kh * GTA2_OSK_ROWS + 20, 0xF0101010u);
+    gta2_osk_draw(gta2_mp_edit_kind() == 2 ? GTA2_OSK_CODE : GTA2_OSK_NAME, x, y, w, kh, osk_text, gbh_port_rect, NULL,
+                  C_CELL, C_SEL);
+}
+
 void gta2_mpui_draw(X86Ctx *ctx)
 {
     (void)ctx;
@@ -1115,4 +1149,6 @@ void gta2_mpui_draw(X86Ctx *ctx)
     case PG_WAIT: draw_wait(); break;
     default: draw_main(); break;
     }
+    if (gta2_mp_editing() && gta2_menu_osk_visible())   /* typing with a controller: the on-screen keyboard */
+        osk_draw();
 }

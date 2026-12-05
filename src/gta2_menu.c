@@ -26,6 +26,7 @@
 #include "gta2_state.h"
 #include "gta2_saveany.h"
 #include "gta2_profiles.h"
+#include "gta2_osk.h"
 #include "render/gta2_render.h"
 #include "gta2_input.h"
 #include "gta2_padview.h"
@@ -807,6 +808,11 @@ static void build_profile_page(X86Ctx *ctx, uint32_t f, int slot)
 
 /* NEW GAME / RENAME: letters and digits from the keyboard (DirectInput codes), Backspace; the pad: up / down change the
  * last letter, right adds one, left removes one. Returns 1 when Enter ended it, -1 Esc, 0 still typing. */
+static void osk_filter(int mode, int *left, int *right, int *up, int *down, int *enter, int done,
+                       void (*inject)(char));
+static char g_name_inject;   /* a key of the on-screen keyboard, typed at the next step */
+static void name_inject(char c) { g_name_inject = c; }
+
 static int name_edit_step(const uint8_t *dik, int left, int right, int up, int down, int enter, int esc)
 {
     static uint8_t prev[256];
@@ -850,6 +856,11 @@ static int name_edit_step(const uint8_t *dik, int left, int right, int up, int d
     if (bs && !bs_prev && !add)
         add = '\b';
     bs_prev = bs;
+    if (g_name_inject) {   /* the on-screen keyboard's key (a controller) */
+        if (!add)
+            add = g_name_inject;
+        g_name_inject = 0;
+    }
     if (dik)
         memcpy(prev, dik, 256);
     if (letter_held)
@@ -1483,6 +1494,8 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
     }
     if (gta2_mp_editing()) {   /* MULTIPLAYER: a name / code being typed takes every key */
         g_clear_req = 0;
+        osk_filter(gta2_mp_edit_kind() == 2 ? GTA2_OSK_CODE : GTA2_OSK_NAME, &left, &right, &up, &down, &enter,
+                   defaults, gta2_mp_edit_inject);
         gta2_mp_edit_step((const uint8_t *)wr_ptr(f + 8), left, right, up, down, enter, esc);
         if (enter || esc)
             wr_wr32(FE_SOUND, SND_SELECT);
@@ -1878,6 +1891,7 @@ int gta2_menu_input(X86Ctx *ctx)
     del_prev = del;
     if (g_name_editing && (g_vp == VP_NEWGAME || g_vp == VP_RENAME)) {   /* the name being typed takes every key */
         g_clear_req = 0;
+        osk_filter(GTA2_OSK_NAME, &left, &right, &up, &down, &enter, defaults, name_inject);
         int r = name_edit_step((const uint8_t *)wr_ptr(f + 8), left, right, up, down, enter, esc);
         if (r > 0) {   /* Enter: on to START / DONE */
             g_name_editing = 0;
@@ -1892,6 +1906,9 @@ int gta2_menu_input(X86Ctx *ctx)
     if (g_vp == VP_MP || g_vp == VP_MPLOBBY) {   /* the MULTIPLAYER screens take every key (gta2_mpui.c) */
         int clear = g_clear_req;
         g_clear_req = 0;
+        if (gta2_mp_editing())
+            osk_filter(gta2_mp_edit_kind() == 2 ? GTA2_OSK_CODE : GTA2_OSK_NAME, &left, &right, &up, &down, &enter,
+                       defaults, gta2_mp_edit_inject);
         if (!poll_wait(ctx) && gta2_mpui_input(ctx, (const uint8_t *)wr_ptr(f + 8), left, right, up, down, enter,
                                                esc, clear)) {
             g_vp = VP_MP;
@@ -2102,6 +2119,53 @@ static int hint_device(void)
             dev = kind;
     }
     return dev;
+}
+
+/* ---- the on-screen keyboard (gta2_osk.c): a name / the join code typed with a controller (maintainer 2026-12-05) -
+ * A types the key, Square deletes (as before), Y finishes, B goes back; the key hints show them. A real key typed
+ * hides it again. */
+int gta2_menu_osk_visible(void)
+{
+    return (g_name_editing || gta2_mp_editing()) && hint_device() != HD_KEYS;
+}
+
+static void osk_filter(int mode, int *left, int *right, int *up, int *down, int *enter, int done,
+                       void (*inject)(char))
+{
+    static int was;
+    int vis = gta2_menu_osk_visible();
+    if (vis && !was)
+        gta2_osk_reset();
+    was = vis;
+    if (!vis)
+        return;
+    char k = gta2_osk_step(mode, *up, *down, *left, *right, *enter);
+    if (*up || *down || *left || *right)
+        wr_wr32(FE_SOUND, *down || *right ? SND_DOWN : SND_UP);
+    *left = *right = *up = *down = *enter = 0;
+    if (k)
+        inject(k);
+    if (done)
+        *enter = 1;
+}
+
+typedef struct { X86Ctx *ctx; uint16_t font, hi; uint32_t sc; } osk_menu_ctx;
+
+static void osk_menu_text(void *u, const char *s, float cx, float cy, int hi, int off)
+{
+    osk_menu_ctx *m = (osk_menu_ctx *)u;
+    if (off)
+        return;   /* '.' / ':' in a name: an empty key */
+    int w = text_w(m->ctx, s, m->font, m->sc), th = text_w(m->ctx, "M", m->font, m->sc);
+    put_text(m->ctx, s, (int)(cx - w / 2.0f), (int)(cy - th * 0.55f), hi ? m->hi : m->font, m->sc);
+}
+
+static void osk_draw_menu(X86Ctx *ctx, uint32_t f)
+{
+    osk_menu_ctx m = { ctx, wr_rd16(f + FE_FONT), wr_rd16(FONT_HILITE), 0x2800u };
+    float x = 284, y = 300, w = 337, kh = 24;   /* the port pages' line column (X_LABEL 290 .. X_RIGHT 615) */
+    gbh_port_rect(x - 6, y - 6, w + 12, kh * GTA2_OSK_ROWS + 12, 0xC0000000u);
+    gta2_osk_draw(GTA2_OSK_NAME, x, y, w, kh, osk_menu_text, gbh_port_rect, &m, 0x20FFFFFFu, 0x60FFFFFFu);
 }
 
 /* the keyboard's four (SDL's names): CONFIRM, BACK, CLEAR, DEFAULT */
@@ -2341,6 +2405,8 @@ void gta2_menu_draw(X86Ctx *ctx)
     int port = wr_rd16(f + FE_PAGE) == PORT_PAGE && g_last_page == PORT_PAGE;
     if (port)
         menu_draw_page(ctx, f);
+    if (port && g_name_editing && gta2_menu_osk_visible())
+        osk_draw_menu(ctx, f);
     /* KEY HINTS in every menu (maintainer 2026-12-05): the game's own pages CONFIRM / BACK, ours also CLEAR / DEFAULT */
     const char *label[4] = { "CONFIRM", "BACK", NULL, NULL };
     int mp = port && (g_vp == VP_MP || g_vp == VP_MPLOBBY);
@@ -2348,6 +2414,12 @@ void gta2_menu_draw(X86Ctx *ctx)
         gta2_mpui_hints(label);
     else if (port)
         page_hints(label);
+    if (port && gta2_menu_osk_visible()) {   /* the on-screen keyboard's buttons */
+        label[HB_SOUTH] = "SELECT";
+        label[HB_EAST] = "BACK";
+        label[HB_WEST] = "DELETE";
+        label[HB_NORTH] = "DONE";
+    }
     if (mp)   /* the MULTIPLAYER screens: no Rockstar badge - in the bottom right corner (maintainer 2026-12-05) */
         draw_hints(ctx, 640, 480, wr_rd16(f + FE_FONT), 0x2800u, label, 1);
     else
