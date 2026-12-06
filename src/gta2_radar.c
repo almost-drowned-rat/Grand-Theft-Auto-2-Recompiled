@@ -397,7 +397,7 @@ static void add_blip_obj(float x, float y, float z, int shape, uint32_t colour, 
 
 /* NAVIGATION ARROWS (maintainer 2026-12-03): AT PLAYER / NEAR TARGET = the game's own around the player, ON MINIMAP =
  * on the minimap's rim instead (the default; with the MINIMAP off at the player), BOTH, OFF = none anywhere */
-enum { NAV_OFF, NAV_PLAYER, NAV_NEAR, NAV_MAP, NAV_BOTH, NAV_EDGE };   /* SCREEN EDGE: issue #24 */
+enum { NAV_OFF, NAV_PLAYER, NAV_NEAR, NAV_MAP, NAV_BOTH, NAV_EDGE, NAV_AROUND };   /* EDGE, AROUND: issue #24 */
 static int nav_on_map(void)
 {
     int m = opt_get(OPT_NAV_ARROWS);
@@ -837,8 +837,9 @@ static void draw_blips(X86Ctx *ctx, const view *v, float pz)
                 continue;   /* only on the rim (a gang phone arrow: the phone itself is drawn) */
             if (!in && b->keep_on_edge == 3)
                 continue;   /* only in the map (the level exit: outside, the game's own arrow is on the rim) */
-            if (!in && b->keep_on_edge == 1 && nav_on_map() && v == &g_mm)
-                continue;   /* outside the minimap: the game's own arrow on its rim (gta2_radar_arrows_hide) */
+            if (!in && b->keep_on_edge == 1 && nav_mode() != NAV_NEAR && v == &g_mm)
+                continue;   /* outside the minimap: its arrow is shown (on the rim, at the player, at the screen's
+                             * edge) - no dot as well (maintainer 2026-12-06); NEAR TARGET keeps the dot */
             if (!in) {
                 if (!b->keep_on_edge)
                     continue;
@@ -908,14 +909,20 @@ static uint32_t arrows_to_rim(uint32_t mgr)
     return hidden;
 }
 
-/* NAVIGATION ARROWS SCREEN EDGE (issue #24): each arrow (not the level exit, it has its own setting) at the screen's
- * edge on the line from the player towards its target, the game's angle already pointing that way; a target on the
- * screen: no arrow (it is in sight). The game's draw at the moved places (HUD = Q14 on 480 lines). */
-#define EDGE_GAP 10.0f   /* pixels between the arrow and the screen's edge */
+/* NAVIGATION ARROWS SCREEN EDGE / AROUND PLAYER (issue #24): each arrow (not the level exit, it has its own setting)
+ * on the line from the player towards its target - at the screen's edge (a target well in sight: no arrow) or on a
+ * circle of ARROW RADIUS around the player. Worked out in the game's screen units, which are the HUD's (480 lines;
+ * the screen <-> map fit is made from the game's own vertices): HUD place = Q14 of them. The player's place is kept
+ * from the last frame with a fit, so the arrows do not drop out for a frame. */
+#define EDGE_GAP 3.0f   /* HUD units between the arrow and the screen's edge */
 uint32_t gta2_radar_arrows_edge(uint32_t mgr)
 {
     int gbh_map_to_screen(float x, float y, float z, float *sx, float *sy);
-    if (nav_mode() != NAV_EDGE || !g_gfx.h || !g_gfx.w || !wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
+    static float lpx, lpy;
+    static int lok;
+    int mode = nav_mode();
+    if ((mode != NAV_EDGE && mode != NAV_AROUND) || !g_gfx.h || !g_gfx.w ||
+        !wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
         return 0xFFFFFFFFu;
     uint32_t ped = gta2_control_ped();   /* an RC car: the car (issue Android #8) */
     if (!ped || !wr_mem_valid(ped, 0x1B8))
@@ -931,10 +938,20 @@ uint32_t gta2_radar_arrows_edge(uint32_t mgr)
         }
     }
     float px, py;
-    if (!gbh_map_to_screen(wx, wy, wz, &px, &py))
-        return 0xFFFFFFFFu;   /* no world drawn this frame */
-    float W = (float)g_gfx.w, H = (float)g_gfx.h, k = 480.0f / H, u = H / 480.0f;
-    float m = 0.5f * u * ARROW_LONG + EDGE_GAP;   /* the turned arrow inside the screen */
+    if (gbh_map_to_screen(wx, wy, wz, &px, &py)) {
+        lpx = px;
+        lpy = py;
+        lok = 1;
+    } else if (lok) {
+        px = lpx;
+        py = lpy;
+    } else
+        return 0xFFFFFFFFu;
+    float H = 480.0f, W = 480.0f * (float)g_gfx.w / (float)g_gfx.h;
+    /* the turned arrow inside the screen, EDGE DISTANCE further in (percent of the height, on all four sides) */
+    float m = 0.5f * ARROW_LONG + EDGE_GAP + 0.01f * H * (float)(2 * opt_get(OPT_EDGE_DIST));
+    float in = m + 0.08f * H;                 /* a target this far inside the screen counts as in sight */
+    float R = 0.01f * H * (float)(4 + 2 * opt_get(OPT_ARROW_RADIUS));
     uint32_t hidden = 0;
     for (int i = 0; i < ARROW_N_GAME; i++) {
         uint32_t a = mgr + (uint32_t)i * ARROW_SIZE, t = wr_rd32(a + 0x78);
@@ -943,7 +960,7 @@ uint32_t gta2_radar_arrows_edge(uint32_t mgr)
         float tx = 0, ty = 0;
         int want = !arrow_is_exit(a) && !arrow_hidden_tutorial(a) && t && wr_mem_valid(t, 0x24) &&
                    gbh_map_to_screen(q14(wr_rd32(t + 0x14)), q14(wr_rd32(t + 0x18)), q14(wr_rd32(t + 0x1C)), &tx, &ty);
-        if (want && tx >= 0 && tx <= W && ty >= 0 && ty <= H)
+        if (want && mode == NAV_EDGE && tx >= in && tx <= W - in && ty >= in && ty <= H - in)
             want = 0;   /* in sight */
         float dx = tx - px, dy = ty - py, l = want ? sqrtf(dx * dx + dy * dy) : 0;
         if (!want || l < 1e-3f) {
@@ -951,17 +968,22 @@ uint32_t gta2_radar_arrows_edge(uint32_t mgr)
             hidden |= 1u << i;
             continue;
         }
-        /* from the player along (dx, dy) to the inset screen rectangle */
-        float cx = fminf(fmaxf(px, m), W - m), cy = fminf(fmaxf(py, m), H - m);
-        float ux = dx / l, uy = dy / l;
-        float s = fminf(fabsf(ux) > 1e-4f ? ((ux > 0 ? W - m : m) - cx) / ux : 1e9f,
-                        fabsf(uy) > 1e-4f ? ((uy > 0 ? H - m : m) - cy) / uy : 1e9f);
-        float sx = cx + ux * s, sy = cy + uy * s;
+        float ux = dx / l, uy = dy / l, sx, sy;
+        if (mode == NAV_AROUND) {
+            sx = px + ux * R;
+            sy = py + uy * R;
+        } else {   /* from the player (kept inside the inset screen) along (ux, uy) to the inset rectangle */
+            float cx = fminf(fmaxf(px, m), W - m), cy = fminf(fmaxf(py, m), H - m);
+            float s = fminf(fabsf(ux) > 1e-4f ? ((ux > 0 ? W - m : m) - cx) / ux : 1e9f,
+                            fabsf(uy) > 1e-4f ? ((uy > 0 ? H - m : m) - cy) / uy : 1e9f);
+            sx = cx + ux * s;
+            sy = cy + uy * s;
+        }
         g_moved_xy[i][0] = wr_rd32(a);
         g_moved_xy[i][1] = wr_rd32(a + 4);
         g_moved |= 1u << i;
-        wr_wr32(a, (uint32_t)(int32_t)lroundf(sx * k * 16384.0f));
-        wr_wr32(a + 4, (uint32_t)(int32_t)lroundf(sy * k * 16384.0f));
+        wr_wr32(a, (uint32_t)(int32_t)lroundf(sx * 16384.0f));
+        wr_wr32(a + 4, (uint32_t)(int32_t)lroundf(sy * 16384.0f));
     }
     return hidden;
 }

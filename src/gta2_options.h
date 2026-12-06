@@ -39,7 +39,7 @@ enum {
     OPT_MINIMAP_X,         /* 0% .. 100% in 2.5% steps: left .. right (maintainer: free position) */
     OPT_MINIMAP_Y,         /* 0% .. 100%: top .. bottom */
     OPT_PAUSE_MAP,         /* OFF / ON: MAP line in the pause menu, the whole district */
-    OPT_NAV_ARROWS,        /* OFF / AT PLAYER / NEAR TARGET / ON MINIMAP / BOTH / SCREEN EDGE: the game's own arrows */
+    OPT_NAV_ARROWS,        /* OFF / AT PLAYER / NEAR TARGET / ON MINIMAP / BOTH / SCREEN EDGE / AROUND PLAYER: the game's own arrows */
     OPT_ARROW_PLACE,       /* ON MINIMAP: RIM / BY DISTANCE (a near target's arrow further in) */
     OPT_TUTORIAL_ARROWS,   /* ON / OFF: the first district's arrows to its gangs' first phones (issue #14) */
     OPT_BLIP_MISSIONS,     /* OFF / ON: phones + mission targets */
@@ -97,6 +97,8 @@ enum {
     OPT_RADIO_STYLE,       /* KNOB / LIST: how the RADIO picks (maintainer 2026-12-05) */
     OPT_ZOOM_SPEED,        /* 0.25X .. 5.0X: how fast the camera zooms in and out (maintainer 2026-12-05) */
     OPT_IZOOM, OPT_IZOOM_CAR, /* INSTANT ZOOM's factor on foot / in a car, 0.6X .. 2.0X (maintainer 2026-12-05) */
+    OPT_ARROW_RADIUS,      /* AROUND PLAYER: the arrows' circle, 4 .. 40 percent of the screen's height (issue #24) */
+    OPT_EDGE_DIST,         /* SCREEN EDGE: the arrows this far in from the screen's edge, 0 .. 30 percent (issue #24) */
     OPT_EXIT_ARROW,        /* AT PLAYER / ON MINIMAP / BOTH / OFF: the arrow to the level's exit, on its own (issue #24) */
     OPT_GANG_ARROW_ALPHA,  /* 100% .. 25%: how solid the gang arrows are drawn (issue #24) */
     OPT_GANG_MAP_ALPHA,    /* 100% .. 25%: the same for the gang phones and gang arrow marks in the minimap (issue #24) */

@@ -173,9 +173,13 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
 * **One look for all places** (maintainer 2026-12-06): at the player, on the rim and at the screen's edge the arrows
   are drawn alike - outline (4 shifted copies, 30 % black) + the arrow three times - with the same GANG ARROWS
   TRANSPARENCY; the arrows at the player are "held" (`gta2_radar_arrows_hold`) so the shifts and restore apply.
-* **SCREEN EDGE** (`minimap_arrows = edge`, issue #24): the arrows (not the level exit) at the screen's edge on the
-  line from the player's screen place towards the target's (`gbh_map_to_screen`, this frame's screen <-> map fit),
-  inset by half an arrow + 10 px; a target on screen: no arrow. Moved like the rim arrows (+0x00/+0x04, restored).
+* **SCREEN EDGE** / **AROUND PLAYER** (`minimap_arrows = edge / around`, issue #24): the arrows (not the level
+  exit) on the line from the player's screen place towards the target's (`gbh_map_to_screen`: the fit is made from
+  the game's own vertices, so its units are the HUD's - 480 lines - and the HUD place is just Q14 of them; the first
+  try compared them with window pixels and the arrows jumped corners). SCREEN EDGE: at the screen's edge inset by half
+  an arrow + 3 + EDGE DISTANCE (`edge_distance`, 0 .. 30 % of the height); a target 8 % inside the screen: no arrow.
+  AROUND PLAYER: on a circle of ARROW RADIUS (`arrow_radius`, 4 .. 40 % of the height). The player's place is kept
+  from the last frame with a fit. Outside the minimap no dot then (only NEAR TARGET keeps it).
 * **LEVEL EXIT ARROW** `exit_arrow` (issue #24): AT PLAYER / **ON MINIMAP** (default) / BOTH / OFF, on its own -
   NAVIGATION ARROWS no longer moves it. The exit arrow = a script arrow (+0x28 == 0) whose target lies within 8
   blocks of a church trigger (command 0x1B6). The arrow draw runs a pass at the player and a pass on the rim, each

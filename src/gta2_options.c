@@ -96,7 +96,7 @@ static const char *const l_pct[] = {
     "0%", "2.5%", "5%", "7.5%", "10%", "12.5%", "15%", "17.5%", "20%", "22.5%", "25%", "27.5%", "30%", "32.5%",
     "35%", "37.5%", "40%", "42.5%", "45%", "47.5%", "50%", "52.5%", "55%", "57.5%", "60%", "62.5%", "65%", "67.5%",
     "70%", "72.5%", "75%", "77.5%", "80%", "82.5%", "85%", "87.5%", "90%", "92.5%", "95%", "97.5%", "100%" };
-static const char *const v_arrows[] = { "0", "1", "near", "map", "both", "edge" };
+static const char *const v_arrows[] = { "0", "1", "near", "map", "both", "edge", "around" };
 /* 0.6X / 0.8X closer (issue #13): MANUAL CAMERA's fixed height makes 1.0X higher than the game's own view; 0.6X
  * is about the original on foot. Index CAM_DIST_1X = 1.0X (gta2_options.h). */
 static const char *const v_camdist[] = { "0.6", "0.8", "1", "1.25", "1.5", "1.75", "2" };
@@ -121,7 +121,13 @@ static const char *const l_exitarrow[] = { "AT PLAYER", "ON MINIMAP", "BOTH", "O
 static const char *const v_galpha[] = { "100", "95", "90", "85", "80", "75", "70", "65", "60", "55", "50", "45", "40", "35", "30", "25", "20", "15", "10", "5", "0" };
 /* shown as the TRANSPARENCY (maintainer 2026-12-06), stored as the strength: 100 = as the game draws them */
 static const char *const l_galpha[] = { "OFF", "5%", "10%", "15%", "20%", "25%", "30%", "35%", "40%", "45%", "50%", "55%", "60%", "65%", "70%", "75%", "80%", "85%", "90%", "95%", "100%" };
-static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH", "SCREEN EDGE" };
+/* AROUND PLAYER's radius in percent of the screen's height, 2 percent steps (issue #24) */
+static const char *const v_aradius[] = { "4", "6", "8", "10", "12", "14", "16", "18", "20", "22", "24", "26", "28", "30", "32", "34", "36", "38", "40" };
+static const char *const l_aradius[] = { "4%", "6%", "8%", "10%", "12%", "14%", "16%", "18%", "20%", "22%", "24%", "26%", "28%", "30%", "32%", "34%", "36%", "38%", "40%" };
+/* SCREEN EDGE's distance from the screen's edge in percent of its height, 2 percent steps (issue #24) */
+static const char *const v_edist[] = { "0", "2", "4", "6", "8", "10", "12", "14", "16", "18", "20", "22", "24", "26", "28", "30" };
+static const char *const l_edist[] = { "0%", "2%", "4%", "6%", "8%", "10%", "12%", "14%", "16%", "18%", "20%", "22%", "24%", "26%", "28%", "30%" };
+static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH", "SCREEN EDGE", "AROUND PLAYER" };
 /* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
  * #21, the default for new players); a saved choice stays. Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
 static const char *const v_dpreset[] = { "12min", "24min", "48min", "96min", "custom" };
@@ -334,9 +340,11 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 0, apply_nothing },
     [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },
     [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 2, v_pback, l_pback, 1, apply_nothing },   /* CLEAR (maintainer 2026-12-03) */
-    [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 6, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
+    [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 7, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
     [OPT_ARROW_PLACE]    = { "MINIMAP ARROWS", "minimap_arrow_place", 2, v_aplace, l_aplace, 0, apply_nothing },
     [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */
+    [OPT_ARROW_RADIUS]   = { "ARROW RADIUS", "arrow_radius", 19, v_aradius, l_aradius, 4, apply_nothing },   /* issue #24 */
+    [OPT_EDGE_DIST]      = { "EDGE DISTANCE", "edge_distance", 16, v_edist, l_edist, 0, apply_nothing },   /* issue #24 */
     [OPT_EXIT_ARROW]     = { "LEVEL EXIT ARROW", "exit_arrow", 4, v_exitarrow, l_exitarrow, 1, apply_nothing },   /* issue #24 */
     [OPT_GANG_ARROW_ALPHA] = { "GANG ARROWS TRANSPARENCY", "gang_arrow_alpha", 21, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
     [OPT_GANG_MAP_ALPHA] = { "GANG PHONES TRANSPARENCY", "gang_map_alpha", 21, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
