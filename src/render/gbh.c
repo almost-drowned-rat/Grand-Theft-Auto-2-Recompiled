@@ -1082,6 +1082,17 @@ static int map_to_screen(float wx, float wy, float wz, gvert *o)
     return 1;
 }
 
+/* map -> screen pixels with this frame's fit (gta2_radar.c: NAVIGATION ARROWS SCREEN EDGE); 0 = no fit */
+int gbh_map_to_screen(float x, float y, float z, float *sx, float *sy)
+{
+    gvert o;
+    if (g_fit_frame != g_gfx.frames || !fit_solve() || !map_to_screen(x, y, z, &o))
+        return 0;
+    *sx = o.x;
+    *sy = o.y;
+    return 1;
+}
+
 /* the ground tile just drawn: its screen = map transform (top-down: x and y each linear), for the decals on it */
 static struct { int on; float kx, ox, ky, oy, w; } g_tile;
 static uint32_t g_blood_rgba;   /* the blood pool sprite's main colour (RGBA bytes), 0 = not drawn yet */

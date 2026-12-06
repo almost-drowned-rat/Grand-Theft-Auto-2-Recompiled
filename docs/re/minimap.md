@@ -170,6 +170,9 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new
   game: arrows 0-2, one per gang, visible; the real gang phone arrows 3-11 colour 1-3, hidden). OFF hides
   exactly those, at the player and on the minimap.
+* **SCREEN EDGE** (`minimap_arrows = edge`, issue #24): the arrows (not the level exit) at the screen's edge on the
+  line from the player's screen place towards the target's (`gbh_map_to_screen`, this frame's screen <-> map fit),
+  inset by half an arrow + 10 px; a target on screen: no arrow. Moved like the rim arrows (+0x00/+0x04, restored).
 * **LEVEL EXIT ARROW** `exit_arrow` (issue #24): AT PLAYER / **ON MINIMAP** (default) / BOTH / OFF, on its own -
   NAVIGATION ARROWS no longer moves it. The exit arrow = a script arrow (+0x28 == 0) whose target lies within 8
   blocks of a church trigger (command 0x1B6). The arrow draw runs a pass at the player and a pass on the rim, each

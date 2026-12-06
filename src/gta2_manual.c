@@ -1163,6 +1163,15 @@ void sub_004C84C0(RECOMP_PARAMS)
         }
         gta2_radar_arrows_restore(mgr, h2);
     }
+    /* SCREEN EDGE (issue #24): the arrows at the screen's edge */
+    uint32_t h3 = gta2_radar_arrows_edge(mgr);
+    if (h3 != 0xFFFFFFFFu) {
+        if (gta2_radar_arrows_on_rim()) {   /* (any arrow moved) */
+            arrows_call(ctx, base, mgr, ret, first, gang_arrow_alpha());
+            first = 0;
+        }
+        gta2_radar_arrows_restore(mgr, h3);
+    }
     if (first)
         ctx->r_esp += 4;   /* ret: no arrows drawn */
 }
