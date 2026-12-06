@@ -988,6 +988,41 @@ void sub_00435C20(RECOMP_PARAMS)
     sub_00435C20_gen(ctx, base);
 }
 
+/* ---- a car's gun without a gunner and without a turret (thiscall car, (type id), ret 4) ---------------------------
+ * sub_00490130 aims a shot fired by a car. With nobody at the wheel ([car+0x7C] 0) it takes the turret's angle: the
+ * component 0x72 from the car's list (sub_004BE980), else 0xF8 - and the second lookup (0x00490366) is used without a
+ * test: [[node]] is read as the angle (u16). Issue #15 (v1.3.2, 2026-12-06): a car with neither, the player had just got
+ * in -> guest 0 read. In that case the node is a cell pointing to the car's own sprite, so the shot leaves along the
+ * car's heading ([[car+0x50]+0], the same Ang16) - or angle 0 when the car has no sprite. Logged a few times. */
+extern void sub_004BE980_gen(RECOMP_PARAMS);
+void sub_004BE980(RECOMP_PARAMS)
+{
+    uint32_t car = ctx->r_ecx, ret = wr_rd32(ctx->r_esp), id = wr_rd32(ctx->r_esp + 4);
+    sub_004BE980_gen(ctx, base);
+    if (ctx->r_eax || ret != 0x00490366u)
+        return;
+    static uint32_t cell, blank;
+    static int logged;
+    if (!cell) {
+        cell = wr_galloc(0x10);
+        blank = wr_galloc(0x40);   /* a sprite with angle 0 */
+        for (uint32_t i = 0; blank && i < 0x40; i += 4)
+            wr_wr32(blank + i, 0);
+    }
+    if (!cell || !blank)
+        return;
+    uint32_t spr = car && wr_mem_valid(car, 0x54) ? wr_rd32(car + 0x50) : 0;
+    if (!spr || !wr_mem_valid(spr, 2))
+        spr = blank;
+    wr_wr32(cell, spr);
+    if (logged < 5) {
+        logged++;
+        wr_log("car gun: car %08X has no gunner and no turret (id 0x%X) - %s (issue #15)", car, id,
+               spr == blank ? "angle 0" : "the car's heading");
+    }
+    ctx->r_eax = cell;
+}
+
 /* ---- the pause menu over the HUD ---------------------------------------------------------- */
 extern void sub_004CA440_gen(RECOMP_PARAMS);
 void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
