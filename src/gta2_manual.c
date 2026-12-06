@@ -1111,9 +1111,8 @@ static void arrows_call(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int first, fl
 
 static float gang_arrow_alpha(void)
 {
-    static const float v[4] = { 1.0f, 0.75f, 0.5f, 0.25f };
-    int c = opt_get(OPT_GANG_ARROW_ALPHA);
-    return c >= 0 && c < 4 ? v[c] : 1.0f;
+    int c = opt_get(OPT_GANG_ARROW_ALPHA);   /* TRANSPARENCY in 5 % steps: choice c = c x 5 % */
+    return c > 0 && c <= 20 ? 1.0f - 0.05f * (float)c : 1.0f;
 }
 
 /* the arrows moved to the minimap's rim (maintainer 2026-12-03): a thin dark outline - their shape in black, shifted by
@@ -1124,7 +1123,9 @@ static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int firs
     static const float off[4][2] = { { -1.0f, 0 }, { 1.0f, 0 }, { 0, -1.0f }, { 0, 1.0f } };
     void gbh_force_colour(uint32_t rgba);
     void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy);
-    float s = gang_arrow_alpha(), s3 = 1.0f - powf(1.0f - s, 1.0f / 3.0f);   /* 3 draws over each other ~ s */
+    /* GANG ARROWS TRANSPARENCY: the rim arrow is stacked draws - the outline 4 shifted copies, the arrow 3 times - so
+     * each draw gets the alpha that, stacked, comes to about s (1 - (1 - a)^n = s) */
+    float s = gang_arrow_alpha(), s3 = 1.0f - powf(1.0f - s, 1.0f / 3.0f), s4 = 1.0f - powf(1.0f - s, 0.25f);
     for (int k = 0; k < 7; k++) {
         if (k < 4) {
             gta2_radar_arrows_shift(mgr, off[k][0], off[k][1]);
@@ -1133,7 +1134,7 @@ static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int firs
             gta2_radar_arrows_shift(mgr, 0, 0);
             gbh_force_colour(0);
         }
-        arrows_call(ctx, base, mgr, ret, k == 0 && first, k < 4 ? s : s3);
+        arrows_call(ctx, base, mgr, ret, k == 0 && first, k < 4 ? s4 : s3);
     }
 }
 

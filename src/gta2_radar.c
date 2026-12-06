@@ -223,12 +223,11 @@ static int shapes_ready(void)
 #define C_FRENZY  RGB(230, 25, 25)
 #define C_POLICE  RGB(60, 110, 255)
 
-/* GANG ON MINIMAP (issue #24): a gang mark's colour with its alpha x 100 / 75 / 50 / 25 % */
+/* GANG PHONES TRANSPARENCY (issue #24): a gang mark's colour with its alpha x (100 - 5 x choice) % */
 static uint32_t gang_map_col(uint32_t c)
 {
-    static const uint32_t pct[4] = { 100, 75, 50, 25 };
     int k = opt_get(OPT_GANG_MAP_ALPHA);
-    uint32_t p = k >= 0 && k < 4 ? pct[k] : 100;
+    uint32_t p = k > 0 && k <= 20 ? 100u - 5u * (uint32_t)k : 100u;
     return (c & 0x00FFFFFFu) | ((c >> 24) * p / 100u) << 24;
 }
 
