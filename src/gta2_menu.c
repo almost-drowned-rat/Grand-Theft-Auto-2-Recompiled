@@ -1877,6 +1877,17 @@ int gta2_menu_input(X86Ctx *ctx)
     }
     if (n0 && act0 == ACT_MAIN_PLAY && wr_rd8(f + FE_EDGE + 4)) {   /* Enter on PLAY: its page */
         wr_wr8(f + FE_EDGE + 4, 0);
+        /* the last played profile (Player\plyrslot), once a run: the game sets it on its own PLAY page, which the port
+         * does not use - until LOAD GAME picked a profile, profile 0 was current and RESUME GAME missing (2026-12-06,
+         * the Android #10 reporter's saves: plyrslot 1) */
+        static int last_profile_set;
+        if (!last_profile_set) {
+            uint32_t v;
+            last_profile_set = 1;
+            if (wr_reg_get_dword(REG_GTA2 "\\Player", "plyrslot", &v) && v < GTA2_PROFILES &&
+                (int)v != gta2_prof_current() && gta2_prof_used((int)v))
+                gta2_prof_select(ctx, f, (int)v);
+        }
         uint32_t a = PORT_PAGE;
         call_this(ctx, FN_GOTO_PAGE, f, 1, &a);
         lang_init();
