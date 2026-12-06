@@ -53,7 +53,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 📻 | **Radio and MIXTAPE** | - hold L3 in a car: a car radio, pick the station from a list or turn the TUNE knob, with real noise in between<br>- REMEMBER RADIO STATION: your last station in every car<br>- your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
 | 🌍 | **11 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese with the translations pack<br>- all game texts |
-| 🕹️ | **Gameplay extras** | - the fixes of the official patch 1.03 built in: no patch to install<br>- a short sprint with a stamina bar<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
+| 🕹️ | **Gameplay extras** | - the fixes of the official patch 1.03 built in: no patch to install<br>- a short sprint with a stamina bar<br>- JUMP ASSIST: jumps a little further, if you want<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
 | 📱 | **Android** | - the same game on phones and handhelds<br>- touch controls of your own layout<br>- any gamepad, also built-in controls<br>- [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
 
 ## Play in three steps
@@ -201,6 +201,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   cycle off: it comes and goes every few minutes); ALWAYS; BY TIME OF DAY: clear or fog for each of day, sunset,
   night and sunrise. FOG STRENGTH (LIGHT / MEDIUM / THICK) sets how thick it gets. Purely a picture: multiplayer is
   not affected
+- **Jump assist** (ENHANCEMENTS > JUMP ASSIST, off by default): every jump goes about 15 % further, so jumps
+  between roofs and crates need not be pixel-exact; off, the jump is the game's own.
 - **Save anywhere** (on by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
   water or off the street) into one of 10 slots (SAVE 1 - SAVE 10, asks before overwriting), and LOAD GAME in the
   main menu brings you back exactly where you saved; the church saves work as before. An **autosave** (its own switch
