@@ -1150,6 +1150,7 @@ void sub_004C84C0(RECOMP_PARAMS)
     /* at the player: the arrows NAVIGATION ARROWS / LEVEL EXIT ARROW want there (bit i: arrow i hidden for this draw) */
     uint32_t hidden = gta2_radar_arrows_hide(mgr);
     if (hidden != 0xFFFFFFFFu) {   /* drawn like the rim arrows (outline + three times), the same transparency */
+        gta2_radar_arrows_push(ctx, mgr);   /* ARROW DISTANCE (issue #24) */
         gta2_radar_arrows_hold(mgr);
         arrows_rim_draws(ctx, base, mgr, ret, 1);
         gta2_radar_arrows_restore(mgr, hidden);
@@ -1163,15 +1164,6 @@ void sub_004C84C0(RECOMP_PARAMS)
             first = 0;
         }
         gta2_radar_arrows_restore(mgr, h2);
-    }
-    /* SCREEN EDGE (issue #24): the arrows at the screen's edge */
-    uint32_t h3 = gta2_radar_arrows_edge(mgr);
-    if (h3 != 0xFFFFFFFFu) {
-        if (gta2_radar_arrows_on_rim()) {   /* (any arrow moved) - drawn like the rim arrows */
-            arrows_rim_draws(ctx, base, mgr, ret, first);
-            first = 0;
-        }
-        gta2_radar_arrows_restore(mgr, h3);
     }
     if (first)
         ctx->r_esp += 4;   /* ret: no arrows drawn */

@@ -168,9 +168,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   A / Enter sets the marker (again removes it); it shows on the minimap, on its rim pointing the way when it is
   outside, and goes when you get there. The pause menu carries the game's red PAUSED badge; its background
   is clear (default) or dark. The game's own navigation arrows
-  sit on the minimap's rim (default), at the player as in the original, near the target only, both, at the edge
-  of the screen (SCREEN EDGE: towards targets out of sight, EDGE DISTANCE sets how far in), on a circle around
-  your character (AROUND PLAYER, ARROW RADIUS sets its size), or off; all drawn alike; the
+  sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off;
+  ARROW DISTANCE pushes the arrows at the player out, up to the edge of the screen; all drawn alike; the
   first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS), the flashing
   arrow to the level's exit has its own place, whatever the other arrows do (LEVEL EXIT ARROW: at the player, on
   the minimap, both or off), and the gang arrows
