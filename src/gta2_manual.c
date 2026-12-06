@@ -1117,7 +1117,7 @@ static float gang_arrow_alpha(void)
     return c > 0 && c <= 20 ? 1.0f - 0.03f * (float)c : 1.0f;
 }
 
-/* the arrows moved to the minimap's rim (maintainer 2026-12-03): a thin dark outline - their shape in black, shifted by
+/* the arrows - on the minimap's rim, and since 2026-12-06 at the player and the screen's edge alike (maintainer) - (2026-12-03): a thin dark outline - their shape in black, shifted by
  * 1 pixel four ways - then the arrows three times over it (their colours back over the dark, the see-through grey one
  * stronger). first: the game's own call (its return address still on the stack) is the first of them. */
 static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int first)
@@ -1149,8 +1149,9 @@ void sub_004C84C0(RECOMP_PARAMS)
     int first = 1;   /* the game's own call (its return address on the stack) not used yet */
     /* at the player: the arrows NAVIGATION ARROWS / LEVEL EXIT ARROW want there (bit i: arrow i hidden for this draw) */
     uint32_t hidden = gta2_radar_arrows_hide(mgr);
-    if (hidden != 0xFFFFFFFFu) {
-        arrows_call(ctx, base, mgr, ret, 1, gang_arrow_alpha());
+    if (hidden != 0xFFFFFFFFu) {   /* drawn like the rim arrows (outline + three times), the same transparency */
+        gta2_radar_arrows_hold(mgr);
+        arrows_rim_draws(ctx, base, mgr, ret, 1);
         gta2_radar_arrows_restore(mgr, hidden);
         first = 0;
     }
@@ -1166,8 +1167,8 @@ void sub_004C84C0(RECOMP_PARAMS)
     /* SCREEN EDGE (issue #24): the arrows at the screen's edge */
     uint32_t h3 = gta2_radar_arrows_edge(mgr);
     if (h3 != 0xFFFFFFFFu) {
-        if (gta2_radar_arrows_on_rim()) {   /* (any arrow moved) */
-            arrows_call(ctx, base, mgr, ret, first, gang_arrow_alpha());
+        if (gta2_radar_arrows_on_rim()) {   /* (any arrow moved) - drawn like the rim arrows */
+            arrows_rim_draws(ctx, base, mgr, ret, first);
             first = 0;
         }
         gta2_radar_arrows_restore(mgr, h3);

@@ -1059,6 +1059,22 @@ void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy)
         }
 }
 
+/* the visible arrows that stay where the game put them (at the player): held like moved ones, so the outline's shifts
+ * and the restore work the same for every place (maintainer 2026-12-06: all arrows drawn alike) */
+void gta2_radar_arrows_hold(uint32_t mgr)
+{
+    if (!wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
+        return;
+    for (int i = 0; i < ARROW_N_GAME; i++) {
+        uint32_t a = mgr + (uint32_t)i * ARROW_SIZE;
+        if (!wr_rd8(a + 0x2D) || (g_moved & (1u << i)))
+            continue;
+        g_moved_xy[i][0] = wr_rd32(a);
+        g_moved_xy[i][1] = wr_rd32(a + 4);
+        g_moved |= 1u << i;
+    }
+}
+
 void gta2_radar_arrows_restore(uint32_t mgr, uint32_t hidden)
 {
     for (int i = 0; i < ARROW_N_GAME; i++)

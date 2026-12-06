@@ -170,6 +170,9 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new
   game: arrows 0-2, one per gang, visible; the real gang phone arrows 3-11 colour 1-3, hidden). OFF hides
   exactly those, at the player and on the minimap.
+* **One look for all places** (maintainer 2026-12-06): at the player, on the rim and at the screen's edge the arrows
+  are drawn alike - outline (4 shifted copies, 30 % black) + the arrow three times - with the same GANG ARROWS
+  TRANSPARENCY; the arrows at the player are "held" (`gta2_radar_arrows_hold`) so the shifts and restore apply.
 * **SCREEN EDGE** (`minimap_arrows = edge`, issue #24): the arrows (not the level exit) at the screen's edge on the
   line from the player's screen place towards the target's (`gbh_map_to_screen`, this frame's screen <-> map fit),
   inset by half an arrow + 10 px; a target on screen: no arrow. Moved like the rim arrows (+0x00/+0x04, restored).
