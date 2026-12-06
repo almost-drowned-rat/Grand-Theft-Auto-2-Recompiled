@@ -1141,28 +1141,28 @@ static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int firs
 void sub_004C84C0(RECOMP_PARAMS)
 {
     uint32_t mgr = ctx->r_ecx;
-    uint32_t hidden = gta2_radar_arrows_hide(mgr);   /* bit i: arrow i hidden for this draw */
     int gta2_radar_arrows_on_rim(void);
     uint32_t gta2_radar_arrows_rim(uint32_t mgr);
-    if (hidden == 0xFFFFFFFFu) {
-        ctx->r_esp += 4;   /* ret: no arrows */
-        return;
-    }
     uint32_t ret = MEM32(ctx->r_esp);
-    if (gta2_radar_arrows_on_rim()) {   /* ON MINIMAP */
-        arrows_rim_draws(ctx, base, mgr, ret, 1);
+    int first = 1;   /* the game's own call (its return address on the stack) not used yet */
+    /* at the player: the arrows NAVIGATION ARROWS / LEVEL EXIT ARROW want there (bit i: arrow i hidden for this draw) */
+    uint32_t hidden = gta2_radar_arrows_hide(mgr);
+    if (hidden != 0xFFFFFFFFu) {
+        arrows_call(ctx, base, mgr, ret, 1, gang_arrow_alpha());
         gta2_radar_arrows_restore(mgr, hidden);
-        return;
+        first = 0;
     }
-    arrows_call(ctx, base, mgr, ret, 1, gang_arrow_alpha());   /* at the player */
-    gta2_radar_arrows_restore(mgr, hidden);
-    /* BOTH: then on the minimap's rim too */
+    /* then on the minimap's rim: the ones wanted there */
     uint32_t h2 = gta2_radar_arrows_rim(mgr);
-    if (h2 == 0xFFFFFFFFu)
-        return;
-    if (gta2_radar_arrows_on_rim())
-        arrows_rim_draws(ctx, base, mgr, ret, 0);
-    gta2_radar_arrows_restore(mgr, h2);
+    if (h2 != 0xFFFFFFFFu) {
+        if (gta2_radar_arrows_on_rim()) {
+            arrows_rim_draws(ctx, base, mgr, ret, first);
+            first = 0;
+        }
+        gta2_radar_arrows_restore(mgr, h2);
+    }
+    if (first)
+        ctx->r_esp += 4;   /* ret: no arrows drawn */
 }
 
 void sub_004C9FA0(RECOMP_PARAMS)   /* the game's PAUSED panel (thiscall, plain ret) */
