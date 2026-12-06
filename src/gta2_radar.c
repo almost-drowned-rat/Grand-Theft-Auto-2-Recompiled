@@ -422,6 +422,16 @@ static int arrow_hidden_tutorial(uint32_t a)
 }
 
 
+static int arrow_is_exit(uint32_t a);
+/* LEVEL EXIT ARROW (issue #24): ON = as the game; MINIMAP ONLY = not at the player, only on the minimap (its rim or
+ * its circle); OFF = nowhere. rim: the draw on the minimap. */
+static int arrow_hidden_exit(uint32_t a, int rim)
+{
+    int m = opt_get(OPT_EXIT_ARROW);
+    return m && (m == 2 || !rim) && arrow_is_exit(a);
+}
+static int arrow_hidden(uint32_t a, int rim) { return arrow_hidden_tutorial(a) || arrow_hidden_exit(a, rim); }
+
 /* churches: the level script's command 0x1B6 (trigger rect centre at cmd+0x0C / +0x10), read once per script */
 static float g_church[16][2];
 static int g_nchurch;
@@ -479,6 +489,24 @@ static void scan_churches(void)
         }
     }
     wr_log("radar: %d church(es), %d frenzy car(s) in the level script", g_nchurch, g_nkf_car);
+}
+
+/* the arrow to the level's exit: a script arrow (no gang) whose target lies at one of the level's churches - the game
+ * points there (flashing) once the score is reached, the exit being the church's other door (issue #24) */
+#define EXIT_NEAR 8.0f   /* blocks from the church's trigger */
+static int arrow_is_exit(uint32_t a)
+{
+    uint32_t t = wr_rd32(a + 0x78);
+    if (wr_rd32(a + 0x28) || !t || !wr_mem_valid(t, 0x24))
+        return 0;
+    scan_churches();
+    float x = q14(wr_rd32(t + 0x14)), y = q14(wr_rd32(t + 0x18));
+    for (int i = 0; i < g_nchurch; i++) {
+        float dx = x - g_church[i][0], dy = y - g_church[i][1];
+        if (dx * dx + dy * dy <= EXIT_NEAR * EXIT_NEAR)
+            return 1;
+    }
+    return 0;
 }
 
 /* a frenzy car still standing: its sprite place, 0 if the car is gone */
@@ -627,7 +655,7 @@ static void collect_blips(float pz)
     if ((missions || on_map) && nav && hud && wr_mem_valid(hud + ARROW_MGR, ARROW_N_GAME * ARROW_SIZE))
         for (int i = 0; i < ARROW_N_GAME; i++) {
             uint32_t a = hud + ARROW_MGR + (uint32_t)i * ARROW_SIZE;
-            if (!wr_rd8(a + 0x2E) || !wr_rd8(a + 0x2D) || arrow_hidden_tutorial(a))
+            if (!wr_rd8(a + 0x2E) || !wr_rd8(a + 0x2D) || arrow_hidden(a, 1))
                 continue;
             uint32_t col = wr_rd32(a + 0x20), gang = wr_rd32(a + 0x28);
             int phone = gang && col >= 1 && col <= 3;
@@ -819,7 +847,7 @@ static uint32_t arrows_to_rim(uint32_t mgr)
         uint32_t a = mgr + (uint32_t)i * ARROW_SIZE, t = wr_rd32(a + 0x78);
         if (!wr_rd8(a + 0x2D))
             continue;
-        if (arrow_hidden_tutorial(a) || !t || !wr_mem_valid(t, 0x24)) {
+        if (arrow_hidden(a, 1) || !t || !wr_mem_valid(t, 0x24)) {
             wr_wr8(a + 0x2D, 0);
             hidden |= 1u << i;
             continue;
@@ -859,7 +887,7 @@ uint32_t gta2_radar_arrows_hide(uint32_t mgr)
     uint32_t hidden = 0;
     for (int i = 0; i < ARROW_N_GAME; i++) {
         uint32_t a = mgr + (uint32_t)i * ARROW_SIZE;
-        if (wr_rd8(a + 0x2D) && arrow_hidden_tutorial(a)) {
+        if (wr_rd8(a + 0x2D) && arrow_hidden(a, 0)) {
             wr_wr8(a + 0x2D, 0);
             hidden |= 1u << i;
         }
@@ -889,6 +917,20 @@ uint32_t gta2_radar_arrows_hide(uint32_t mgr)
         }
     }
     return hidden;
+}
+
+/* GANG ARROWS (issue #24): the visible gang arrows (bit i), for a second draw of their own at their own strength */
+uint32_t gta2_radar_arrows_gang(uint32_t mgr)
+{
+    uint32_t m = 0;
+    if (!wr_mem_valid(mgr, ARROW_N_GAME * ARROW_SIZE))
+        return 0;
+    for (int i = 0; i < ARROW_N_GAME; i++) {
+        uint32_t a = mgr + (uint32_t)i * ARROW_SIZE;
+        if (wr_rd8(a + 0x2D) && wr_rd32(a + 0x28))
+            m |= 1u << i;
+    }
+    return m;
 }
 
 /* arrows moved to the minimap's rim this draw: drawn twice (maintainer 2026-12-03: the game's see-through grey Zaibatsu

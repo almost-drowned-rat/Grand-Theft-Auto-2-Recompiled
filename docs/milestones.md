@@ -240,6 +240,11 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [ ] Linux AppImage (Win2000 launcher), Windows zip, Android APK
 - [ ] Release notes per version, link to the Android version
 
+## v1.3.3 (maintainer 2026-12-06)
+- [x] Issue #15: a car's shot with nobody at the wheel and no turret no longer crashes (sub_004BE980 at 0x00490366)
+- [x] Issue #24: LEVEL EXIT ARROW (ON / MINIMAP ONLY / OFF) and GANG ARROWS (100 % / 75 % / 50 % / 25 %) on the
+      MINIMAP page
+
 ## v1.2.1 (maintainer 2026-12-05)
 - [x] Own waypoint on the MAP page (see above)
 - [x] From the Android port: ASPECT RATIO AUTO (the display's own shape; default on Android), name entry - Return

@@ -1138,6 +1138,9 @@ static wr_vk_texture *skid_tex(int stage)
  * navigation arrows on the minimap */
 static uint32_t g_force_rgba;
 void gbh_force_colour(uint32_t rgba) { g_force_rgba = rgba; }
+/* the game's next draws this much as solid (1 = as the game draws them): gta2_manual.c, GANG ARROWS (issue #24) */
+static float g_alpha_scale = 1.0f;
+void gbh_alpha_scale(float s) { g_alpha_scale = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s; }
 
 /* colour c (RGBA bytes) x blood colour b per channel; with_alpha: the alpha x b's alpha too */
 static uint32_t tint_rgb(uint32_t c, uint32_t b, int with_alpha)
@@ -2134,6 +2137,11 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         for (uint32_t i = 0; i < nv; i++) {
             gv[i].rgba = g_force_rgba;
             gv[i].base = 0;
+        }
+    if (g_alpha_scale < 1.0f)   /* gbh_alpha_scale: the vertices' alpha (the top byte) scaled */
+        for (uint32_t i = 0; i < nv; i++) {
+            uint32_t al = (uint32_t)lroundf((float)(gv[i].rgba >> 24) * g_alpha_scale);
+            gv[i].rgba = (gv[i].rgba & 0x00FFFFFFu) | (al << 24);
         }
     emit(set, blend, gv, nv);
     /* (maintainer 2026-12-02: burning people's fire looked dull and flat - glow like the flame thrower) the game's

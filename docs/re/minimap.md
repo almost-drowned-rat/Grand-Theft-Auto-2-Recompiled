@@ -170,6 +170,12 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   first phone are gang arrows (+0x28 set) with the script colour 4 and a type-5 target (logged at a new
   game: arrows 0-2, one per gang, visible; the real gang phone arrows 3-11 colour 1-3, hidden). OFF hides
   exactly those, at the player and on the minimap.
+* **LEVEL EXIT ARROW** `exit_arrow` (issue #24): ON / MINIMAP ONLY / OFF. The exit arrow = a script arrow
+  (+0x28 == 0) whose target lies within 8 blocks of a church trigger (command 0x1B6). MINIMAP ONLY hides it at
+  the player only (rim arrow and circle stay), OFF everywhere.
+* **GANG ARROWS** `gang_arrow_alpha` (issue #24): 100 / 75 / 50 / 25 %. Below 100 % the arrow draw runs twice:
+  first without the gang arrows, then only them with `gbh_alpha_scale` (vertex alpha x s); on the rim the three
+  stacked draws use 1 - (1 - s)^(1/3) each.
 
 ### 2.3 Drawing and suppression [V]
 

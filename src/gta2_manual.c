@@ -1070,6 +1070,52 @@ static void arrows_draw_again(RECOMP_PARAMS, uint32_t mgr, uint32_t ret)
     sub_004C84C0_gen(ctx, base);
 }
 
+/* one draw of the arrows (first: the game's own call, its return address still on the stack). GANG ARROWS (issue #24)
+ * below 100 %: the gang arrows drawn on their own after the others, their alpha x s (gbh_alpha_scale) - only drawing,
+ * the visible flags (+0x2D) are put back. */
+static void arrows_call(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int first, float s)
+{
+    uint32_t gta2_radar_arrows_gang(uint32_t mgr);
+    void gbh_alpha_scale(float s);
+    uint32_t g = s < 1.0f ? gta2_radar_arrows_gang(mgr) : 0;
+    if (!g) {
+        if (first)
+            sub_004C84C0_gen(ctx, base);
+        else
+            arrows_draw_again(ctx, base, mgr, ret);
+        return;
+    }
+    uint32_t other = 0;
+    for (int i = 0; i < 17; i++) {
+        uint32_t a = mgr + (uint32_t)i * 0x7Cu;
+        if (wr_rd8(a + 0x2D) && !(g & (1u << i)))
+            other |= 1u << i;
+        if (g & (1u << i))
+            wr_wr8(a + 0x2D, 0);
+    }
+    if (first)
+        sub_004C84C0_gen(ctx, base);   /* the others */
+    else
+        arrows_draw_again(ctx, base, mgr, ret);
+    for (int i = 0; i < 17; i++) {
+        uint32_t a = mgr + (uint32_t)i * 0x7Cu;
+        wr_wr8(a + 0x2D, (g & (1u << i)) ? 1 : (other & (1u << i)) ? 0 : wr_rd8(a + 0x2D));
+    }
+    gbh_alpha_scale(s);
+    arrows_draw_again(ctx, base, mgr, ret);   /* the gang arrows */
+    gbh_alpha_scale(1.0f);
+    for (int i = 0; i < 17; i++)
+        if (other & (1u << i))
+            wr_wr8(mgr + (uint32_t)i * 0x7Cu + 0x2D, 1);
+}
+
+static float gang_arrow_alpha(void)
+{
+    static const float v[4] = { 1.0f, 0.75f, 0.5f, 0.25f };
+    int c = opt_get(OPT_GANG_ARROW_ALPHA);
+    return c >= 0 && c < 4 ? v[c] : 1.0f;
+}
+
 /* the arrows moved to the minimap's rim (maintainer 2026-12-03): a thin dark outline - their shape in black, shifted by
  * 1 pixel four ways - then the arrows three times over it (their colours back over the dark, the see-through grey one
  * stronger). first: the game's own call (its return address still on the stack) is the first of them. */
@@ -1078,6 +1124,7 @@ static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int firs
     static const float off[4][2] = { { -1.0f, 0 }, { 1.0f, 0 }, { 0, -1.0f }, { 0, 1.0f } };
     void gbh_force_colour(uint32_t rgba);
     void gta2_radar_arrows_shift(uint32_t mgr, float dx, float dy);
+    float s = gang_arrow_alpha(), s3 = 1.0f - powf(1.0f - s, 1.0f / 3.0f);   /* 3 draws over each other ~ s */
     for (int k = 0; k < 7; k++) {
         if (k < 4) {
             gta2_radar_arrows_shift(mgr, off[k][0], off[k][1]);
@@ -1086,10 +1133,7 @@ static void arrows_rim_draws(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int firs
             gta2_radar_arrows_shift(mgr, 0, 0);
             gbh_force_colour(0);
         }
-        if (k == 0 && first)
-            sub_004C84C0_gen(ctx, base);
-        else
-            arrows_draw_again(ctx, base, mgr, ret);
+        arrows_call(ctx, base, mgr, ret, k == 0 && first, k < 4 ? s : s3);
     }
 }
 
@@ -1109,7 +1153,7 @@ void sub_004C84C0(RECOMP_PARAMS)
         gta2_radar_arrows_restore(mgr, hidden);
         return;
     }
-    sub_004C84C0_gen(ctx, base);   /* at the player */
+    arrows_call(ctx, base, mgr, ret, 1, gang_arrow_alpha());   /* at the player */
     gta2_radar_arrows_restore(mgr, hidden);
     /* BOTH: then on the minimap's rim too */
     uint32_t h2 = gta2_radar_arrows_rim(mgr);

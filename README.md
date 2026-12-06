@@ -169,7 +169,9 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   outside, and goes when you get there. The pause menu carries the game's red PAUSED badge; its background
   is clear (default) or dark. The game's own navigation arrows
   sit on the minimap's rim (default), at the player as in the original, near the target only, both, or off; the
-  first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS)
+  first district's arrows to the gang phones can be switched off on their own (TUTORIAL ARROWS), the flashing
+  arrow to the level's exit can show on the minimap only or not at all (LEVEL EXIT ARROW), and the gang arrows
+  can be drawn more see-through (GANG ARROWS 100 % .. 25 %)
 
 </details>
 

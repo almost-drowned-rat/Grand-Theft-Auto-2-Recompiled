@@ -115,6 +115,11 @@ static const char *const v_shape[] = { "square", "round" };
 static const char *const l_shape[] = { "SQUARE", "ROUND" };
 static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
+/* LEVEL EXIT ARROW / GANG ARROWS (issue #24) */
+static const char *const v_exitarrow[] = { "on", "minimap", "off" };
+static const char *const l_exitarrow[] = { "ON", "MINIMAP ONLY", "OFF" };
+static const char *const v_galpha[] = { "100", "75", "50", "25" };
+static const char *const l_galpha[] = { "100%", "75%", "50%", "25%" };
 static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
 /* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
  * #21, the default for new players); a saved choice stays. Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
@@ -331,6 +336,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
     [OPT_ARROW_PLACE]    = { "MINIMAP ARROWS", "minimap_arrow_place", 2, v_aplace, l_aplace, 0, apply_nothing },
     [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */
+    [OPT_EXIT_ARROW]     = { "LEVEL EXIT ARROW", "exit_arrow", 3, v_exitarrow, l_exitarrow, 0, apply_nothing },   /* issue #24 */
+    [OPT_GANG_ARROW_ALPHA] = { "GANG ARROWS", "gang_arrow_alpha", 4, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
     [OPT_BLIP_MISSIONS]  = { "MISSIONS", "minimap_missions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_BLIP_PLACES]    = { "CHURCHES + GARAGES", "minimap_places", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* all symbols on by default (maintainer 2026-12-03: "players can switch them off if they like") */
