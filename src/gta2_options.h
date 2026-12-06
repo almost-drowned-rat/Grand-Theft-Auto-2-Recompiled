@@ -106,6 +106,7 @@ enum {
     OPT_WEATHER_MODE,      /* ALWAYS / RANDOM / BY TIME OF DAY */
     OPT_WEATHER_FOG,       /* FOG STRENGTH: LIGHT / MEDIUM / THICK */
     OPT_WEATHER_DAY, OPT_WEATHER_SUNSET, OPT_WEATHER_NIGHT, OPT_WEATHER_SUNRISE,   /* BY TIME OF DAY: CLEAR / FOG */
+    OPT_JUMP_ASSIST,       /* OFF / ON: a jump goes a little further (+15 %), so platform jumps need less precision (Android #10) */
     OPT_COUNT
 };
 

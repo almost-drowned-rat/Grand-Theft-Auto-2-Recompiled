@@ -231,6 +231,7 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
                                     { NULL, L_OPT, OPT_SAVE_ANYWHERE },   /* SAVE GAME / LOAD GAME (issue #6) */
                                     { NULL, L_OPT, OPT_AUTOSAVE },        /* an autosave when a job starts */
                                     { NULL, L_OPT, OPT_PUNCH },           /* PR #7: X on foot, CUSTOM MAPPING */
+                                    { NULL, L_OPT, OPT_JUMP_ASSIST },     /* a jump a little further (Android #10) */
                                     };
 /* ENHANCEMENTS > CAMERA (maintainer 2026-12-03): MANUAL CAMERA (+ the fixed camera, issue #6), its distances on foot and
  * in a car (issues #17, #18; the camera buttons step the one of the moment), CAMERA PAN (PR #7: SPECIAL 2 + right stick) */

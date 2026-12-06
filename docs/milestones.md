@@ -262,6 +262,9 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [x] Android #9 / #10: MODERN with a half-pushed stick jumped only as far as it walked (the ANALOGUE speed scaled the
       jump) - the player fell short of platforms and crates. A jump now has the game's full speed as with CLASSIC
       (headless test GTA2_TEST_STICK: half stick 0.6 -> 1.3 blocks, the same as CLASSIC)
+- [x] Android #10 (maintainer 2026-12-06): ENHANCEMENTS > JUMP ASSIST (off by default): in the air the speed +15 %, so a
+      jump lands a little further - platform jumps are pixel-exact in the original game (headless: full stick 1.50 ->
+      1.72 blocks, half 1.56 -> 1.80, the same air time)
 
 ## v1.2.1 (maintainer 2026-12-05)
 - [x] Own waypoint on the MAP page (see above)
