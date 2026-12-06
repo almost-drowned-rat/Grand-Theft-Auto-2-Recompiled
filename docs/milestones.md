@@ -246,6 +246,9 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
       MINIMAP page; ARROW DISTANCE (0 % = the game's own, 100 % = the screen's edge); no dots on the
       minimap's rim - NEAR TARGET puts the far arrows there as arrows;
       GANG PHONES TRANSPARENCY the same for the gang phones and marks in the minimap
+- [x] Android #9 / #10: MODERN with a half-pushed stick jumped only as far as it walked (the ANALOGUE speed scaled the
+      jump) - the player fell short of platforms and crates. A jump now has the game's full speed as with CLASSIC
+      (headless test GTA2_TEST_STICK: half stick 0.6 -> 1.3 blocks, the same as CLASSIC)
 
 ## v1.2.1 (maintainer 2026-12-05)
 - [x] Own waypoint on the MAP page (see above)
