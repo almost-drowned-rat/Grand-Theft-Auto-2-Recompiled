@@ -174,7 +174,7 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   NAVIGATION ARROWS no longer moves it. The exit arrow = a script arrow (+0x28 == 0) whose target lies within 8
   blocks of a church trigger (command 0x1B6). The arrow draw runs a pass at the player and a pass on the rim, each
   with the arrows wanted there (`arrow_wanted`); in the map the exit has its own circle (blip keep_on_edge 3).
-* **GANG ARROWS TRANSPARENCY** `gang_arrow_alpha` (issue #24): shown 0 .. 100 % in 5 % steps, stored as the strength 100 .. 0. **GANG PHONES TRANSPARENCY** `gang_map_alpha`: the same for the phones and the gang arrow marks drawn in the minimap (blip colour alpha). Below 100 % the arrow draw runs twice:
+* **GANG ARROWS TRANSPARENCY** `gang_arrow_alpha` (issue #24): shown OFF / 5 .. 100 % in 5 % steps, stored as the strength 100 .. 0; the arrows use 0.6 x the shown value (100 % = alpha x 0.4: past that they were hardly seen, maintainer 2026-12-06). **GANG PHONES TRANSPARENCY** `gang_map_alpha`: the same for the phones and the gang arrow marks drawn in the minimap (blip colour alpha). Below 100 % the arrow draw runs twice:
   first without the gang arrows, then only them with `gbh_alpha_scale` (vertex alpha x s); on the rim each draw gets 1 - (1 - s)^(1/n): the outline n = 4 (shifted copies), the arrow n = 3.
   stacked draws use 1 - (1 - s)^(1/3) each.
 

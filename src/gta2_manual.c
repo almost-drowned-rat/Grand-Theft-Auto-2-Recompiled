@@ -1111,8 +1111,10 @@ static void arrows_call(RECOMP_PARAMS, uint32_t mgr, uint32_t ret, int first, fl
 
 static float gang_arrow_alpha(void)
 {
-    int c = opt_get(OPT_GANG_ARROW_ALPHA);   /* TRANSPARENCY in 5 % steps: choice c = c x 5 % */
-    return c > 0 && c <= 20 ? 1.0f - 0.05f * (float)c : 1.0f;
+    /* TRANSPARENCY in 5 % steps (choice c = c x 5 %); 100 % = the old 60 % (maintainer 2026-12-06: from there on they
+     * are hardly seen - the game's arrow is see-through already), so the scale runs 0 .. 0.6 */
+    int c = opt_get(OPT_GANG_ARROW_ALPHA);
+    return c > 0 && c <= 20 ? 1.0f - 0.03f * (float)c : 1.0f;
 }
 
 /* the arrows moved to the minimap's rim (maintainer 2026-12-03): a thin dark outline - their shape in black, shifted by
