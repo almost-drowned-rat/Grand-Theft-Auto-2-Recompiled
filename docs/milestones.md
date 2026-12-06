@@ -240,6 +240,14 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 - [ ] Linux AppImage (Win2000 launcher), Windows zip, Android APK
 - [ ] Release notes per version, link to the Android version
 
+## v1.3.4
+- [x] Patch 1.03 built in: the fixes of Rockstar's 1999 patch to the mission scripts, which the freeware lacks, are
+      applied in memory to the unmodified scripts (no patch files needed or shipped; modded scripts untouched):
+      Residential's done bonus cars no longer come back after loading a save, its second kill frenzy can be
+      finished, the rm1 phones go dead after the job, Industrial's "all jobs of this gang done" comes once,
+      Industrial multiplayer's two floating parked cars stand on the ground (docs/re/scripts.md)
+- [x] Network version 2 (the Industrial multiplayer change reaches the world)
+
 ## v1.3.3 (maintainer 2026-12-06)
 - [x] Issue #15: a car's shot with nobody at the wheel and no turret no longer crashes (sub_004BE980 at 0x00490366)
 - [x] Issue #24: LEVEL EXIT ARROW on its own (AT PLAYER / ON MINIMAP / BOTH / OFF) and GANG ARROWS TRANSPARENCY (0 .. 100 % in 5 % steps) on the

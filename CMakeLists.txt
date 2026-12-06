@@ -77,6 +77,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_saveany.c
     src/gta2_profiles.c
     src/gta2_osk.c
+    src/gta2_scrfix.c
     src/mods/gta2_mods.c
     src/render/vid.c
     src/render/gbh.c

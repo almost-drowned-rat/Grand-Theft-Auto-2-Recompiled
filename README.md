@@ -53,7 +53,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 📻 | **Radio and MIXTAPE** | - hold L3 in a car: a car radio, pick the station from a list or turn the TUNE knob, with real noise in between<br>- REMEMBER RADIO STATION: your last station in every car<br>- your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
 | 🌍 | **11 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese with the translations pack<br>- all game texts |
-| 🕹️ | **Gameplay extras** | - a short sprint with a stamina bar<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
+| 🕹️ | **Gameplay extras** | - the fixes of the official patch 1.03 built in: no patch to install<br>- a short sprint with a stamina bar<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
 | 📱 | **Android** | - the same game on phones and handhelds<br>- touch controls of your own layout<br>- any gamepad, also built-in controls<br>- [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
 
 ## Play in three steps
@@ -269,6 +269,10 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 | Release | File | `gta2.exe` SHA-1 |
 |---|---|---|
 | Rockstar freeware release (2004, build 2004-04-27) | `GTA2.exe` installer, about 360 MB | `646e1d479fa2aea12b3ff448fa23f6362f9e012f` |
+
+The freeware release lacks the script fixes of Rockstar's patch 1.03 (1999). The port applies them in memory to the
+unmodified scripts, so you do not need the patch; modded scripts are left as they are
+([docs/re/scripts.md](docs/re/scripts.md)).
 
 ## Building from source
 
