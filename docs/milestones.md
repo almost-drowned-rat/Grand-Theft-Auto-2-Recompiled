@@ -243,8 +243,8 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
 ## v1.3.3 (maintainer 2026-12-06)
 - [x] Issue #15: a car's shot with nobody at the wheel and no turret no longer crashes (sub_004BE980 at 0x00490366)
 - [x] Issue #24: LEVEL EXIT ARROW on its own (AT PLAYER / ON MINIMAP / BOTH / OFF) and GANG ARROWS TRANSPARENCY (0 .. 100 % in 5 % steps) on the
-      MINIMAP page; ARROW DISTANCE (0 % = the game's own, 100 % = the screen's edge); a dot on the
-      minimap's rim only with NEAR TARGET;
+      MINIMAP page; ARROW DISTANCE (0 % = the game's own, 100 % = the screen's edge); no dots on the
+      minimap's rim - NEAR TARGET puts the far arrows there as arrows;
       GANG PHONES TRANSPARENCY the same for the gang phones and marks in the minimap
 
 ## v1.2.1 (maintainer 2026-12-05)

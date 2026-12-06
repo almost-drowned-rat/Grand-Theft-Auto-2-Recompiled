@@ -446,6 +446,7 @@ static int exit_mode(void)
     return m == EX_MAP && !opt_get(OPT_MINIMAP) ? EX_PLAYER : m;
 }
 /* an arrow wanted at the player (rim 0) / on the minimap (rim 1) */
+static int arrow_far(uint32_t a);
 static int arrow_wanted(uint32_t a, int rim)
 {
     if (arrow_is_exit(a)) {
@@ -455,7 +456,10 @@ static int arrow_wanted(uint32_t a, int rim)
     if (arrow_hidden_tutorial(a))
         return 0;
     int m = nav_mode();
-    return rim ? (m == NAV_MAP || m == NAV_BOTH) && opt_get(OPT_MINIMAP) : m == NAV_PLAYER || m == NAV_NEAR || m == NAV_BOTH;
+    /* NEAR TARGET: the far ones on the minimap's rim as the game's arrows (maintainer 2026-12-06: not as dots - the
+     * same colours and transparency as the arrows) */
+    return rim ? (m == NAV_MAP || m == NAV_BOTH || (m == NAV_NEAR && arrow_far(a))) && opt_get(OPT_MINIMAP)
+               : m == NAV_PLAYER || m == NAV_NEAR || m == NAV_BOTH;
 }
 
 /* churches: the level script's command 0x1B6 (trigger rect centre at cmd+0x0C / +0x10), read once per script */
@@ -837,9 +841,9 @@ static void draw_blips(X86Ctx *ctx, const view *v, float pz)
                 continue;   /* only on the rim (a gang phone arrow: the phone itself is drawn) */
             if (!in && b->keep_on_edge == 3)
                 continue;   /* only in the map (the level exit: outside, the game's own arrow is on the rim) */
-            if (!in && b->keep_on_edge == 1 && nav_mode() != NAV_NEAR && v == &g_mm)
+            if (!in && b->keep_on_edge == 1 && v == &g_mm)
                 continue;   /* outside the minimap: its arrow is shown (on the rim or at the player) - no dot as
-                             * well (maintainer 2026-12-06); NEAR TARGET keeps the dot */
+                             * well (maintainer 2026-12-06) */
             if (!in) {
                 if (!b->keep_on_edge)
                     continue;
@@ -872,6 +876,25 @@ static void draw_blips(X86Ctx *ctx, const view *v, float pz)
 /* ---- NAVIGATION ARROWS ------------------------------------------------------------------------ */
 
 #define NEAR_BLOCKS 14.0f   /* NEAR TARGET: an arrow shows within about two screens of its target */
+
+/* NEAR TARGET: the arrow's target further than NEAR_BLOCKS from the player (or its car / RC car) */
+static int arrow_far(uint32_t a)
+{
+    uint32_t t = wr_rd32(a + 0x78), ped = gta2_control_ped();
+    if (!t || !wr_mem_valid(t, 0x24) || !ped || !wr_mem_valid(ped, 0x1B8))
+        return 0;
+    float px = q14(wr_rd32(ped + 0x1AC)), py = q14(wr_rd32(ped + 0x1B0));
+    uint32_t car = wr_rd32(ped + 0x16C);
+    if (car && wr_mem_valid(car, 0x54)) {
+        uint32_t spr = wr_rd32(car + 0x50);
+        if (spr && wr_mem_valid(spr, 0x20)) {
+            px = q14(wr_rd32(spr + 0x14));
+            py = q14(wr_rd32(spr + 0x18));
+        }
+    }
+    float dx = q14(wr_rd32(t + 0x14)) - px, dy = q14(wr_rd32(t + 0x18)) - py;
+    return dx * dx + dy * dy > NEAR_BLOCKS * NEAR_BLOCKS;
+}
 
 /* ON MINIMAP (maintainer 2026-12-03: the game's own arrows - their see-through texture and colours): each arrow the game
  * shows is moved for this draw to the minimap's rim, on the line from the map's middle (the player) towards its target;
@@ -970,7 +993,7 @@ void gta2_radar_arrows_push(X86Ctx *ctx, uint32_t mgr)
 uint32_t gta2_radar_arrows_rim(uint32_t mgr)
 {
     int m = nav_mode(), e = exit_mode();
-    if (!opt_get(OPT_MINIMAP) || !(m == NAV_MAP || m == NAV_BOTH || e == EX_MAP || e == EX_BOTH))
+    if (!opt_get(OPT_MINIMAP) || !(m == NAV_MAP || m == NAV_BOTH || m == NAV_NEAR || e == EX_MAP || e == EX_BOTH))
         return 0xFFFFFFFFu;
     return arrows_to_rim(mgr);
 }

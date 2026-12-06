@@ -178,7 +178,8 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
   screen's edge (inset by half an arrow + 3). The player's screen place comes from the game's own projection
   `sub_004B90E0` (thiscall render camera `[0x5E3CC4]`, (x, y, z Q14, int *sx, int *sy), ret 20) - the arrows'
   units, raw game pixels (480 lines) in Q14. (The first try used the renderer's screen <-> map fit, whose units
-  are not the arrows': the arrows jumped corners.) Outside the minimap no dot then (only NEAR TARGET keeps it).
+  are not the arrows': the arrows jumped corners.) Outside the minimap no dot then. NEAR TARGET: the far arrows go to the minimap's rim as the game's arrows
+  (same colours, outline and transparency; they were light dots before, maintainer 2026-12-06).
 * **LEVEL EXIT ARROW** `exit_arrow` (issue #24): AT PLAYER / **ON MINIMAP** (default) / BOTH / OFF, on its own -
   NAVIGATION ARROWS no longer moves it. The exit arrow = a script arrow (+0x28 == 0) whose target lies within 8
   blocks of a church trigger (command 0x1B6). The arrow draw runs a pass at the player and a pass on the rim, each
