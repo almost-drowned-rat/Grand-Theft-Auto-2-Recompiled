@@ -51,6 +51,9 @@ static const char *watch_read(const char *rel)
     return g_prev_read_map ? g_prev_read_map(rel) : NULL;
 }
 
+/* WEATHER: the level now loaded, as the game named its files (guest-relative; "" = none yet) */
+const char *gta2_radar_level_sty(void) { return g_sty; }
+
 void gta2_radar_init(void)
 {
     if (g_wr_read_map == watch_read)

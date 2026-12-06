@@ -101,6 +101,7 @@ enum {
     OPT_EXIT_ARROW,        /* AT PLAYER / ON MINIMAP / BOTH / OFF: the arrow to the level's exit, on its own (issue #24) */
     OPT_GANG_ARROW_ALPHA,  /* 100% .. 25%: how solid the gang arrows are drawn (issue #24) */
     OPT_GANG_MAP_ALPHA,    /* 100% .. 25%: the same for the gang phones and gang arrow marks in the minimap (issue #24) */
+    OPT_WEATHER_FOG,       /* OFF / LIGHT / MEDIUM / THICK: ENHANCEMENTS > WEATHER > FOG (gta2_fog.c, 2026-12-06) */
     OPT_COUNT
 };
 

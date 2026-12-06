@@ -116,6 +116,8 @@ static const char *const l_shape[] = { "SQUARE", "ROUND" };
 static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
 /* LEVEL EXIT ARROW / GANG ARROWS (issue #24) */
+static const char *const v_fog[] = { "off", "light", "medium", "thick" };
+static const char *const l_fog[] = { "OFF", "LIGHT", "MEDIUM", "THICK" };
 static const char *const v_exitarrow[] = { "player", "minimap", "both", "off" };
 static const char *const l_exitarrow[] = { "AT PLAYER", "ON MINIMAP", "BOTH", "OFF" };
 static const char *const v_galpha[] = { "100", "95", "90", "85", "80", "75", "70", "65", "60", "55", "50", "45", "40", "35", "30", "25", "20", "15", "10", "5", "0" };
@@ -344,6 +346,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_EXIT_ARROW]     = { "LEVEL EXIT ARROW", "exit_arrow", 4, v_exitarrow, l_exitarrow, 1, apply_nothing },   /* issue #24 */
     [OPT_GANG_ARROW_ALPHA] = { "GANG ARROWS TRANSPARENCY", "gang_arrow_alpha", 21, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
     [OPT_GANG_MAP_ALPHA] = { "GANG PHONES TRANSPARENCY", "gang_map_alpha", 21, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
+    /* ENHANCEMENTS > WEATHER (maintainer 2026-12-06): off by default - the original picture */
+    [OPT_WEATHER_FOG]    = { "FOG", "weather_fog", 4, v_fog, l_fog, 0, apply_nothing },
     [OPT_BLIP_MISSIONS]  = { "MISSIONS", "minimap_missions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_BLIP_PLACES]    = { "CHURCHES + GARAGES", "minimap_places", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* all symbols on by default (maintainer 2026-12-03: "players can switch them off if they like") */
