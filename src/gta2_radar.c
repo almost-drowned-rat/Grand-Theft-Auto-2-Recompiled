@@ -223,6 +223,15 @@ static int shapes_ready(void)
 #define C_FRENZY  RGB(230, 25, 25)
 #define C_POLICE  RGB(60, 110, 255)
 
+/* GANG ON MINIMAP (issue #24): a gang mark's colour with its alpha x 100 / 75 / 50 / 25 % */
+static uint32_t gang_map_col(uint32_t c)
+{
+    static const uint32_t pct[4] = { 100, 75, 50, 25 };
+    int k = opt_get(OPT_GANG_MAP_ALPHA);
+    uint32_t p = k >= 0 && k < 4 ? pct[k] : 100;
+    return (c & 0x00FFFFFFu) | ((c >> 24) * p / 100u) << 24;
+}
+
 /* object models (docs/re/minimap.md 3.2; COLLECT_n = 200 + n, names after the GTA 2 script compiler's
  * list: 00..23 weapons incl. car weapons, 28..40 power-ups) */
 #define M_PHONE_RED0 0xB0
@@ -576,7 +585,7 @@ static void collect_blips(float pz)
             float size = 1.0f;
             if (m >= M_PHONE_RED0 && m <= M_PHONE_GREEN1) {
                 static const uint32_t pc[3] = { C_RED, C_YELLOW, C_GREEN };
-                on = missions, shape = SH_RING, col = pc[(m - M_PHONE_RED0) / 2], size = 1.15f;
+                on = missions, shape = SH_RING, col = gang_map_col(pc[(m - M_PHONE_RED0) / 2]), size = 1.15f;
             } else if (m == M_GARAGE) {
                 /* a garage block: four doors side by side (log of wil: obj+0x26 = a respray colour, FA, FB,
                  * FE - the spray shop and three car-weapon shops), one blip per block */
@@ -667,6 +676,8 @@ static void collect_blips(float pz)
             uint32_t c = gang ? gang_colour(gang) : C_MISSION;   /* a gang's arrow in its colour, as the game's */
             if (col == 5 && (wr_time_ms() / 300u) % 2u)
                 c = 0xFFFFFFFFu;   /* flashing */
+            if (gang)
+                c = gang_map_col(c);
             add_blip(q14(wr_rd32(t + 0x14)), q14(wr_rd32(t + 0x18)), q14(wr_rd32(t + 0x1C)), SH_CIRCLE, c,
                      phone ? 2 : 1, 1.35f);
         }
@@ -770,13 +781,13 @@ static int sym_ready(void)
 }
 
 /* an object's own picture centred at (sx, sy), d pixels across; 0 if it has none */
-static int draw_official(int frame, float sx, float sy, float d)
+static int draw_official(int frame, float sx, float sy, float d, uint32_t alpha)
 {
     int k = frame >= 0 ? sym_cell(frame) : -1;
     if (k < 0 || !sym_ready())
         return 0;
     float u0 = (float)(k % 8) / 8.0f, v0 = (float)(k / 8) / 8.0f;
-    gbh_port_atlas_quad(g_sym, sx - d / 2, sy - d / 2, d, d, u0, v0, u0 + 0.125f, v0 + 0.125f, 0xFFFFFFFFu, 0);
+    gbh_port_atlas_quad(g_sym, sx - d / 2, sy - d / 2, d, d, u0, v0, u0 + 0.125f, v0 + 0.125f, 0x00FFFFFFu | (alpha & 0xFF000000u), 0);
     return 1;
 }
 
@@ -813,7 +824,7 @@ static void draw_blips(X86Ctx *ctx, const view *v, float pz)
                     sy = fminf(fmaxf(sy, v->y + h), v->y + v->s - h);
                 }
             }
-            if (b->frame >= 0 && draw_official(b->frame, sx, sy, d * 1.6f))   /* the game's own picture */
+            if (b->frame >= 0 && draw_official(b->frame, sx, sy, d * 1.6f, b->colour))   /* the game's own picture */
                 continue;
             int shape = b->shape;
             if (b->keep_on_edge) {   /* height: above / below the player by more than one floor */
@@ -1127,7 +1138,7 @@ const char *gta2_radar_legend(X86Ctx *ctx, int n, float x, float y, float d)
                 : it->model >= 0 ? model_frame(it->model) : -1;
         if (f >= 0 && it->model == M_WEAPON0)
             f |= 0x10000;   /* the weapon lies (maintainer 2026-12-03) */
-        if (f >= 0 && draw_official(f, x, y, d * 1.6f))
+        if (f >= 0 && draw_official(f, x, y, d * 1.6f, 0xFFFFFFFFu))
             return it->label;
         if (it->shape == SH_PLAYER) {
             if (arrow_ready())

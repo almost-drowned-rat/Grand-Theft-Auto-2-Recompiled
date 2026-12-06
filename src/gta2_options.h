@@ -99,6 +99,7 @@ enum {
     OPT_IZOOM, OPT_IZOOM_CAR, /* INSTANT ZOOM's factor on foot / in a car, 0.6X .. 2.0X (maintainer 2026-12-05) */
     OPT_EXIT_ARROW,        /* ON / MINIMAP ONLY / OFF: the arrow to the level's exit once the score is reached (issue #24) */
     OPT_GANG_ARROW_ALPHA,  /* 100% .. 25%: how solid the gang arrows are drawn (issue #24) */
+    OPT_GANG_MAP_ALPHA,    /* 100% .. 25%: the same for the gang phones and gang arrow marks in the minimap (issue #24) */
     OPT_COUNT
 };
 

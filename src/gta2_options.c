@@ -338,6 +338,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */
     [OPT_EXIT_ARROW]     = { "LEVEL EXIT ARROW", "exit_arrow", 3, v_exitarrow, l_exitarrow, 0, apply_nothing },   /* issue #24 */
     [OPT_GANG_ARROW_ALPHA] = { "GANG ARROWS", "gang_arrow_alpha", 4, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
+    [OPT_GANG_MAP_ALPHA] = { "GANG ON MINIMAP", "gang_map_alpha", 4, v_galpha, l_galpha, 0, apply_nothing },   /* issue #24 */
     [OPT_BLIP_MISSIONS]  = { "MISSIONS", "minimap_missions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_BLIP_PLACES]    = { "CHURCHES + GARAGES", "minimap_places", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* all symbols on by default (maintainer 2026-12-03: "players can switch them off if they like") */
