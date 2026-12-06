@@ -173,7 +173,7 @@ A dead target is cleared (type 0) [V 0x004C7DD9].
 * **LEVEL EXIT ARROW** `exit_arrow` (issue #24): ON / MINIMAP ONLY / OFF. The exit arrow = a script arrow
   (+0x28 == 0) whose target lies within 8 blocks of a church trigger (command 0x1B6). MINIMAP ONLY hides it at
   the player only (rim arrow and circle stay), OFF everywhere.
-* **GANG ARROWS** `gang_arrow_alpha` (issue #24): 100 / 75 / 50 / 25 %. **GANG ON MINIMAP** `gang_map_alpha`: the same for the phones and the gang arrow marks drawn in the minimap (blip colour alpha). Below 100 % the arrow draw runs twice:
+* **GANG ARROWS TRANSPARENCY** `gang_arrow_alpha` (issue #24): shown 0 / 25 / 50 / 75 %, stored as the strength 100 / 75 / 50 / 25. **GANG PHONES TRANSPARENCY** `gang_map_alpha`: the same for the phones and the gang arrow marks drawn in the minimap (blip colour alpha). Below 100 % the arrow draw runs twice:
   first without the gang arrows, then only them with `gbh_alpha_scale` (vertex alpha x s); on the rim the three
   stacked draws use 1 - (1 - s)^(1/3) each.
 
