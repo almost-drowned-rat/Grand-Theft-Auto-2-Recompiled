@@ -310,6 +310,11 @@ never committed.
   (issue #12, from his analog-physics-v2 branch), the idea of the CUSTOM mapping by function with its own MOVEMENT
   (issue #12), and the shader report that found the Windows crash (issue #4)
 
+<a href="https://github.com/ThirThee"><img src="https://github.com/ThirThee.png" width="48" alt="ThirThee"></a>
+
+- [ThirThee](https://github.com/ThirThee) - the icon and logo (Android issue #11), and the save that found the jump
+  bug (Android issue #10)
+
 ## Thanks
 
 - Rockstar Games for releasing GTA 2 as freeware
