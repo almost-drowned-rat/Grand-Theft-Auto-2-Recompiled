@@ -247,9 +247,11 @@ Ideas from reG2 issue #85 (another project: ideas only, none of its code).
       finished, the rm1 phones go dead after the job, Industrial's "all jobs of this gang done" comes once,
       Industrial multiplayer's two floating parked cars stand on the ground (docs/re/scripts.md)
 - [x] Network version 2 (the Industrial multiplayer change reaches the world)
-- [x] ENHANCEMENTS > WEATHER > FOG (OFF / LIGHT / MEDIUM / THICK, off by default): wisps of the game's own steam, smoke
-      and dust sprites plus a veil, in the world's light (src/gta2_fog.c, from the weather work on agent-l/rain);
-      rain, snow and thunderstorm follow on the same page
+- [x] ENHANCEMENTS > WEATHER (off by default): FOG of the game's own steam, smoke and dust sprites plus a veil, in the
+      world's light (src/gta2_fog.c, from the weather work on agent-l/rain). Dynamic like real fog
+      (src/gta2_weather.c): the density wanders, banks roll in and clear; MODE ALWAYS / RANDOM (forms at night and
+      sunrise, lifts in the morning; default) / BY TIME OF DAY; FOG STRENGTH LIGHT / MEDIUM / THICK. Rain, snow and
+      the thunderstorm plug into the same control later
 
 ## v1.3.3 (maintainer 2026-12-06)
 - [x] Issue #15: a car's shot with nobody at the wheel and no turret no longer crashes (sub_004BE980 at 0x00490366)

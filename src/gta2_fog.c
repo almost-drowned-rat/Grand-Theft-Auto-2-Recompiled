@@ -14,8 +14,8 @@
  * Lit by the world's light (dark at night). Purely a picture, own random numbers: multiplayer lockstep untouched.
  * Time runs on the game's ticks (a paused game holds it still).
  *
- * Strength: ENHANCEMENTS > WEATHER > FOG = OFF / LIGHT / MEDIUM / THICK (settings.ini weather_fog); dev: GTA2_FOG=0..3
- * overrides it.
+ * When and how strong: ENHANCEMENTS > WEATHER (gta2_weather.c: MODE, FOG STRENGTH LIGHT / MEDIUM / THICK, the fades);
+ * dev: GTA2_FOG=0..3 sets a strength at once.
  */
 #include "wr.h"
 #include "gta2_options.h"
@@ -63,11 +63,17 @@ static float rnd01(void)
     return (float)(g_rng >> 8) / 16777216.0f;
 }
 
-static int strength(void)
+float gta2_weather_fog(void);   /* gta2_weather.c: the density, 0 none, 1 LIGHT .. 3 THICK */
+
+/* the density this frame (dev: GTA2_FOG=0..3 fixed) */
+static float density(void)
 {
     const char *e = getenv("GTA2_FOG");
-    int v = e && *e ? atoi(e) : opt_get(OPT_WEATHER_FOG);
-    return v < 0 ? 0 : v > 3 ? 3 : v;
+    if (e && *e) {
+        float v = (float)atof(e);
+        return v < 0 ? 0 : v > 3 ? 3 : v;
+    }
+    return gta2_weather_fog();
 }
 
 /* one game sprite as a soft white wisp: alpha from brightness, UP x bigger (bilinear), blurred, a clear border */
@@ -206,8 +212,8 @@ static void spawn(wisp *p, const float r[4], float ground, float camz, int fill)
 
 void gta2_fog_draw(void)
 {
-    int st = strength();
-    if (!st) {
+    float dens = density();
+    if (dens <= 0.001f) {
         g_nw = 0;
         return;
     }
@@ -228,7 +234,16 @@ void gta2_fog_draw(void)
      * 1.5x the wisps, 1.5x the veil, the wisps' alpha 1.5x (capped) */
     static const int k_count[4] = { 0, 27, 51, 84 };
     static const float k_veil[4] = { 0, 0.105f, 0.21f, 0.36f }, k_alpha[4] = { 0, 0.33f, 0.48f, 0.60f };
-    int want = k_count[st];
+    /* the density between the three strengths (below LIGHT: LIGHT faded) */
+    int lo = dens < 1 ? 0 : dens >= 3 ? 2 : (int)dens, hi = lo + 1;
+    float t = dens - (float)lo;
+    float n_wisps = (float)k_count[lo] + ((float)k_count[hi] - (float)k_count[lo]) * t;
+    float veil = k_veil[lo] + (k_veil[hi] - k_veil[lo]) * t, alpha = k_alpha[lo] + (k_alpha[hi] - k_alpha[lo]) * t;
+    if (dens < 1) {   /* LIGHT's wisps, fainter */
+        n_wisps = (float)k_count[1];
+        alpha = k_alpha[1] * dens;
+    }
+    int want = (int)(n_wisps + 0.5f);
 
     uint16_t t16 = wr_rd16(TICK_PTR);
     if (!g_tinit) {
@@ -262,7 +277,7 @@ void gta2_fog_draw(void)
     uint32_t rgb = (uint32_t)(fog[0] * 255.0f) | (uint32_t)(fog[1] * 255.0f) << 8 | (uint32_t)(fog[2] * 255.0f) << 16;
 
     /* the veil first, the wisps over it (lower ones first) */
-    gbh_fog_veil(rgb | (uint32_t)(k_veil[st] * 255.0f) << 24);
+    gbh_fog_veil(rgb | (uint32_t)(veil * 255.0f) << 24);
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < g_nw; i++) {
             const wisp *p = &g_w[i];
@@ -270,7 +285,7 @@ void gta2_fog_draw(void)
                 continue;
             float a = (float)p->age / (float)p->life;
             float f = a < 0.2f ? a / 0.2f : a > 0.75f ? (1.0f - a) / 0.25f : 1.0f;   /* fade in / out */
-            uint32_t al = (uint32_t)(k_alpha[st] * f * 255.0f);
+            uint32_t al = (uint32_t)(alpha * f * 255.0f);
             gbh_map_sprite(g_tex[p->pic], p->x, p->y, p->z, p->size, p->size * g_aspect[p->pic], p->rot,
                            rgb | al << 24, 0);
         }

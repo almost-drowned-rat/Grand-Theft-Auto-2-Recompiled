@@ -194,9 +194,13 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   stay), a lamp broken in a crash stays dark; a full day takes 12 (default), 24, 48 or 96 minutes, or set each phase's length
   to the second yourself (a phase at 0:00 is skipped - e.g. only daylight). A new game starts at 18:00, a loaded
   save at a random hour; the pause menu shows the time
-- **Weather** (ENHANCEMENTS > WEATHER, off by default): FOG in three strengths - LIGHT, MEDIUM, THICK - made only of the
-  game's own pictures (its steam, smoke and dust clouds): soft wisps drifting at a few heights plus a thin veil, in the
-  world's light (darker at night). Purely a picture: multiplayer is not affected
+- **Weather** (ENHANCEMENTS > WEATHER, off by default): fog made only of the game's own pictures (its steam, smoke and
+  dust clouds) - soft wisps drifting at a few heights plus a thin veil, in the world's light (dark at night). It
+  behaves like real fog: it thickens and thins, a bank can roll in or clear at once. MODE RANDOM (default): fog forms
+  by itself at night or at sunrise, slowly or suddenly, and lifts or burns off in the morning (with the day / night
+  cycle off: it comes and goes every few minutes); ALWAYS; BY TIME OF DAY: clear or fog for each of day, sunset,
+  night and sunrise. FOG STRENGTH (LIGHT / MEDIUM / THICK) sets how thick it gets. Purely a picture: multiplayer is
+  not affected
 - **Save anywhere** (on by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in
   water or off the street) into one of 10 slots (SAVE 1 - SAVE 10, asks before overwriting), and LOAD GAME in the
   main menu brings you back exactly where you saved; the church saves work as before. An **autosave** (its own switch

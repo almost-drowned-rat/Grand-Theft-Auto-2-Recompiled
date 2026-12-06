@@ -75,6 +75,7 @@ set(GTA2_PORT_SOURCES
     src/gta2_carfire.c
     src/gta2_fx.c
     src/gta2_fog.c
+    src/gta2_weather.c
     src/gta2_saveany.c
     src/gta2_profiles.c
     src/gta2_osk.c

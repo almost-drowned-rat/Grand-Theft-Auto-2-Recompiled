@@ -213,8 +213,11 @@ static const gta2_shader_item *g_browse_items;
  * the game started with opens the pop-up RESTART? (RESTART NOW / RESTART LATER) - every time */
 /* 2026-11-28 (maintainer): the lines with a page of their own first (after SPRINT), the other choices, then the ON / OFF
  * switches - "first the complicated options, then the on / off switches" */
-/* ENHANCEMENTS > WEATHER (maintainer 2026-12-06): made of the game's own pictures; FOG first, more kinds later */
-static const mline l_weather[] = { { NULL, L_OPT, OPT_WEATHER_FOG } };
+/* ENHANCEMENTS > WEATHER (maintainer 2026-12-06): made of the game's own pictures; WEATHER ON / OFF, the MODE, the FOG's strength, then BY TIME OF DAY's
+ * choice per phase; rain, snow, thunderstorm later */
+static const mline l_weather[] = { { NULL, L_OPT, OPT_WEATHER }, { NULL, L_OPT, OPT_WEATHER_MODE }, { NULL, L_OPT, OPT_WEATHER_FOG },
+                                   { NULL, L_OPT, OPT_WEATHER_DAY }, { NULL, L_OPT, OPT_WEATHER_SUNSET },
+                                   { NULL, L_OPT, OPT_WEATHER_NIGHT }, { NULL, L_OPT, OPT_WEATHER_SUNRISE } };
 static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PAGE, VP_MINIMAP },
                                     { "SPRINT", L_PAGE, VP_SPRINTBAR },
                                     { "DAY / NIGHT", L_PAGE, VP_DAYNIGHT },
