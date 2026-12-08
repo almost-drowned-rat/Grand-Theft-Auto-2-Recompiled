@@ -24,6 +24,9 @@
 #include <sys/types.h>
 #include <unistd.h>
 #endif
+#ifdef __APPLE__
+#include <mach-o/dyld.h>                    /* _NSGetExecutablePath: no /proc/self/exe on macOS */
+#endif
 
 #define LP 1024
 #define MAX_ARGS 256
@@ -646,11 +649,20 @@ static int read_toolchain(L *l, Toolchain *t)
         }
     }
     SDL_free(text);
-    if (t->format != 2 || !safe_rel(t->clang) || !safe_rel(t->python))
+#ifdef __APPLE__
+    /* macOS: the system's compiler (the Xcode Command Line Tools: Apple's SDK may not be shipped), "/usr/bin/clang" */
+    int system_cc = !strcmp(t->clang, "/usr/bin/clang");
+#else
+    int system_cc = 0;
+#endif
+    if (t->format != 2 || (!system_cc && !safe_rel(t->clang)) || !safe_rel(t->python))
         return 0;
     if (t->zip[0] && (!safe_rel(t->zip) || !safe_rel(t->dest) || strlen(t->sha) != 64 || t->size <= 0))
         return 0;
-    join(l->clang, sizeof l->clang, l->tools, t->clang);
+    if (system_cc)
+        snprintf(l->clang, sizeof l->clang, "%s", t->clang);
+    else
+        join(l->clang, sizeof l->clang, l->tools, t->clang);
     join(l->python, sizeof l->python, l->tools, t->python);
     return 1;
 }
@@ -755,6 +767,21 @@ static int ensure_toolchain(L *l)
         xr_setup_ui_message(l->ui, 1, PACKAGE_INCOMPLETE);
         return 0;
     }
+#ifdef __APPLE__
+    /* /usr/bin/clang is only a stub until the Command Line Tools are installed: without them, macOS's own installer
+     * window is asked for and the player starts again afterwards */
+    if (!strcmp(l->clang, "/usr/bin/clang")) {
+        char *have_argv[] = { "/usr/bin/xcode-select", "-p", NULL };
+        char *install_argv[] = { "/usr/bin/xcode-select", "--install", NULL };
+        if (run_proc(l, have_argv, NULL, NULL) != 0) {
+            lg(l, "no Xcode Command Line Tools: xcode-select --install");
+            run_proc(l, install_argv, NULL, NULL);
+            xr_setup_ui_message(l->ui, 1, "GTA 2 is built with Apple's compiler: install the Command Line Tools in the "
+                                          "window macOS opened, then start the launcher again.");
+            return 0;
+        }
+    }
+#endif
     return 1;
 }
 
@@ -1469,6 +1496,14 @@ int gta_launcher_main(const GtaLauncherConfig *cfg, int argc, char **argv)
         snprintf(self, sizeof self, "%s", real);
         appimage = appdir = NULL;
         l.job = CreateJobObjectW(NULL, NULL);
+#elif defined(__APPLE__)
+        /* macOS (the zip's gta2_launcher): this program's own path, the root its folder (SDL_GetBasePath) */
+        char raw[LP];
+        uint32_t rn = sizeof raw;
+        real[0] = 0;
+        if (_NSGetExecutablePath(raw, &rn) == 0 && !realpath(raw, real))
+            snprintf(real, sizeof real, "%s", raw);
+        snprintf(self, sizeof self, "%s", real);
 #else
         ssize_t n = readlink("/proc/self/exe", real, sizeof real - 1);
         real[n > 0 ? n : 0] = 0;

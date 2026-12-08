@@ -244,6 +244,9 @@ def lift(a, mod):
 
 
 def cmd_lift(a):
+    # the lifter steps run in the toolkit's folder: relative paths (the README's) made absolute first
+    for k in ("game", "toolkit", "config", "work"):
+        setattr(a, k, os.path.abspath(getattr(a, k)))
     for mod in ([a.module] if a.module else ["gta2", "bink"]):
         rc = lift(a, mod)
         if rc:

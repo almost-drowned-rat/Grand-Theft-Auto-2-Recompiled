@@ -37,7 +37,7 @@ if(NOT MSVC)
 endif()
 
 # binkw32.dll, lifted the same way (tools/lift.sh bink) - the original decoder
-set(BINK_GEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/gen_bink/src")
+set(BINK_GEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/gen_bink/src" CACHE PATH "generated C of binkw32.dll (tools/lift.sh bink)")
 file(GLOB BINK_GEN_SOURCES CONFIGURE_DEPENDS "${BINK_GEN_DIR}/*.c")
 add_library(bink_gen OBJECT ${BINK_GEN_SOURCES})
 target_include_directories(bink_gen PRIVATE ${BINK_GEN_DIR})
