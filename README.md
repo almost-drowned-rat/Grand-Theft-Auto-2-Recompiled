@@ -300,6 +300,21 @@ Windows: the same steps with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw
 the SDL3 mingw development files (`-DCMAKE_PREFIX_PATH=<SDL3-devel>/x86_64-w64-mingw32`) and the Vulkan SDK's
 headers (`VULKAN_SDK`); `unshield.exe` for the installer step. `SDL3.dll` goes beside the built exe.
 
+macOS (Apple Silicon; Vulkan through MoltenVK, Homebrew for the rest): the same steps with the generated C passed
+to CMake. The toolkit's Python wants capstone and pefile (a venv: `python3 -m venv ../winrecomp/.venv`, then
+`../winrecomp/.venv/bin/pip install capstone pefile`).
+
+```sh
+brew install cmake ninja sdl3 molten-vk vulkan-loader vulkan-headers unshield
+python3 tools/setup_build.py extract --installer GTA2.exe --unshield "$(command -v unshield)" --work work --game run/game
+../winrecomp/.venv/bin/python tools/setup_build.py lift --game run/game --toolkit ../winrecomp --config config --work work
+cmake -S . -B build -G Ninja -DRECOMP_GEN_DIR="$PWD/work/gen/gta2/src" -DBINK_GEN_DIR="$PWD/work/gen/bink/src"
+ninja -C build
+WR_ROOT=run build/gta2_recomp
+```
+
+No macOS release yet (no launcher, app bundle or shader pack): a build from source.
+
 The release packaging: `docs/linux_release.md`, `docs/windows_release.md`. Generated C, game files and builds are
 never committed.
 
