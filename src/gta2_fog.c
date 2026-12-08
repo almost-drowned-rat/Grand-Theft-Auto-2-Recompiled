@@ -33,6 +33,8 @@ void gbh_world_light(float rgb[3]);
 void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, float rot, uint32_t rgba, int lit);
 const char *gta2_radar_level_sty(void);
 void gbh_fog_veil(uint32_t rgba);
+int gbh_fog_layer_begin(void);
+void gbh_fog_layer_end(void);
 
 #define TICK_PTR 0x005E5BF8u   /* u16, +1 per game tick, 30 per second */
 #define MAXWISP 96
@@ -278,6 +280,7 @@ void gta2_fog_draw(void)
 
     /* the veil first, the wisps over it (lower ones first) */
     gbh_fog_veil(rgb | (uint32_t)(veil * 255.0f) << 24);
+    int layer = g_nw > 0 && gbh_fog_layer_begin();   /* the wisps into the smaller fog layer (gbh.c) */
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < g_nw; i++) {
             const wisp *p = &g_w[i];
@@ -289,4 +292,6 @@ void gta2_fog_draw(void)
             gbh_map_sprite(g_tex[p->pic], p->x, p->y, p->z, p->size, p->size * g_aspect[p->pic], p->rot,
                            rgb | al << 24, 0);
         }
+    if (layer)
+        gbh_fog_layer_end();
 }

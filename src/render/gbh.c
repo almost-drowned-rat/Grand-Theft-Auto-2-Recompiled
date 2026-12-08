@@ -34,7 +34,10 @@ static const uint32_t k_fs[] =
 
 /* ---- state ---------------------------------------------------------------------------------- */
 
-enum { BLEND_OPAQUE, BLEND_ALPHA, BLEND_ADD, BLEND_N };
+/* BLEND_ACC: alpha blending into the fog layer (colour premultiplied, alpha = coverage, from a clear target);
+ * BLEND_PREMUL: that layer over the picture (ONE, 1 - alpha; the picture's alpha stays) - together exactly the same
+ * picture as blending each wisp onto it directly */
+enum { BLEND_OPAQUE, BLEND_ALPHA, BLEND_ADD, BLEND_ACC, BLEND_PREMUL, BLEND_N };
 
 /* wx..l: ENHANCED LIGHTING only (base alpha 255 = lit per pixel; zero for everything else) */
 typedef struct gvert {
@@ -164,6 +167,7 @@ static int g_vk_ready;
 /* current batch */
 static VkDescriptorSet g_bset;
 static int g_bblend = -1;
+static uint32_t g_layer_w, g_layer_h;   /* the fog layer is being drawn (its size), 0 = the game picture */
 static VkDeviceSize g_boff;
 static uint32_t g_bcount;
 static VkCommandBuffer g_bcmd;
@@ -273,6 +277,15 @@ static int pipes_init(void)
             if (b == BLEND_ALPHA) {
                 ba.srcColorBlendFactor = ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
                 ba.dstColorBlendFactor = ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+            } else if (b == BLEND_ACC) {
+                ba.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+                ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+                ba.dstColorBlendFactor = ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+            } else if (b == BLEND_PREMUL) {
+                ba.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+                ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+                ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+                ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
             } else {
                 ba.srcColorBlendFactor = ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
                 ba.dstColorBlendFactor = ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
@@ -320,8 +333,9 @@ static void flush(void)
         return;
     VkCommandBuffer cmd = g_bcmd;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_pipes[g_bblend]);
-    VkViewport v = { 0, 0, (float)g_gfx.tw, (float)g_gfx.th, 0, 1 };
-    VkRect2D sc = { { 0, 0 }, { g_gfx.tw, g_gfx.th } };
+    uint32_t vw = g_layer_w ? g_layer_w : g_gfx.tw, vh = g_layer_w ? g_layer_h : g_gfx.th;
+    VkViewport v = { 0, 0, (float)vw, (float)vh, 0, 1 };
+    VkRect2D sc = { { 0, 0 }, { vw, vh } };
     vkCmdSetViewport(cmd, 0, 1, &v);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     float W = (float)g_gfx.w, H = (float)g_gfx.h;
@@ -346,6 +360,8 @@ static void emit(VkDescriptorSet set, int blend, const gvert *v, uint32_t n)
     VkCommandBuffer cmd = gfx_begin_drawing();
     if (!cmd || !pipes_init())
         return;
+    if (g_layer_w && blend == BLEND_ALPHA)
+        blend = BLEND_ACC;
     if (cmd != g_bcmd || set != g_bset || blend != g_bblend) {
         flush();
         g_bcmd = cmd;
@@ -2431,6 +2447,71 @@ void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, floa
         light_quad(q, wp, rgba);
     gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
     emit(t->set, BLEND_ALPHA, gv, 6);
+}
+
+/* FOG layer (Android #17: THICK fog doubled a phone's power): the wisps cover the screen about a dozen times over,
+ * so they are drawn into a smaller picture (1 / GTA2_FOG_DIV of the size each way, default 2: a quarter of the
+ * pixels) and that is laid over the game picture once, filtered. The wisps are blurry: no visible difference.
+ * 0 = no layer (a renderer mod, no target): draw straight onto the picture. */
+static wr_vk_target *g_fog_t;
+int gbh_fog_layer_begin(void)
+{
+    static int div = -1;
+    if (div < 0) {
+        const char *e = getenv("GTA2_FOG_DIV");
+        div = e && *e ? atoi(e) : 2;
+        if (div > 8)
+            div = 8;
+        wr_log("[FOG] layer: 1/%d of the picture each way%s", div, div <= 1 ? " (off: straight onto the picture)" : "");
+    }
+    if (div <= 1 || g_mod_r || !g_gfx.cmd || !g_gfx.target || !g_gfx.in_target || !pipes_init())
+        return 0;
+    uint32_t w = (g_gfx.tw + (uint32_t)div - 1) / (uint32_t)div, h = (g_gfx.th + (uint32_t)div - 1) / (uint32_t)div;
+    static uint32_t fw, fh;
+    if (!g_fog_t || fw != w || fh != h) {
+        if (g_fog_t)
+            wr_vk_target_destroy(g_fog_t);
+        g_fog_t = wr_vk_target_create(w, h, g_gfx.linear);
+        fw = w;
+        fh = h;
+        if (!g_fog_t) {
+            WR_ONCE("[FOG] layer target failed - straight onto the picture");
+            return 0;
+        }
+    }
+    gbh_flush();
+    wr_vk_target_end();
+    wr_vk_target_begin(g_fog_t, 1, NULL);   /* cleared to 0, 0, 0, 0 */
+    g_layer_w = w;
+    g_layer_h = h;
+    return 1;   /* g_gfx.in_target stays 1: emit() draws into the open layer */
+}
+
+void gbh_fog_layer_end(void)
+{
+    if (!g_layer_w)
+        return;
+    gbh_flush();
+    wr_vk_target_end();
+    g_layer_w = g_layer_h = 0;
+    g_gfx.in_target = 0;
+    if (!gfx_begin_drawing())   /* the game picture's pass again (load) */
+        return;
+    float w = (float)g_gfx.w, h = (float)g_gfx.h;
+    gvert q[4];
+    memset(q, 0, sizeof q);
+    const float px[4] = { 0, w, w, 0 }, py[4] = { 0, 0, h, h }, u[4] = { 0, 1, 1, 0 }, v[4] = { 0, 0, 1, 1 };
+    for (int i = 0; i < 4; i++) {
+        q[i].x = px[i] - 0.5f;   /* the picture's edges (D3D pixel centres at integers) */
+        q[i].y = py[i] - 0.5f;
+        q[i].w = 1;
+        q[i].u = u[i];
+        q[i].v = v[i];
+        q[i].rgba = 0xFFFFFFFFu;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+    }
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(g_fog_t->set, BLEND_PREMUL, gv, 6);
 }
 
 /* FOG: a thin veil over the whole game screen (rgba: R in the low byte, alpha = thickness) */
