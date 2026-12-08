@@ -313,9 +313,9 @@ ninja -C build
 WR_ROOT=run build/gta2_recomp
 ```
 
-No macOS release yet (no launcher, app bundle or shader pack): a build from source.
+The macOS release (a zip with the launcher, no shader pack yet) is made by `tools/macos/release_macos.sh`.
 
-The release packaging: `docs/linux_release.md`, `docs/windows_release.md`. Generated C, game files and builds are
+The release packaging: `docs/linux_release.md`, `docs/windows_release.md`, `docs/macos_release.md`. Generated C, game files and builds are
 never committed.
 
 ## Contributors
