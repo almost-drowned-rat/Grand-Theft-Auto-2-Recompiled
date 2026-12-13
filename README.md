@@ -19,7 +19,6 @@
 <p align="center">
   <a href="#highlights">Highlights</a> ·
   <a href="#play-in-three-steps">Play in three steps</a> ·
-  <a href="#how-it-works">How it works</a> ·
   <a href="#features-in-detail">Features</a> ·
   <a href="#building-from-source">Building</a> ·
   <a href="https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android">Android</a>
@@ -61,20 +60,6 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 1. **Download** the build for your system below (or the [Android app](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android/releases/latest)).
 2. **Start it and pick your GTA 2** - the free 2004 installer `GTA2.exe` or a GTA 2 folder (and, if you like, the translations pack).
 3. **Wait a few minutes once** while your game is built - then play. Every later start goes straight in.
-
-## How it works
-
-```mermaid
-flowchart LR
-    A["Your GTA2.exe<br/>(2004 freeware installer)"] --> B["Unpack<br/>game files"]
-    B --> C["Translate<br/>x86 code to C"]
-    C --> D["Compile<br/>for your CPU"]
-    D --> E["Native GTA 2<br/>Vulkan + SDL3"]
-```
-
-The recompiled game runs the original game logic, function for function - the same city, the same missions, the
-same 30 game ticks a second. Everything around it is new: the renderer, sound, input, saves and all the options
-below. Because the game is built on your own machine from your own copy, neither the game's code nor its files are shipped here.
 
 ## Download and play
 
