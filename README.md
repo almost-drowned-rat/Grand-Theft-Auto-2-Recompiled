@@ -51,7 +51,7 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
 | 📻 | **Radio and MIXTAPE** | - hold L3 in a car: a car radio, pick the station from a list or turn the TUNE knob, with real noise in between<br>- REMEMBER RADIO STATION: your last station in every car<br>- TURN RADIO OFF: the radio off as a station of its own<br>- your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
-| 🌍 | **11 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese with the translations pack<br>- all game texts |
+| 🌍 | **12 languages** | - English and Spanish with the game<br>- German, French, Italian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese, Chinese and Korean with the translations pack<br>- all game texts |
 | 🕹️ | **Gameplay extras** | - the fixes of the official patch 1.03 built in: no patch to install<br>- a short sprint with a stamina bar<br>- JUMP ASSIST: jumps a little further, if you want<br>- the old GTA 2 Manager's settings: pedestrians, traffic<br>- the game's cheats as switches |
 | 📱 | **Android** | - the same game on phones and handhelds<br>- touch controls of your own layout<br>- any gamepad, also built-in controls<br>- [GTA 2 Recompiled for Android](https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled-Android) |
 
@@ -248,7 +248,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 - **MIXTAPE**, a radio station of your own: put your music (MP3, FLAC, Ogg Vorbis, WAV) into album folders under
   `media/`; it plays on like a radio station after the game's stations. All albums or one, in order or shuffled.
 - **Languages:** English and Spanish come with the game. The translations pack adds **German, French, Italian, Polish,
-  Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese and Chinese** (all game texts; the port's own menus stay English, radio station names stay as
+  Portuguese (Brazil), Portuguese (Portugal), Russian, Japanese, Chinese and Korean** (all game texts; the port's own menus stay English, radio station names stay as
   they are). Pick the language in the game's options.
 
 </details>
@@ -311,7 +311,7 @@ never committed.
 - Rockstar Games for releasing GTA 2 as freeware
 - [SDL](https://libsdl.org), [librashader](https://github.com/SnowflakePowered/librashader),
   [capstone](https://www.capstone-engine.org), [pefile](https://github.com/erocarrera/pefile),
-  [unshield](https://github.com/twogood/unshield), dr_libs, stb_vorbis, Noto fonts
+  [unshield](https://github.com/twogood/unshield), dr_libs, stb_vorbis, Noto Sans and Noto Sans CJK fonts (SIL OFL 1.1)
 - [Kenney](https://kenney.nl) for the button and key symbols ("Input Prompts", CC0)
 - Grumbel (Open Clip Art Library) and thehoodieguy02 (OpenGameArt) for the controller drawings, and the radio noise
   from [OpenGameArt](https://opengameart.org/node/140843) (all CC0; `assets/ui/CREDITS.md`, `assets/sfx/CREDITS.md`)
