@@ -469,8 +469,8 @@ void gta2_blast_draw(void)
                 /* (maintainer 2026-12-18, first look: single clouds, not joined, too big) many smaller, fainter billows
                  * that overlap - the density builds up between them; the ring's angles evenly spread (the golden
                  * angle), close enough to overlap; lower and smaller */
-                /* (maintainer 2026-12-18, second look: "verbinde alles ... ein großer dunkler kreis, erst der mittige und
-                 * danach wächst es nach außen wie ein richtiger plum") ONE dark round cloud: a dense core first, then
+                /* (maintainer 2026-12-18, second look: join it all into one big dark circle, the middle first, then
+                 * growing outward like a real plume) ONE dark round cloud: a dense core first, then
                  * its edge grows outward in the first second; new billows always fill the whole disc inside the edge
                  * (spread evenly over its area), each drifting a little outward and up - they overlap to one mass */
                 if (b->plume == 1) {
@@ -487,8 +487,8 @@ void gta2_blast_draw(void)
                         }
                     }
                 } else if (b->plume == 2) {
-                    /* MUSHROOM (the default; maintainer 2026-12-18 third look: "das andere war schon okay, es sollte nur
-                     * erst in der mitte starten und nach außen zu einem geschlossenen kreis wachsen"): ground ring, stem
+                    /* MUSHROOM (the default; maintainer 2026-12-18 third look: the rest was fine, it should only start in the
+                     * middle and grow outward to a closed circle): ground ring, stem
                      * and cap as before, but the cap starts in the middle and grows outward to a closed disc - each
                      * billow starts at the centre and rolls out to its own place inside the edge of the moment */
                     const float H = 1.9f;

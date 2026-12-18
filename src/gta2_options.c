@@ -115,6 +115,12 @@ static const char *const v_feet[] = { "off", "player", "npc", "all" };
 static const char *const l_feet[] = { "OFF", "PLAYER", "NPC", "ALL" };
 static const char *const v_cloud[] = { "off", "original", "mushroom", "plume", "random" };
 static const char *const l_cloud[] = { "OFF", "ORIGINAL", "MUSHROOM", "PLUME", "RANDOM" };
+/* MAP STYLE (maintainer 2026-12-18): the old map with its legend, or the whole screen with zoom and a panel */
+/* MENU STYLE (maintainer 2026-12-18): the pause menu as before, or a panel at the left over the dimmed game */
+static const char *const v_menust[] = { "original", "modern" };
+static const char *const l_menust[] = { "CLASSIC", "GTA VI" };   /* (maintainer 2026-12-18: the name only, own design) */
+static const char *const v_mapst[] = { "classic", "fullscreen" };
+static const char *const l_mapst[] = { "CLASSIC", "FULL SCREEN" };
 static const char *const v_debris[] = { "off", "few", "many" };
 static const char *const l_debris[] = { "OFF", "FEW", "MANY" };
 /* BUTTON STYLE (maintainer 2026-12-18): the symbols of the pad the player prefers, or AUTO by the pad plugged in */
@@ -124,10 +130,11 @@ static const char *const v_radiostyle[] = { "knob", "list" };
 static const char *const l_radiostyle[] = { "TUNE KNOB", "LIST" };
 static const char *const v_camspeed[] = { "off", "0.8", "1", "1.25", "1.5", "1.75", "2" };
 static const char *const l_camspeed[] = { "OFF", "0.8X", "1.0X", "1.25X", "1.5X", "1.75X", "2.0X" };
-static const char *const v_pback[] = { "dark", "clear" };   /* BORDER dropped (maintainer 2026-12-03) */
-static const char *const l_pback[] = { "DARK", "CLEAR" };
-static const char *const v_shape[] = { "square", "round" };
-static const char *const l_shape[] = { "SQUARE", "ROUND" };
+static const char *const v_pback[] = { "dark", "clear", "blurred" };   /* BORDER dropped (maintainer 2026-12-03) */
+static const char *const l_pback[] = { "DARK", "CLEAR", "BLURRED" };
+/* WIDE (maintainer 2026-12-18): a wide rectangle with rounded corners */
+static const char *const v_shape[] = { "square", "round", "wide" };
+static const char *const l_shape[] = { "SQUARE", "ROUND", "WIDE" };
 static const char *const v_aplace[] = { "rim", "distance" };
 static const char *const l_aplace[] = { "RIM", "BY DISTANCE" };
 /* LEVEL EXIT ARROW / GANG ARROWS (issue #24) */
@@ -317,6 +324,9 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLAST_CLOUD]    = { "BLAST CLOUD", "blast_cloud_kind", 5, v_cloud, l_cloud, 4, apply_nothing },
     [OPT_SCORCH]         = { "SCORCH MARKS", "blast_scorch", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_FOOTPRINTS]     = { "FOOTPRINTS", "blood_footprints", 4, v_feet, l_feet, 3, apply_nothing },
+    [OPT_MAP_STYLE]      = { "MAP STYLE", "map_style", 2, v_mapst, l_mapst, 1, apply_nothing },
+    [OPT_MENU_STYLE]     = { "PAUSE MENU STYLE", "menu_style", 2, v_menust, l_menust, 1, apply_nothing },
+    [OPT_OPTS_STYLE]     = { "OPTIONS STYLE", "options_style", 2, v_menust, l_menust, 1, apply_nothing },
     [OPT_RUMBLE_BLAST]   = { "  EXPLOSIONS", "rumble_explosions", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_RUMBLE_DAMAGE]  = { "  DAMAGE", "rumble_damage", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_RUMBLE_RUNOVER] = { "  RUN OVER", "rumble_run_over", 2, v_onoff, l_onoff, 1, apply_nothing },
@@ -351,7 +361,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP_SIZE]   = { "SIZE", "minimap_size", 3, v_size, l_size, 0, apply_nothing },   /* SMALL (maintainer) */
     [OPT_MINIMAP_ZOOM]   = { "ZOOM", "minimap_zoom", 3, v_zoom, l_zoom, 0, apply_nothing },   /* NEAR */
     /* ROUND by default (maintainer 2026-12-03: "rund für minimap ist eigentlich standard") */
-    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 2, v_shape, l_shape, 1, apply_nothing },
+    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 3, v_shape, l_shape, 1, apply_nothing },
     /* defaults = the maintainer's own settings (2026-11-27): 2.5 % from the left, 97.5 % down */
     [OPT_MINIMAP_X]      = { "POSITION X", "minimap_x", 41, v_pct, l_pct, 1, apply_nothing },
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },
@@ -372,7 +382,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },
     [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 0, apply_nothing },
     [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },
-    [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 2, v_pback, l_pback, 1, apply_nothing },   /* CLEAR (maintainer 2026-12-03) */
+    /* BLURRED added and the default (maintainer 2026-12-18; was CLEAR since 2026-12-03) */
+    [OPT_PAUSE_BACK]     = { "PAUSE BACKGROUND", "pause_background", 3, v_pback, l_pback, 2, apply_nothing },
     [OPT_NAV_ARROWS]     = { "NAVIGATION ARROWS", "minimap_arrows", 5, v_arrows, l_arrows, 3, apply_nothing },   /* ON MINIMAP (maintainer 2026-12-03) */
     [OPT_ARROW_PLACE]    = { "MINIMAP ARROWS", "minimap_arrow_place", 2, v_aplace, l_aplace, 0, apply_nothing },
     [OPT_TUTORIAL_ARROWS] = { "TUTORIAL ARROWS", "tutorial_arrows", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #14 */

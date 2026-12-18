@@ -120,6 +120,9 @@ enum {
     OPT_BLAST_CLOUD,       /* OFF / ORIGINAL / MUSHROOM / PLUME / RANDOM: the big cloud some blasts raise (gta2_blast.c) */
     OPT_SCORCH,            /* OFF / ON: a burnt patch on the ground where it blew up */
     OPT_FOOTPRINTS,        /* OFF / PLAYER / NPC / ALL: who walking through a blood pool leaves bloody footprints (GORE, 2026-12-18) */
+    OPT_MAP_STYLE,         /* CLASSIC / FULL SCREEN: the map OPEN MAP shows (MINIMAP page, maintainer 2026-12-18) */
+    OPT_MENU_STYLE,        /* CLASSIC / GTA VI: the pause menu's look (RENDERING page, maintainer 2026-12-18) */
+    OPT_OPTS_STYLE,        /* CLASSIC / GTA VI: the RECOMP OPTIONS' look - tabs, list, details (maintainer 2026-12-18) */
     OPT_COUNT
 };
 

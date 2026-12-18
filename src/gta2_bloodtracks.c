@@ -214,8 +214,8 @@ static void start_painter(uint32_t car, const car_pose *p, float hx, float hy, f
     g_track_next += 4;
     (void)hr;
     for (int i = 0; i < 4; i++) {
-        /* each wheel's track starts level with the pool ON ITS OWN WHEEL'S LINE (maintainer 2026-12-18: "es soll nur
-         * nicht zu einem v zusammenlaufen"): the two sides run parallel from the start; the side that went through the
+        /* each wheel's track starts level with the pool ON ITS OWN WHEEL'S LINE (maintainer 2026-12-18: they must not run
+         * together into a V): the two sides run parallel from the start; the side that went through the
          * pool starts in the blood. Was: both near the pool's centre (3/4 of the half width), spreading out to the
          * wheels - a V, and a gap beside a small pool. */
         float wx0, wy0;
