@@ -105,6 +105,11 @@ static const char *const l_camdist[] = { "0.6X", "0.8X", "1.0X", "1.25X", "1.5X"
 /* ZOOM SPEED (maintainer 2026-12-05): the camera's zoom glide this many times as fast */
 static const char *const v_zoomspd[] = { "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "4", "5" };
 static const char *const l_zoomspd[] = { "0.25X", "0.5X", "0.75X", "1.0X", "1.5X", "2.0X", "3.0X", "4.0X", "5.0X" };
+/* CAR CAMERA (issues #25, #30): the game's own lead / the car in the middle / our lead by speed */
+static const char *const v_carcam[] = { "original", "centred", "lookahead" };
+static const char *const l_carcam[] = { "ORIGINAL", "CENTRED", "LOOK-AHEAD" };
+static const char *const v_lookahead[] = { "short", "medium", "far" };
+static const char *const l_lookahead[] = { "SHORT", "MEDIUM", "FAR" };
 static const char *const v_radiostyle[] = { "knob", "list" };
 static const char *const l_radiostyle[] = { "TUNE KNOB", "LIST" };
 static const char *const v_camspeed[] = { "off", "0.8", "1", "1.25", "1.5", "1.75", "2" };
@@ -338,7 +343,13 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_RADIO_DOUBLE]   = { "DOUBLE PRESS NEXT STATION", "radio_double_click", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_RADIO_STYLE]    = { "RADIO TUNING", "radio_style", 2, v_radiostyle, l_radiostyle, 1, apply_nothing },   /* LIST (maintainer 2026-12-05) */
     [OPT_RADIO_REMEMBER] = { "REMEMBER RADIO STATION", "radio_remember", 2, v_onoff, l_onoff, 0, apply_nothing },
+    /* issue #27 (maintainer 2026-12-13): RADIO OFF in the stations - the radio, a tap, REMEMBER all know it;
+       ON by default (maintainer 2026-12-18) */
+    [OPT_RADIO_OFF]      = { "TURN RADIO OFF", "radio_off", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_ZOOM_SPEED]     = { "ZOOM SPEED", "zoom_speed", 9, v_zoomspd, l_zoomspd, 5, apply_nothing },
+    /* issues #25 / #30 (maintainer 2026-12-18): one camera setting for driving; CENTRED = the camera until now */
+    [OPT_CAR_CAMERA]     = { "CAR CAMERA", "car_camera", 3, v_carcam, l_carcam, 1, apply_nothing },
+    [OPT_LOOKAHEAD]      = { "LOOK-AHEAD DISTANCE", "car_camera_lookahead", 3, v_lookahead, l_lookahead, 1, apply_nothing },
     [OPT_IZOOM]          = { "ZOOM TO FACTOR ON FOOT", "zoom_to_factor", 7, v_camdist, l_camdist, 6, apply_nothing },
     [OPT_IZOOM_CAR]      = { "ZOOM TO FACTOR IN A CAR", "zoom_to_factor_car", 7, v_camdist, l_camdist, 0, apply_nothing },
     [OPT_CAMERA_SPEED]   = { "DISTANCE AT SPEED", "camera_distance_speed", 7, v_camspeed, l_camspeed, 6, apply_nothing },

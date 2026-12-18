@@ -26,6 +26,9 @@ void gta2_camera_distance_apply(void);   /* every frame (cheap): writes only on 
 extern int32_t gta2_camera_speed_raise;
 /* FIXED CAMERA (issue #6): no speed zoom, no lead, one fixed height (gta2_gameplay.c) */
 int  gta2_fixed_camera_on(void);
+/* CAR CAMERA (issues #25, #30; gta2_manual.c): OPT_CAR_CAMERA's choices; a network game is always ORIGINAL */
+enum { CAR_CAM_ORIGINAL, CAR_CAM_CENTRED, CAR_CAM_LOOKAHEAD };
+int  gta2_car_camera(void);
 int  gta2_is_player_camera(uint32_t cam);
 void gta2_fixed_camera_apply(void);      /* every frame */
 float gta2_shadow_scale(void);           /* issue #9: the sprites' shadow offset under MANUAL CAMERA, 1.0 = original */

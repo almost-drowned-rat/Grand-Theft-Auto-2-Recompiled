@@ -237,13 +237,14 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
  * in a car (issues #17, #18; the camera buttons step the one of the moment), CAMERA PAN (PR #7: SPECIAL 2 + right stick) */
 static const mline l_camera[] = { { NULL, L_OPT, OPT_MANUAL_CAMERA }, { NULL, L_OPT, OPT_CAMERA_DISTANCE },
                                   { NULL, L_OPT, OPT_CAMERA_DISTANCE_CAR }, { NULL, L_OPT, OPT_CAMERA_SPEED },
+                                  { NULL, L_OPT, OPT_CAR_CAMERA }, { NULL, L_OPT, OPT_LOOKAHEAD },
                                   { NULL, L_OPT, OPT_ZOOM_SPEED }, { NULL, L_OPT, OPT_IZOOM },
                                   { NULL, L_OPT, OPT_IZOOM_CAR },
                                   { NULL, L_OPT, OPT_CAMERA_PAN } };
 /* ENHANCEMENTS > RADIO (maintainer 2026-12-05): hold RADIO NEXT for the car radio - turning the TUNE KNOB or a LIST;
  * REMEMBER RADIO STATION */
 static const mline l_radio[] = { { NULL, L_OPT, OPT_RADIO_STYLE }, { NULL, L_OPT, OPT_RADIO_REMEMBER },
-                                 { NULL, L_OPT, OPT_RADIO_DOUBLE } };
+                                 { NULL, L_OPT, OPT_RADIO_OFF }, { NULL, L_OPT, OPT_RADIO_DOUBLE } };
 /* ENHANCEMENTS > GORE (maintainer 2026-12-03): the bodies, the pools, the tracks - each on its own */
 /* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */
 static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },
@@ -3390,14 +3391,18 @@ const char *gta2_radio_station_name(uint32_t n) { return n >= 1 && n < 12 ? k_st
 
 void gta2_radio_label_draw(X86Ctx *ctx)
 {
-    static int was_mix;
+    static int was_mix, was_off;
     static uint32_t was_st;
     static char song[128], title[48], l1[96], l2[96];
     static uint64_t until;
-    int mix = gta2_mixtape_audible();
+    int mix = gta2_mixtape_audible(), off = gta2_radio_off_now();   /* RADIO OFF (issue #27) */
     uint32_t st = gta2_radio_station();
     const char *cur = mix ? gta2_mixtape_song() : "";
-    if (mix && (!was_mix || strcmp(cur, song))) {
+    if (off && !was_off) {
+        snprintf(title, sizeof title, "RADIO OFF");
+        l1[0] = l2[0] = 0;
+        until = wr_time_ns() + 4000000000ull;
+    } else if (mix && (!was_mix || strcmp(cur, song))) {
         snprintf(song, sizeof song, "%s", cur);
         snprintf(title, sizeof title, "MIXTAPE");
         upper_text(song, l1, sizeof l1);
@@ -3416,8 +3421,9 @@ void gta2_radio_label_draw(X86Ctx *ctx)
         until = wr_time_ns() + 4000000000ull;
     }
     was_mix = mix;
+    was_off = off;
     was_st = st;
-    if ((!mix && !st) || wr_time_ns() > until || g_pause_open)
+    if ((!mix && !st && !off) || wr_time_ns() > until || g_pause_open)
         return;
     if (!g_strbuf)
         g_strbuf = wr_galloc(256);

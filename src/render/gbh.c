@@ -774,8 +774,15 @@ static int g_nglow[2], g_gcur;
 typedef struct neon { float x, y, z, r, g, b, area; } neon;
 static neon g_neon[2][96];
 static int g_nneon[2];
-static double g_fx[3][4], g_fy[3][4], g_fz[2][3];   /* normal equations (matrix | rhs) */
-static int g_fn, g_fit_ok;
+/* Two sets of normal equations (matrix | rhs): [0] every point, [1] the points that agree with the last frame's
+ * fit. Maintainer 2026-12-18: the fog jumped at every flamethrower / shotgun shot - in those frames a lit draw whose
+ * map position does not match its screen place (the floating points number, drawn huge at the ped) pulled the
+ * least squares off, the view rect fell from ~18 x 15 to ~6 x 6 blocks and the fog's wisps were scattered anew
+ * (GTA2_FOG_LOG). A point more than FIT_TOL blocks from where the last good fit puts it is left out; after a camera
+ * cut (most points disagree) every point counts, as before. */
+#define FIT_TOL 3.0
+static double g_fx[2][3][4], g_fy[2][3][4], g_fz[2][2][3];
+static int g_fn[2], g_fit_ok, g_fit_prev;   /* g_fit_prev: g_ax / g_ay hold a good fit of an earlier frame */
 static uint64_t g_fit_frame = ~0ull;
 static double g_ax[3], g_ay[3], g_az[2];
 
@@ -784,29 +791,33 @@ static void fit_reset(void)
     memset(g_fx, 0, sizeof g_fx);
     memset(g_fy, 0, sizeof g_fy);
     memset(g_fz, 0, sizeof g_fz);
-    g_fn = 0;
+    g_fn[0] = g_fn[1] = 0;
     g_fit_ok = 0;
 }
 
 static void fit_add(float sx, float sy, float rhw, float wx, float wy, float wz)
 {
-    if (rhw <= 1e-6f || g_fn > 4000)
+    if (rhw <= 1e-6f || g_fn[0] > 4000)
         return;
     double iv = 1.0 / rhw, ux[3] = { sx * iv, iv, 1.0 }, uy[3] = { sy * iv, iv, 1.0 }, uz[2] = { iv, 1.0 };
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            g_fx[i][j] += ux[i] * ux[j];
-            g_fy[i][j] += uy[i] * uy[j];
+    int good = g_fit_prev && fabs(g_ax[0] * ux[0] + g_ax[1] * iv + g_ax[2] - wx) +
+                             fabs(g_ay[0] * uy[0] + g_ay[1] * iv + g_ay[2] - wy) < FIT_TOL;
+    for (int s = 0; s <= good; s++) {
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                g_fx[s][i][j] += ux[i] * ux[j];
+                g_fy[s][i][j] += uy[i] * uy[j];
+            }
+            g_fx[s][i][3] += ux[i] * wx;
+            g_fy[s][i][3] += uy[i] * wy;
         }
-        g_fx[i][3] += ux[i] * wx;
-        g_fy[i][3] += uy[i] * wy;
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++)
+                g_fz[s][i][j] += uz[i] * uz[j];
+            g_fz[s][i][2] += uz[i] * wz;
+        }
+        g_fn[s]++;
     }
-    for (int i = 0; i < 2; i++) {
-        for (int j = 0; j < 2; j++)
-            g_fz[i][j] += uz[i] * uz[j];
-        g_fz[i][2] += uz[i] * wz;
-    }
-    g_fn++;
     g_fit_ok = 0;
 }
 
@@ -835,13 +846,20 @@ static int fit_solve(void)
     if (g_fit_ok)
         return g_fit_ok > 0;
     g_fit_ok = -1;
-    if (g_fn < 16 || !solve3(g_fx, g_ax) || !solve3(g_fy, g_ay))
+    /* the agreeing points when they are most of the frame, else all (a camera cut, the first frame) */
+    int s = g_fn[1] >= 16 && 2 * g_fn[1] > g_fn[0] ? 1 : 0;
+    double ax[3], ay[3];
+    if (g_fn[s] < 16 || !solve3(g_fx[s], ax) || !solve3(g_fy[s], ay))
         return 0;
-    double det = g_fz[0][0] * g_fz[1][1] - g_fz[0][1] * g_fz[1][0];
+    double (*fz)[3] = g_fz[s];
+    double det = fz[0][0] * fz[1][1] - fz[0][1] * fz[1][0];
     if (fabs(det) < 1e-12)
         return 0;
-    g_az[0] = (g_fz[0][2] * g_fz[1][1] - g_fz[0][1] * g_fz[1][2]) / det;
-    g_az[1] = (g_fz[0][0] * g_fz[1][2] - g_fz[1][0] * g_fz[0][2]) / det;
+    memcpy(g_ax, ax, sizeof ax);
+    memcpy(g_ay, ay, sizeof ay);
+    g_az[0] = (fz[0][2] * fz[1][1] - fz[0][1] * fz[1][2]) / det;
+    g_az[1] = (fz[0][0] * fz[1][2] - fz[1][0] * fz[0][2]) / det;
+    g_fit_prev = 1;
     g_fit_ok = 1;
     return 1;
 }

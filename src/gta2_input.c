@@ -1262,8 +1262,15 @@ void gta2_camera_keys(void)
         uint8_t key = key_of(act);
         int down = (key && (kb[key] & 0x80)) || (SCHEME_SLOTS() && slot_down(cs)) ||
                    (kb_custom() && kdown(kb, cs));   /* KEYBOARD CUSTOM */
-        if (down && !was[k])
+        if (down && !was[k]) {
             c = act == ACT_ZOOM_IN ? (c + n - 1) % n : (c + 1) % n;
+            /* issue #29: with INSTANT ZOOM on the camera shows only its factor, so these buttons stepped an unseen
+             * distance and seemed dead until a restart - a camera button ends INSTANT ZOOM first */
+            if (g_izoom) {
+                g_izoom = 0;
+                wr_log("zoom to factor: off (camera button)");
+            }
+        }
         was[k] = down;
     }
     if (c != opt_get(id))

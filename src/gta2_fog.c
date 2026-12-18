@@ -261,18 +261,37 @@ void gta2_fog_draw(void)
         spawn(&g_w[g_nw++], r, ground, camz, 1);
     if (g_nw > want)
         g_nw = want;
+    int respawn = 0;
     for (int i = 0; i < g_nw; i++) {
         wisp *p = &g_w[i];
         p->x += p->vx * (float)dt;
         p->y += p->vy * (float)dt;
         p->rot += p->vrot * (float)dt;
         p->age = (uint16_t)(p->age + dt);
-        if (p->age >= p->life || p->x < r[0] || p->x > r[2] || p->y < r[1] || p->y > r[3])
+        if (p->age >= p->life || p->x < r[0] || p->x > r[2] || p->y < r[1] || p->y > r[3]) {
+            respawn += p->age < p->life;
             spawn(p, r, ground, camz, p->age < p->life);   /* moved out of view: anywhere again */
+        }
     }
 
     float light[3];
     gbh_world_light(light);
+    /* dev GTA2_FOG_LOG=1 (maintainer 2026-12-18: the fog changes for a moment at every flamethrower / shotgun shot):
+     * the world's light and the view rect when they change, and frames where wisps left the view at once */
+    static int flog = -1;
+    if (flog < 0)
+        flog = getenv("GTA2_FOG_LOG") != NULL;
+    if (flog) {
+        static float ll[3] = { -1, -1, -1 }, lr[4];
+        if (light[0] != ll[0] || light[1] != ll[1] || light[2] != ll[2])
+            wr_log("[FOG] light %.3f %.3f %.3f (was %.3f)", light[0], light[1], light[2], ll[0]);
+        float jump = fabsf(r[0] - lr[0]) + fabsf(r[1] - lr[1]);
+        if (respawn >= 3 || jump > 1.0f)
+            wr_log("[FOG] view %.2f,%.2f..%.2f,%.2f (moved %.2f) - %d wisps out of view at once", r[0], r[1], r[2],
+                   r[3], jump, respawn);
+        memcpy(ll, light, sizeof ll);
+        memcpy(lr, r, sizeof lr);
+    }
     float fog[3];
     for (int c = 0; c < 3; c++)   /* a cool grey-white, in the world's light (a little visible at night) */
         fog[c] = (c == 2 ? 0.86f : c == 1 ? 0.84f : 0.80f) * (0.18f + 0.82f * light[c]);
@@ -294,4 +313,10 @@ void gta2_fog_draw(void)
         }
     if (layer)
         gbh_fog_layer_end();
+    if (flog) {
+        static int ll = -1;
+        if (layer != ll && g_nw > 0)
+            wr_log("[FOG] layer %s", layer ? "used" : "NOT used (straight onto the picture)");
+        ll = g_nw > 0 ? layer : ll;
+    }
 }

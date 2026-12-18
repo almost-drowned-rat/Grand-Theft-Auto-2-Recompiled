@@ -515,7 +515,8 @@ void gta2_camera_distance_apply(void)
 #define FIXED_HEIGHT_Q14 (5u * 0x4000u)   /* the car's far view: 16 x top speed; tuned in play (GTA2_CAM_LOG) */
 
 /* part of MANUAL CAMERA (maintainer 2026-11-28: "together they work well, each alone is meh"): MANUAL CAMERA on =
- * the fixed height, no speed zoom, no lead, and the zoom on the player's buttons; off = the original camera */
+ * the fixed height, no speed zoom, and the zoom on the player's buttons; off = the original camera. The lead (the
+ * car's place in the view) is CAR CAMERA's since issues #25 / #30 (gta2_manual.c), for both */
 int gta2_fixed_camera_on(void)
 {
     return opt_get(OPT_MANUAL_CAMERA) && !wr_rd32(0x00673E2Cu);
