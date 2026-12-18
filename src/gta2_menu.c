@@ -407,11 +407,12 @@ static uint32_t g_strbuf;        /* guest u16 text buffer */
 /* languages: the game's own gxt files (Option\language, first letter) */
 /* + the translations pak's (p r c n: drawn by src/gta2_text.c); 'j' = the game's own kanji path, never offered
  * (it needs a kanji.dat no edition ships). Names in the game font's letters. */
-/* b = Portuguese (Brazil), t = Portuguese (Portugal) - maintainer 2026-12-04, issue #20 */
-static const char g_lang_code[] = "efgispbtrnc";
-#define N_LANG 11
+/* b = Portuguese (Brazil), t = Portuguese (Portugal) - maintainer 2026-12-04, issue #20; k = Korean 2026-12-18 */
+static const char g_lang_code[] = "efgispbtrnck";
+#define N_LANG 12
 static const char *const g_lang_name[] = { "ENGLISH", "FRANCAIS", "DEUTSCH", "ITALIANO", "ESPANOL", "POLSKI",
-                                           "PORTUGUES BR", "PORTUGUES PT", "RUSSKIJ", "NIHONGO", "ZHONGWEN" };
+                                           "PORTUGUES BR", "PORTUGUES PT", "RUSSKIJ", "NIHONGO", "ZHONGWEN",
+                                           "HANGUGEO" };
 static int g_lang_have[N_LANG], g_lang_start = -1, g_lang_sel;
 
 static uint32_t fe(void) { return wr_rd32(FE_PTR); }
