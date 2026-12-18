@@ -443,7 +443,7 @@ static void *bg_make(const char *name, int light)
 
 static void background(const char *name);
 
-/* OPTIONS STYLE GTA VI (maintainer 2026-12-18): the MULTIPLAYER screens' blurred, darkened picture of the game's own
+/* OPTIONS STYLE MODERN (maintainer 2026-12-18): the MULTIPLAYER screens' blurred, darkened picture of the game's own
  * frontend art (data\frontend\<name>.tga from the player's files) behind the RECOMP OPTIONS, W x H at (0, 0) */
 static void background_at(const char *name, float W, float H, int light);
 void gta2_mpui_background(const char *name, float W, float H) { background_at(name, W, H, 1); }

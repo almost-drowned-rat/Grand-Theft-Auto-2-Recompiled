@@ -118,7 +118,7 @@ static const char *const l_cloud[] = { "OFF", "ORIGINAL", "MUSHROOM", "PLUME", "
 /* MAP STYLE (maintainer 2026-12-18): the old map with its legend, or the whole screen with zoom and a panel */
 /* MENU STYLE (maintainer 2026-12-18): the pause menu as before, or a panel at the left over the dimmed game */
 static const char *const v_menust[] = { "original", "modern" };
-static const char *const l_menust[] = { "CLASSIC", "GTA VI" };   /* (maintainer 2026-12-18: the name only, own design) */
+static const char *const l_menust[] = { "CLASSIC", "MODERN" };   /* (maintainer 2026-12-18: MODERN; the release notes name its inspiration) */
 static const char *const v_mapst[] = { "classic", "fullscreen" };
 static const char *const l_mapst[] = { "CLASSIC", "FULL SCREEN" };
 static const char *const v_debris[] = { "off", "few", "many" };

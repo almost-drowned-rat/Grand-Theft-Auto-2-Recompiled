@@ -1620,7 +1620,7 @@ static void key_repeat(const uint8_t held[4], int *up, int *down, int *left, int
 
 /* One step of the port's menu (frontend page 12 or the pause menu). */
 static int g_clear_req;   /* Delete / Backspace / pad Square pressed this step (set by the two callers) */
-/* ---- OPTIONS STYLE GTA VI (maintainer 2026-12-18) ----------------------------------------------------------------
+/* ---- OPTIONS STYLE MODERN (maintainer 2026-12-18)----------------------------------------------------------------
  * The RECOMP OPTIONS on one screen: a row of tabs (the sections on RECOMP OPTIONS' own list), L1 / R1 (Page Up / Page
  * Down) step through them; the page's lines on the left, the chosen line's choices (or a sub-page's lines) on the
  * right. The port's own colours (the pause panel's slate and amber), the game's fonts. */
@@ -1740,7 +1740,7 @@ static void menu_keys(X86Ctx *ctx, uint32_t f, int left, int right, int up, int 
     }
     if (esc && g_vp == VP_MP)   /* a join still under way ends too; then back to the main menu */
         gta2_mp_back();
-    if (opts_tab_input())   /* OPTIONS STYLE GTA VI: L1 / R1 change the tab */
+    if (opts_tab_input())   /* OPTIONS STYLE MODERN: L1 / R1 change the tab */
         return;
     const mpage *pg = &g_pages[g_vp];
     const mline *l = &pg->l[g_cur];
@@ -2888,7 +2888,7 @@ void gta2_menu_draw(X86Ctx *ctx)
         draw_hints(ctx, 556, 471, wr_rd16(f + FE_FONT), 0x2800u, label, 0);   /* left of the Rockstar badge, its height */
 }
 
-/* OPTIONS STYLE GTA VI (maintainer 2026-12-18), the frame: title, tabs (L1 / R1), the page's lines left with section
+/* OPTIONS STYLE MODERN (maintainer 2026-12-18), the frame: title, tabs (L1 / R1), the page's lines left with section
  * headings, a line's choice as "VALUE  2 / 3  < >", ON / OFF as a switch, a number range as a bar; on the right the
  * chosen line and its choices (or a sub-page's lines); "1 / 24" under the list. The port's own slate and amber, the
  * game's fonts. W x H: 640 x 480 in the main menu, the screen's pixels in the pause menu; row: a line's height. */
@@ -3115,7 +3115,7 @@ static void menu_draw_page(X86Ctx *ctx, uint32_t f)
         draw_confirm(ctx, 640, 480, font, hi, 0x4000, SCALE, SCALE);
         return;
     }
-    if (opts_modern_page(g_vp)) {   /* OPTIONS STYLE GTA VI (maintainer 2026-12-18) */
+    if (opts_modern_page(g_vp)) {   /* OPTIONS STYLE MODERN (maintainer 2026-12-18) */
         draw_opts_modern(ctx, 640, 480, font, hi, SCALE, SCALE, 22.0f);
         if (g_vp == VP_MOD)
             mod_state_line();
