@@ -80,7 +80,7 @@ enum { VP_ROOT, VP_SOUND, VP_DISPLAY, VP_PERF, VP_LANG, VP_CONTROLS, VP_CHEATS, 
        VP_QUITPROG, VP_MAPPING, VP_GAMEPLAY, VP_SHADERS, VP_SHBROWSE, VP_SHPARAMS, VP_OVERVIEW, VP_PADVIEW, VP_SOUNDTRACK,
        VP_MINIMAP, VP_MAP, VP_ANALOGUE, VP_SPRINTBAR, VP_DAYNIGHT, VP_NEWS, VP_GORE, VP_CAMERA, VP_RADIO,
        VP_MODS, VP_MOD, VP_MODRESTART, VP_SAVESLOTS, VP_OVERWRITE, VP_LOADSLOTS, VP_MP, VP_MPLOBBY,
-       VP_PROFILES, VP_PROFILE, VP_NEWGAME, VP_RENAME, VP_DELPROF, VP_PLAY, VP_WEATHER, VP_COUNT };
+       VP_PROFILES, VP_PROFILE, VP_NEWGAME, VP_RENAME, VP_DELPROF, VP_PLAY, VP_WEATHER, VP_BLAST, VP_COUNT };
 enum { L_PAGE, L_OPT, L_VOL, L_CHEAT, L_LANG, L_ACTION, L_BACK, L_DEVICE, L_BIND, L_SHON, L_SHPRESET, L_SHITEM, L_SHRES, L_SHPARAMS, L_SHPARAM, L_OVR, L_PADVIEW, L_MTSRC, L_MTMODE, L_PROFILE, L_SUBPAGE /* a page entered from a line of its own: drawn at the right edge with a ">" */,
        L_HEAD /* a heading or an empty line: not chosen, the cursor passes over it */,
        L_SAVE /* SAVE GAME (issue #6): its value is why not, if a save is refused now */,
@@ -158,7 +158,7 @@ static const mline l_perf[] = {
     { NULL, L_OPT, OPT_PERF_SPEED },
 };
 static mline l_cheats[N_CHEATS + 4];
-static mline l_controls[8];   /* built by controls_sync */
+static mline l_controls[14];   /* built by controls_sync */
 /* ENHANCEMENTS > ANALOGUE STEERING (PR #7's car steering, maintainer 2026-11-28: a switch with his choices) */
 static const mline l_analogue[] = {   /* ENHANCEMENTS > ANALOGUE (v0.9.1): steering, pedals, walking */
     { "STEERING", L_HEAD, 0 },
@@ -184,6 +184,7 @@ static const mline l_daynight[] = {
     { NULL, L_OPT, OPT_DAY_SECS }, { NULL, L_OPT, OPT_SUNSET_SECS }, { NULL, L_OPT, OPT_NIGHT_SECS },
     { NULL, L_OPT, OPT_SUNRISE_SECS },
 };
+/* (BUTTON STYLE on this page: SELECT steps it, maintainer 2026-12-18 - see gta2_menu_input) */
 static const mline l_padview[] = { { "VIEW", L_PADVIEW, 0 } };
 
 static int g_pv_car;   /* CONTROLLER LAYOUT shows IN A CAR */
@@ -225,6 +226,7 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
                                     { "ANALOGUE", L_PAGE, VP_ANALOGUE },   /* PR #7: steering, pedals, walking */
                                     { "CAMERA", L_PAGE, VP_CAMERA },
                                     { "GORE", L_PAGE, VP_GORE },
+                                    { "EXPLOSIONS", L_PAGE, VP_BLAST },   /* issue #30: debris, smoke, scorch (2026-12-18) */
                                     { "RADIO", L_PAGE, VP_RADIO },   /* the RADIO: TUNE KNOB / LIST, REMEMBER (2026-12-05) */
                                     { NULL, L_OPT, OPT_PEDESTRIANS }, { NULL, L_OPT, OPT_TRAFFIC },
                                     { NULL, L_OPT, OPT_LIGHTING },        /* ORIGINAL / ENHANCED (docs/re/lighting.md) */
@@ -247,8 +249,14 @@ static const mline l_radio[] = { { NULL, L_OPT, OPT_RADIO_STYLE }, { NULL, L_OPT
                                  { NULL, L_OPT, OPT_RADIO_OFF }, { NULL, L_OPT, OPT_RADIO_DOUBLE } };
 /* ENHANCEMENTS > GORE (maintainer 2026-12-03): the bodies, the pools, the tracks - each on its own */
 /* BLOOD first: the game's own blood switch (do_blood); OFF = no blood at all, so no pools and no tracks either */
+/* ENHANCEMENTS > EXPLOSIONS (issue #30, maintainer 2026-12-18; gta2_blast.c): only pictures, the game is untouched */
+/* (maintainer 2026-12-18) in the order a blast shows them: its cloud, the smoke after it, the mark on the ground, the
+ * pieces */
+static const mline l_blast[] = { { NULL, L_OPT, OPT_BLAST_CLOUD }, { NULL, L_OPT, OPT_BLAST_SMOKE },
+                                 { NULL, L_OPT, OPT_SCORCH }, { NULL, L_OPT, OPT_DEBRIS } };
 static const mline l_gore[] = { { "BLOOD", L_CHEAT, CHEAT_BLOOD }, { NULL, L_OPT, OPT_KEEP_BODIES }, { NULL, L_OPT, OPT_BIG_POOLS },
-                                { NULL, L_OPT, OPT_MORE_BLOOD }, { NULL, L_OPT, OPT_BLOOD_TRACKS },
+                                { NULL, L_OPT, OPT_MORE_BLOOD }, { NULL, L_OPT, OPT_FOOTPRINTS },
+                                { NULL, L_OPT, OPT_BLOOD_TRACKS },
                                 { NULL, L_OPT, OPT_TRACKS_NPC }, { NULL, L_OPT, OPT_TRACKS_PLAYER }, { NULL, L_OPT, OPT_DRIFT_BLOOD }, { NULL, L_OPT, OPT_DRIFT_PLAYER },
                                 { NULL, L_OPT, OPT_TRACKS_LEN } };
 /* GAMEPLAY > MINIMAP (maintainer 2026-11-27): the radar's look, then an ON/OFF switch per element */
@@ -351,6 +359,7 @@ static mpage g_pages[VP_COUNT] = {
     [VP_WEATHER] = { "WEATHER", VP_GAMEPLAY, l_weather, (int)(sizeof l_weather / sizeof l_weather[0]) },
     [VP_CAMERA]  = { "CAMERA", VP_GAMEPLAY, l_camera, (int)(sizeof l_camera / sizeof l_camera[0]) },
     [VP_RADIO]   = { "RADIO", VP_GAMEPLAY, l_radio, (int)(sizeof l_radio / sizeof l_radio[0]) },
+    [VP_BLAST]   = { "EXPLOSIONS", VP_GAMEPLAY, l_blast, (int)(sizeof l_blast / sizeof l_blast[0]) },
     [VP_GORE]    = { "GORE", VP_GAMEPLAY, l_gore, (int)(sizeof l_gore / sizeof l_gore[0]) },
     [VP_PADVIEW] = { "CONTROLLER LAYOUT", VP_CONTROLS, l_padview, 1 },
     [VP_OVERVIEW] = { "CONTROL OVERVIEW", VP_CONTROLS, l_overview, 0 },
@@ -949,6 +958,9 @@ static void controls_sync(void)
     l_controls[n++] = (mline){ NULL, L_OPT, OPT_CONTROL_SCHEME };   /* (ANALOGUE STEERING: ENHANCEMENTS, 2026-11-28) */
     l_controls[n++] = (mline){ NULL, L_OPT, OPT_KEY_SCHEME };
     l_controls[n++] = (mline){ NULL, L_OPT, OPT_RUMBLE };
+    l_controls[n++] = (mline){ NULL, L_OPT, OPT_RUMBLE_BLAST };   /* each kind on its own (maintainer 2026-12-18) */
+    l_controls[n++] = (mline){ NULL, L_OPT, OPT_RUMBLE_DAMAGE };
+    l_controls[n++] = (mline){ NULL, L_OPT, OPT_RUMBLE_RUNOVER };
     l_controls[n++] = (mline){ "CUSTOM MAPPING", L_PAGE, VP_MAPPING };
     l_controls[n++] = (mline){ "CONTROLLER LAYOUT", L_PAGE, VP_PADVIEW };
     l_controls[n++] = (mline){ "CONTROL OVERVIEW", L_PAGE, VP_OVERVIEW };
@@ -1035,7 +1047,10 @@ static void build_main(uint32_t f)
     mitem k[8];
     int n = 0;
     k[n++] = (mitem){ "PLAY", ACT_MAIN_PLAY };
-    k[n++] = (mitem){ "MULTIPLAYER", ACT_MAIN_MP };
+    /* MULTIPLAYER dropped (maintainer 2026-12-18: "gestrichen, aber behalten"): off the menu, the code kept (its pages
+     * may serve something else); dev GTA2_MP=1 shows it again */
+    if ((getenv("GTA2_MP") && *getenv("GTA2_MP") == '1') || gta2_mp_auto_pending())
+        k[n++] = (mitem){ "MULTIPLAYER", ACT_MAIN_MP };
     k[n++] = (mitem){ "RECOMP OPTIONS", PORT_PAGE };
     k[n++] = (mitem){ NULL, 0 };   /* EXIT GAME: the game's QUIT item */
     /* the lines where the port's pages have theirs (Y_FIRST, Y_STEP): PLAY and the others open in the same place
@@ -1832,6 +1847,16 @@ int gta2_menu_input(X86Ctx *ctx)
             wr_wr8(f + FE_EDGE + 4, 1);
         kprev = k;
     }
+    {   /* CONTROLLER LAYOUT (maintainer 2026-12-18): SELECT (the pad's own Select / Back / Minus, whatever is mapped to it;
+         * on the keyboard Tab) steps BUTTON STYLE - only on this page, shown on it */
+        static int sprev;
+        int s = (int)(wr_pad_controls() >> WR_PAD_BACK & 1) || (wr_rd8(f + 8 + 0x0F) & 0x80);   /* 0x0F: DIK_TAB */
+        if (g_vp == VP_PADVIEW && s && !sprev) {
+            opt_set(OPT_BUTTON_STYLE, (opt_get(OPT_BUTTON_STYLE) + 1) % 4);
+            wr_wr32(FE_SOUND, SND_VALUE);
+        }
+        sprev = s;
+    }
     if (getenv("WR_MENU_LOG")) {
         static int n;
         uint32_t e = wr_rd32(f + FE_EDGE) | wr_rd32(f + FE_EDGE + 4);
@@ -2065,6 +2090,7 @@ static int pr_ready(void);
 static void pr_draw(int cell, float cx, float cy, float d);
 static int pr_pad_cell(int kind, int c);
 static int pad_kind(int *ps_gen);
+static int hint_device(void);
 static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi, uint32_t sc, uint32_t title_sc)
 {
     /* the controls' buttons (-1 / -2 / -3: the left stick, the d-pad, the right stick: their names) */
@@ -2079,23 +2105,31 @@ static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi
     int kind = hk == HD_PS ? PV_PAD_PS : hk == HD_NIN ? PV_PAD_NIN : PV_PAD_XBOX;
     int sk = hk == HD_KEYS ? HD_XBOX : hk;   /* the symbols' kind */
     gbh_port_rect(0, 0, (float)sw, (float)sh, 0xFF141010u);
-    float asp = 1.6f;
-    void *tex = gta2_pad_picture(kind, &asp);
-    float pw = 290.0f * fx, ph = pw / asp;
-    if (ph > 210.0f * fy)
-        ph = 210.0f * fy, pw = ph * asp;
-    float px = ((float)sw - pw) / 2, py = 232.0f * fy - ph / 2;
-    if (tex)
-        gbh_port_atlas_quad(tex, px, py, pw, ph, 0, 0, 1, 1, 0xFFFFFFFFu, 0);
     put_text(ctx, "CONTROLLER LAYOUT", (int)(40 * fx), (int)(30 * fy), hi, title_sc);
     char t[64];
     snprintf(t, sizeof t, "CONTROLLER %s", opt_choice_label(OPT_CONTROL_SCHEME, opt_get(OPT_CONTROL_SCHEME)));
     put_text(ctx, t, (int)(40 * fx), (int)(62 * fy), font, sc);
     float th = (float)text_w(ctx, "M", font, sc) * 1.1f;
     int sym = pr_ready() && th >= 4;
+    {   /* BUTTON STYLE (maintainer 2026-12-18): "[SELECT] CHANGE BUTTON STYLE: AUTO" - the pad's own Select symbol (on
+         * the keyboard: TAB); the press is read in gta2_menu_input, on this page only, whatever the mapping */
+        float y = 82.0f * fy, x = 40.0f * fx;
+        int cell = sym && hint_device() != HD_KEYS ? pr_pad_cell(sk, WR_PAD_BACK) : -1;
+        if (cell >= 0) {
+            pr_draw(cell, x + th * 0.75f, y + th / 2, th * 1.5f);
+            x += th * 1.5f + th * 0.5f;
+        } else {
+            put_text(ctx, "TAB", (int)x, (int)y, hi, sc);
+            x += (float)text_w(ctx, "TAB", font, sc) + th * 0.5f;
+        }
+        snprintf(t, sizeof t, "CHANGE BUTTON STYLE: %s", opt_choice_label(OPT_BUTTON_STYLE, opt_get(OPT_BUTTON_STYLE)));
+        put_text(ctx, t, (int)x, (int)y, font, sc);
+    }
     /* each side's labels in the order of their points top to bottom (no crossing lines), rows round the middle */
+    int ids[2][PV_N], cnt[2] = { 0, 0 };
+    float rw[2][PV_N], wmax[2] = { 0, 0 };
     for (int side = 0; side < 2; side++) {
-        int ids[PV_N], n = 0;
+        int n = 0;
         float ay[PV_N];
         for (int i = 0; i < PV_N; i++)
             if (gta2_pad_right(i) == side) {
@@ -2103,27 +2137,64 @@ static void draw_padview(X86Ctx *ctx, int sw, int sh, uint16_t font, uint16_t hi
                 gta2_pad_anchor(kind, i, &ax, &a);
                 int k = n++;
                 while (k > 0 && ay[k - 1] > a) {
-                    ay[k] = ay[k - 1], ids[k] = ids[k - 1];
+                    ay[k] = ay[k - 1], ids[side][k] = ids[side][k - 1];
                     k--;
                 }
-                ay[k] = a, ids[k] = i;
+                ay[k] = a, ids[side][k] = i;
             }
-        float step = 27.0f * fy, y0 = 232.0f * fy - step * (float)(n - 1) / 2;
-        float edge = side ? (float)sw / 2 + pw / 2 + 14.0f * fx : (float)sw / 2 - pw / 2 - 14.0f * fx;
-        for (int r = 0; r < n; r++) {
-            int id = ids[r], c = k_ctl[id];
-            float cy = y0 + step * (float)r;
+        cnt[side] = n;
+    }
+    /* the rows' widths first (maintainer 2026-12-18: long labels ran off the screen at both sides): the picture is
+     * made narrower until the wider side fits between it and the screen's edge */
+    char fns[2][PV_N][64];
+    const char *nms[2][PV_N];
+    int cells[2][PV_N];
+    float d = th * 1.5f, gap = th * 0.5f;
+    for (int side = 0; side < 2; side++)
+        for (int r = 0; r < cnt[side]; r++) {
+            int id = ids[side][r], c = k_ctl[id];
             char f[64];
             gta2_pad_function(id, g_pv_car, f, sizeof f);
             const char *fn = strstr(f, "  ");
-            fn = fn ? fn + 2 : f;
+            snprintf(fns[side][r], sizeof fns[side][r], "%s", fn ? fn + 2 : f);
             const char *nm = c == -1 ? "L-STICK" : c == -2 ? "D-PAD" : c == -3 ? "R-STICK" : NULL;
             int cell = !nm && sym ? pr_pad_cell(sk, c) : -1;
             if (!nm && cell < 0)
                 nm = wr_pad_control_name(c);
-            float d = th * 1.5f, gap = th * 0.5f;
-            float tw = (float)text_w(ctx, fn, font, sc), lw = nm ? (float)text_w(ctx, nm, font, sc) : d;
-            float w = lw + gap + tw, x = side ? edge + 6.0f * fx : edge - 6.0f * fx - w;
+            nms[side][r] = nm;
+            cells[side][r] = cell;
+            float lw = nm ? (float)text_w(ctx, nm, font, sc) : d;
+            rw[side][r] = lw + gap + (float)text_w(ctx, fns[side][r], font, sc);
+            if (rw[side][r] > wmax[side])
+                wmax[side] = rw[side][r];
+        }
+    float asp = 1.6f;
+    void *tex = gta2_pad_picture(kind, &asp);
+    float pw = 290.0f * fx, ph = pw / asp;
+    if (ph > 210.0f * fy)
+        ph = 210.0f * fy, pw = ph * asp;
+    float wide = wmax[0] > wmax[1] ? wmax[0] : wmax[1];
+    float room = (float)sw - 2.0f * (12.0f * fx + 20.0f * fx + wide);   /* margin, line start, the wider side */
+    if (pw > room) {
+        pw = room > 120.0f * fx ? room : 120.0f * fx;
+        ph = pw / asp;
+    }
+    float px = ((float)sw - pw) / 2, py = 232.0f * fy - ph / 2;
+    if (tex)
+        gbh_port_atlas_quad(tex, px, py, pw, ph, 0, 0, 1, 1, 0xFFFFFFFFu, 0);
+    for (int side = 0; side < 2; side++) {
+        int n = cnt[side];
+        float step = 27.0f * fy, y0 = 232.0f * fy - step * (float)(n - 1) / 2;
+        float edge = side ? (float)sw / 2 + pw / 2 + 14.0f * fx : (float)sw / 2 - pw / 2 - 14.0f * fx;
+        for (int r = 0; r < n; r++) {
+            int id = ids[side][r];
+            float cy = y0 + step * (float)r;
+            const char *fn = fns[side][r], *nm = nms[side][r];
+            int cell = cells[side][r];
+            float lw = nm ? (float)text_w(ctx, nm, font, sc) : d;
+            float w = rw[side][r], x = side ? edge + 6.0f * fx : edge - 6.0f * fx - w;
+            if (x < 4.0f)
+                x = 4.0f;   /* even the narrowest picture leaves too little: keep the start on screen */
             if (nm)
                 put_text(ctx, nm, (int)x, (int)(cy - th / 2), font, sc);
             else
@@ -2255,6 +2326,12 @@ static int pad_kind(int *ps_gen)
         }
     }
     SDL_free(ids);
+    /* BUTTON STYLE (maintainer 2026-12-18: the player picks, AUTO by default): a pad SDL does not know, or one passed
+     * through as an Xbox pad (Steam Input, DS4Windows), showed Xbox symbols; a style picked shows its symbols */
+    static const int k_style[] = { -1, HD_XBOX, HD_PS, HD_NIN };
+    int st = opt_get(OPT_BUTTON_STYLE);
+    if (kind != HD_KEYS && st > 0 && st < 4)
+        kind = k_style[st];
     /* tests: GTA2_PROMPTS=xbox / ps / switch shows that kind's symbols whatever pad is in */
     const char *force = getenv("GTA2_PROMPTS");
     if (force && kind != HD_KEYS)

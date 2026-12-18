@@ -48,6 +48,7 @@ static char g_tex_sty[256];
 
 typedef struct wisp {
     float x, y, z, size, rot, vrot, vx, vy;
+    float ox, oy, ovx, ovy;   /* pushed by a blast: the offset and its speed, back to 0 (2026-12-18) */
     uint16_t age, life;
     uint8_t pic;
 } wisp;
@@ -66,6 +67,8 @@ static float rnd01(void)
 }
 
 float gta2_weather_fog(void);   /* gta2_weather.c: the density, 0 none, 1 LIGHT .. 3 THICK */
+int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c: fires x, y, z, radius, strength */
+int gta2_blast_list(float (*out)[5], int max);     /* gta2_blast.c: blasts x, y, z, age in ticks, id */
 
 /* the density this frame (dev: GTA2_FOG=0..3 fixed) */
 static float density(void)
@@ -204,6 +207,7 @@ static void spawn(wisp *p, const float r[4], float ground, float camz, int fill)
     p->vrot = (rnd01() - 0.5f) * 0.002f;
     p->vx = 0.006f + 0.006f * rnd01();   /* a slow breeze, a little scatter */
     p->vy = 0.002f * (rnd01() - 0.5f);
+    p->ox = p->oy = p->ovx = p->ovy = 0.0f;
     p->life = (uint16_t)(600 + rnd01() * 900);   /* 20 .. 50 s */
     p->age = fill ? (uint16_t)(rnd01() * (float)p->life) : 0;
     int n = NPIC;
@@ -261,9 +265,37 @@ void gta2_fog_draw(void)
         spawn(&g_w[g_nw++], r, ground, camz, 1);
     if (g_nw > want)
         g_nw = want;
+    /* FIRE AND BLASTS IN THE FOG (maintainer 2026-12-18): a new blast pushes the wisps near it away, and they drift
+     * back; fires and a blast's flash light the wisps near them orange; over a fire the fog thins (the heat) */
+    float fires[16][5], blasts[16][5];
+    int nf = gta2_carfire_haze(fires, 16), nb = gta2_blast_list(blasts, 16);
+    static uint32_t pushed_id;
+    uint32_t seen_id = pushed_id;
+    for (int b = 0; b < nb; b++) {
+        uint32_t id = (uint32_t)blasts[b][4];
+        if (id <= seen_id)
+            continue;
+        if (id > pushed_id)
+            pushed_id = id;
+        for (int i = 0; i < g_nw; i++) {
+            wisp *p = &g_w[i];
+            float dx = p->x + p->ox - blasts[b][0], dy = p->y + p->oy - blasts[b][1], d = sqrtf(dx * dx + dy * dy);
+            if (d > 7.0f)
+                continue;
+            float k = 0.22f * (1.0f - d / 7.0f) / (d > 0.3f ? d : 0.3f);
+            p->ovx += dx * k;
+            p->ovy += dy * k;
+        }
+    }
     int respawn = 0;
     for (int i = 0; i < g_nw; i++) {
         wisp *p = &g_w[i];
+        for (int s = 0; s < dt; s++) {   /* the push: fast out, slowed, pulled back over a few seconds */
+            p->ox += p->ovx;
+            p->oy += p->ovy;
+            p->ovx = p->ovx * 0.88f - p->ox * 0.004f;
+            p->ovy = p->ovy * 0.88f - p->oy * 0.004f;
+        }
         p->x += p->vx * (float)dt;
         p->y += p->vy * (float)dt;
         p->rot += p->vrot * (float)dt;
@@ -307,9 +339,34 @@ void gta2_fog_draw(void)
                 continue;
             float a = (float)p->age / (float)p->life;
             float f = a < 0.2f ? a / 0.2f : a > 0.75f ? (1.0f - a) / 0.25f : 1.0f;   /* fade in / out */
-            uint32_t al = (uint32_t)(alpha * f * 255.0f);
-            gbh_map_sprite(g_tex[p->pic], p->x, p->y, p->z, p->size, p->size * g_aspect[p->pic], p->rot,
-                           rgb | al << 24, 0);
+            float x = p->x + p->ox, y = p->y + p->oy, glow = 0.0f, heat = 0.0f;
+            for (int k = 0; k < nf; k++) {   /* a burning car: lit, and thinned by its heat */
+                float dx = x - fires[k][0], dy = y - fires[k][1], d = sqrtf(dx * dx + dy * dy);
+                float reach = fires[k][3] + 3.0f, s = fires[k][4] > 1.0f ? 1.0f : fires[k][4];
+                if (d < reach) {
+                    float w = (1.0f - d / reach) * s;
+                    glow += 0.55f * w;
+                    heat += 0.5f * w;
+                }
+            }
+            for (int k = 0; k < nb; k++) {   /* a blast's flash, a second and a half */
+                float age = blasts[k][3];
+                if (age > 45.0f)
+                    continue;
+                float dx = x - blasts[k][0], dy = y - blasts[k][1], d = sqrtf(dx * dx + dy * dy);
+                if (d < 8.0f)
+                    glow += (1.0f - age / 45.0f) * (1.0f - d / 8.0f);
+            }
+            glow = glow > 0.8f ? 0.8f : glow;
+            heat = heat > 0.6f ? 0.6f : heat;
+            uint32_t col = rgb;
+            if (glow > 0.0f) {   /* toward a fire's orange, whatever the world's light (a fire glows at night too) */
+                float c0 = fog[0] + (1.00f - fog[0]) * glow, c1 = fog[1] + (0.55f - fog[1]) * glow,
+                      c2 = fog[2] + (0.22f - fog[2]) * glow;
+                col = (uint32_t)(c0 * 255.0f) | (uint32_t)(c1 * 255.0f) << 8 | (uint32_t)(c2 * 255.0f) << 16;
+            }
+            uint32_t al = (uint32_t)(alpha * f * (1.0f - heat) * 255.0f);
+            gbh_map_sprite(g_tex[p->pic], x, y, p->z, p->size, p->size * g_aspect[p->pic], p->rot, col | al << 24, 0);
         }
     if (layer)
         gbh_fog_layer_end();

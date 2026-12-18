@@ -35,7 +35,7 @@ static void on_start(uint32_t addr, uint32_t len, float vol, uint32_t rate)
      * most the bang too. Known by their length: the same in every district's sound bank. */
     if (len == 12156) {   /* the splat: a pedestrian run over */
         gta2_bloodtracks_splat(vol);   /* MORE BLOOD: now and then bloody tyres */
-        if (!opt_get(OPT_RUMBLE) || vol < 0.3f || !gta2_player_driving() || wr_time_ns() < blast_until_ns)
+        if (!opt_get(OPT_RUMBLE) || !opt_get(OPT_RUMBLE_RUNOVER) || vol < 0.3f || !gta2_player_driving() || wr_time_ns() < blast_until_ns)
             return;   /* far away (someone else's car) or not the player at the wheel */
         wr_pad_rumble(0.22f, 0.35f, 70);   /* minimal: a short soft bump */
         return;
@@ -45,7 +45,7 @@ static void on_start(uint32_t addr, uint32_t len, float vol, uint32_t rate)
      * found with GTA2_SOUND_LOG firing every weapon. */
     if (len != 61182 && len != 127022 && len != 69790 && len != 105522)
         return;
-    if (!opt_get(OPT_RUMBLE) || vol <= 0.02f)
+    if (!opt_get(OPT_RUMBLE) || !opt_get(OPT_RUMBLE_BLAST) || vol <= 0.02f)
         return;
     static uint64_t last_ns;
     static float last_strength;
@@ -103,7 +103,7 @@ void gta2_rumble_frame(int paused)
         wr_log("health: %d -> %d (%+d) of %d, car %08X%s", last_h, h, -lost, full, wr_rd32(ped + 0x16C),
                paused ? ", paused" : "");
     last_h = h;
-    if (lost <= 0 || paused || full <= 0 || full > 1000 || !opt_get(OPT_RUMBLE) || wr_time_ns() < blast_until_ns)
+    if (lost <= 0 || paused || full <= 0 || full > 1000 || !opt_get(OPT_RUMBLE) || !opt_get(OPT_RUMBLE_DAMAGE) || wr_time_ns() < blast_until_ns)
         return;
     float left = h > 0 ? (float)h / (float)full : 0.0f;   /* 1 = all hearts, 0 = none */
     float hit = (float)lost / (float)full;                 /* this hit's share of the full health */

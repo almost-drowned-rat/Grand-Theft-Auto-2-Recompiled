@@ -61,6 +61,7 @@ typedef struct gtex {
     int dirty;
     uint64_t used_frame;
     float avg[3];              /* ENHANCED LIGHTING: mean colour of the visible texels (0..1), for glows */
+    uint32_t mean;             /* the plain mean colour of the visible texels (RGBA bytes): a car's paint, for DEBRIS */
     int sprite;                /* ENHANCED LIGHTING: the style's sprite drawn (-1 none / not found), for pixels */
     uint32_t sprite_px;        /* the pixel pointer sprite was looked up for */
     int neon;                  /* ENHANCED LIGHTING: a lit sign (bright saturated colours on a dark ground) */
@@ -107,6 +108,7 @@ static uint64_t g_fit_frame;   /* (defined below) */
 static int fit_solve(void);
 void gta2_carfire_draw(void);   /* gta2_carfire.c */
 void gta2_fx_draw(void);        /* gta2_fx.c */
+void gta2_blast_draw(void);     /* gta2_blast.c */
 int gta2_carfire_haze(float (*out)[5], int max);   /* gta2_carfire.c */
 void gbh_haze(const float (*src)[5], int n);
 void gta2_fog_draw(void);       /* gta2_fog.c */
@@ -130,6 +132,7 @@ void gbh_daynight_world_end(void)
             gbh_haze((const float (*)[5])hz, nh);
         }
         gta2_fx_draw();   /* embers over the smoke */
+        gta2_blast_draw();   /* after a blast: its smoke cloud, the debris in the air (gta2_blast.c) */
     }
     /* WEATHER > FOG (gta2_fog.c): over the world, under the glow and the HUD, in any LIGHTING */
     if (g_fit_frame == g_gfx.frames && fit_solve())
@@ -535,6 +538,7 @@ static void tex_upload(gtex *t)
     }
     {   /* the mean colour of the visible texels, weighted by brightness (a glow's light colour) */
         double r = 0, g = 0, b = 0, wsum = 0;
+        uint64_t mr = 0, mg = 0, mb = 0, mn = 0;
         for (uint32_t y = 0; y < h; y++)
             for (uint32_t x = 0; x < w; x++) {
                 uint32_t c = g_rgba[(size_t)y * s + x];
@@ -543,7 +547,9 @@ static void tex_upload(gtex *t)
                 double cr = (c & 255) / 255.0, cg = (c >> 8 & 255) / 255.0, cb = (c >> 16 & 255) / 255.0;
                 double wt = cr + cg + cb;
                 r += cr * wt; g += cg * wt; b += cb * wt; wsum += wt;
+                mr += c & 255; mg += c >> 8 & 255; mb += c >> 16 & 255; mn++;
             }
+        t->mean = mn ? 0xFF000000u | (uint32_t)(mb / mn) << 16 | (uint32_t)(mg / mn) << 8 | (uint32_t)(mr / mn) : 0;
         double n = (double)w * h;
         t->avg[0] = wsum > 0 ? (float)(r / n) : 0;   /* x coverage: a small spark lights less than a fireball */
         t->avg[1] = wsum > 0 ? (float)(g / n) : 0;
@@ -1479,11 +1485,41 @@ void gbh_fx_light(float x, float y, float z, float r, float g, float b, float ra
 }
 
 void gta2_bloodtracks_tile(uint64_t frame, int bx, int by, float z);   /* gta2_bloodtracks.c */
-void gta2_bloodtracks_pool(float x, float y, float z);
+void gta2_bloodtracks_pool(float x, float y, float z, float r);
+void gta2_footprints_person(uint64_t frame, uint32_t obj, float x, float y, float z);   /* gta2_footprints.c */
+void gta2_footprints_tile(uint64_t frame, int bx, int by, float z);
+
+/* a blood pool sprite drawn: its centre, and its radius as drawn - the map size of its quad, times the port's scale
+ * (GORE > BIGGER POOLS draws some 1.6x); the blood covers about 0.7 of the quad's half width */
+static void pool_report(uint32_t verts, int n)
+{
+    float x = 0, y = 0, z = 0, vx[8], vy[8];
+    if (n > 8)
+        n = 8;
+    for (int i = 0; i < n; i++) {
+        vx[i] = rdf(verts + 0x80u + 0x20u * (uint32_t)i);
+        vy[i] = rdf(verts + 0x84u + 0x20u * (uint32_t)i);
+        x += vx[i];
+        y += vy[i];
+        z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
+    }
+    x /= (float)n;
+    y /= (float)n;
+    float half = 0.0f;
+    for (int i = 0; i < n; i++) {
+        float h = fmaxf(fabsf(vx[i] - x), fabsf(vy[i] - y));
+        if (h > half)
+            half = h;
+    }
+    gta2_bloodtracks_pool(x, y, z / (float)n, 0.7f * half * g_port_quad_scale);
+}
 uint32_t gta2_bloodtracks_skid(float x, float y, float z);   /* DRIFT BLOOD: a skid mark's blood colour, 0 = none */
 void gta2_carfire_note(float x, float y, float z, int big);      /* gta2_carfire.c */
 int gta2_carfire_on_car(float x, float y, float z);
 void gta2_carfire_explosion(float x, float y, float z);
+void gta2_blast_car_paint(uint32_t car, uint32_t rgba);         /* gta2_blast.c */
+void gta2_blast_tile(uint64_t frame, int bx, int by, float z);
+void gta2_blast_draw(void);
 void gta2_carfire_draw(void);
 void gta2_fx_draw(void);
 
@@ -1847,15 +1883,8 @@ static void mod_fx_detect(gtex *t, const gvert *q, int n, uint32_t flags, uint32
     int sp = tex_sprite(t);
     if (sp < 0)
         return;
-    if (sp >= 1048 && sp <= 1053 && (flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
-        float x = 0, y = 0, z = 0;
-        for (int i = 0; i < n; i++) {
-            x += rdf(verts + 0x80u + 0x20u * (uint32_t)i);
-            y += rdf(verts + 0x84u + 0x20u * (uint32_t)i);
-            z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
-        }
-        gta2_bloodtracks_pool(x / (float)n, y / (float)n, z / (float)n);
-    }
+    if (sp >= 1048 && sp <= 1053 && (flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n))
+        pool_report(verts, n);
     if (!gbh_lighting_enhanced())
         return;
     float fx, fy, fz, fs;
@@ -2070,15 +2099,19 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
         int sp = tex_sprite(t);
         if (sp >= 0) {
             drawn_add(sp, q, n, blend, (flags & 0x8000u) != 0, t);
-            if (sp >= 1048 && sp <= 1053 && (flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n)) {
-                /* a blood pool on the map: a new one under a moving car starts its bloody tracks */
+            if (sp >= 1048 && sp <= 1053 && (flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n))
+                pool_report(verts, n);   /* a blood pool: tyre tracks, FOOTPRINTS */
+            if ((flags & 0x8000u) && wr_mem_valid(verts + 0x80, 0x20u * (uint32_t)n) && g_gta2_object_drawing &&
+                (sprite_type(sp) == 1 ||
+                 (wr_mem_valid(g_gta2_object_drawing + 0x30, 4) && wr_rd32(g_gta2_object_drawing + 0x30) == 3))) {
+                /* a person drawn (FOOTPRINTS, gta2_footprints.c): the object's centre on the map */
                 float x = 0, y = 0, z = 0;
                 for (int i = 0; i < n; i++) {
                     x += rdf(verts + 0x80u + 0x20u * (uint32_t)i);
                     y += rdf(verts + 0x84u + 0x20u * (uint32_t)i);
                     z += rdf(verts + 0x88u + 0x20u * (uint32_t)i);
                 }
-                gta2_bloodtracks_pool(x / (float)n, y / (float)n, z / (float)n);
+                gta2_footprints_person(g_gfx.frames, g_gta2_object_drawing, x / (float)n, y / (float)n, z / (float)n);
             }
             if (sp >= 1048 && sp <= 1053 && !g_blood_rgba) {   /* a blood pool: its colour for the tyre tracks */
                 /* (maintainer 2026-12-02: the tracks looked like dirt) not the most common texel (a brown-grey
@@ -2157,6 +2190,8 @@ static void draw_core(uint32_t flags, uint32_t texva, uint32_t verts, uint32_t s
             uint32_t base = wr_rd32(obj + 0x30);
             ty = base == 2 ? 0 : base == 3 ? 1 : -1;
         }
+        if (ty == 0 && obj && t->mean && wr_mem_valid(obj + 8, 4))
+            gta2_blast_car_paint(wr_rd32(obj + 8), t->mean);   /* DEBRIS: pieces in the car's own colour */
         if ((ty == 0 || ty == 1) && !(obj && obj == shaded_obj && shaded_frame == g_gfx.frames)) {   /* cars, people */
             obj_shade(set, q, n, verts, ty == 0, lit);
             shaded_obj = obj;
@@ -2344,6 +2379,9 @@ WR_HANDLER(gbh_DrawTile)
             g_tile.w = 1.0f / rhw;
             g_tile.on = 1;
             gta2_bloodtracks_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
+            /* scorch marks and debris lying on this block (gta2_blast.c): on the ground, under every sprite */
+            gta2_blast_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
+            gta2_footprints_tile(g_gfx.frames, (int)floorf(wx[ix0] + 0.01f), (int)floorf(wy[iy0] + 0.01f), wz[0]);
             /* (wall AO at the walls' feet was tried here and dropped, maintainer 2026-12-03: squares on the tiles) */
             g_tile.on = 0;
         }
@@ -2465,6 +2503,37 @@ void gbh_map_sprite(void *tex, float x, float y, float z, float w, float h, floa
         light_quad(q, wp, rgba);
     gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
     emit(t->set, BLEND_ALPHA, gv, 6);
+}
+
+/* the same with the four map corners (x, y) and their texture coordinates given (DEBRIS, scorch marks: a part of an
+ * atlas, or the part of a mark over one block); additive 1 = added (a glow), else alpha blended */
+void gbh_map_quad(void *tex, const float xy[4][2], float z, const float uv[4][2], uint32_t rgba, int lit, int additive)
+{
+    wr_vk_texture *t = tex;
+    if (g_mod_r || !t || (!g_tile.on && g_fit_ok <= 0) || !pipes_init())
+        return;
+    gvert q[4];
+    float wp[4][3];
+    for (int i = 0; i < 4; i++) {
+        memset(&q[i], 0, sizeof q[i]);
+        if (g_tile.on) {   /* on the tile just drawn (gta2_blast_tile): exactly its projection */
+            q[i].x = g_tile.ox + g_tile.kx * xy[i][0];
+            q[i].y = g_tile.oy + g_tile.ky * xy[i][1];
+            q[i].w = g_tile.w;
+        } else if (!map_to_screen(xy[i][0], xy[i][1], z, &q[i]))
+            return;
+        q[i].u = uv[i][0];
+        q[i].v = uv[i][1];
+        q[i].rgba = rgba;
+        memset(q[i].l, 0xFF, sizeof q[i].l);
+        wp[i][0] = xy[i][0];
+        wp[i][1] = xy[i][1];
+        wp[i][2] = z;
+    }
+    if (lit)
+        light_quad(q, wp, rgba);
+    gvert gv[6] = { q[0], q[1], q[2], q[0], q[2], q[3] };
+    emit(t->set, additive ? BLEND_ADD : BLEND_ALPHA, gv, 6);
 }
 
 /* FOG layer (Android #17: THICK fog doubled a phone's power): the wisps cover the screen about a dozen times over,

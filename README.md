@@ -40,14 +40,15 @@ no Windows layer and no original DLLs. Windows and Linux here, Android in its
 | | | |
 |---|---|---|
 | 🔦 | **Enhanced lighting** | - every light of the game per pixel, on by default<br>- headlight pools and brake lights<br>- sirens that light up the street<br>- glowing neon signs and bloom<br>- fire and muzzle flash light<br>- burning cars with smoke, embers and heat haze<br>- shadows of pedestrians<br>- ORIGINAL brings back the 1999 look |
-| 🩸 | **Gore** | - blood on or off<br>- bodies that stay<br>- bigger and longer-lasting pools<br>- bloody tyre tracks from every car that runs someone over<br>- bloody drift marks out of the pool<br>- its own chance for NPC cars and your car, in 5 % steps |
+| 🩸 | **Gore** | - blood on or off<br>- bodies that stay<br>- bigger and longer-lasting pools<br>- bloody tyre tracks from every car that drives through a pool<br>- bloody drift marks out of the pool<br>- bloody footprints of whoever walks through it<br>- its own chance for NPC cars and your car, in 5 % steps |
+| 💥 | **Explosions** | - a big cloud over some blasts: column, mushroom or plume, or random<br>- dark smoke after the blast<br>- scorch marks on the ground<br>- debris in the car's own paint<br>- the fog pushed away and lit by fire |
 | 🗺️ | **Map and minimap** | - a radar drawn from the game's own map files<br>- round or square, size, zoom and place of your choice<br>- the game's own symbols for phones, tokens, weapons, power-ups and kill frenzies<br>- police cars as the HUD's wanted head<br>- navigation arrows on the minimap's rim<br>- the whole district in the pause menu, with a legend<br>- the progress list: score, jobs per gang, missions, kill frenzies, tokens<br>- OPEN MAP straight from play, the HUD out of the way<br>- your own waypoint, set on the map |
 | 🎞️ | **Smooth frames** | - 30 (original), 60 or 120 FPS<br>- the frames in between interpolated: cars, people, turns, the camera<br>- the game logic keeps its original 30 ticks a second<br>- V-Sync, FPS counter, frame time |
 | 🖥️ | **Real widescreen** | - 4:3, 16:9, 16:10 and 21:9<br>- you see more of the city, nothing is stretched<br>- the menus stay 4:3<br>- render resolution and texture filtering of your choice |
-| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble (explosions and damage)<br>- MODERN by default (gas and brake on the triggers, weapon wheel on L1, look around on R1, radio on L3, map on Select), MODERN 2 (gas on A, brake on X; the Android default), CLASSIC or your own mapping<br>- a weapon wheel inspired by GTA V's: hold L1, pick with the right stick, slow motion while it is open<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- a controller layout picture of your own pad (DualShock, Xbox or Joy-Con)<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last)<br>- keyboard only or keyboard + mouse |
+| 🎮 | **Controller first** | - any SDL3 gamepad, hot-plug and rumble (explosions, damage, running someone over - each on its own switch)<br>- MODERN by default (gas and brake on the triggers, weapon wheel on R1, look around on L1, radio on L3, map on Select), MODERN 2 (gas on A, brake on X; the Android default), CLASSIC or your own mapping<br>- a weapon wheel inspired by GTA V's: hold R1, pick with the right stick, slow motion while it is open<br>- every function on foot and in a car mapped apart, up to two buttons each<br>- button combinations such as LB + A<br>- three mapping profiles<br>- analogue steering, pedals and walking (by maverick-hunter)<br>- turret aim with the right stick<br>- a controller layout picture of your own pad (DualShock, Xbox or Joy-Con)<br>- the buttons of your pad in every menu (Xbox, PlayStation, Switch or keyboard - whichever you used last, or a style you pick with Select in CONTROLLER LAYOUT)<br>- keyboard only or keyboard + mouse |
 | 🌙 | **Day / night, weather and camera** | - day, sunset, night and sunrise<br>- fog in three strengths, made of the game's own pictures<br>- street lamps at night, headlights from dusk<br>- a full day in 12, 24, 48 or 96 minutes, or every phase set yourself<br>- a steady manual camera without the swinging<br>- one distance on foot and one in a car, gliding between them<br>- the view pulls out smoothly as the car gets faster<br>- ZOOM TO FACTOR: one button to your own zoom and back, ZOOM SPEED of your choice<br>- a LOOK-AHEAD car camera: more road in front of you at speed |
 | 💾 | **Save anywhere** | - SAVE GAME from the pause menu, free<br>- 10 save slots and an autosave when a job starts<br>- LOAD GAME brings you back exactly where you saved<br>- church saves work as before<br>- crash-safe saves |
-| 🏠 | **Main menu and profiles** | - a main menu in the game's own look: PLAY, MULTIPLAYER, RECOMP OPTIONS<br>- a page per profile: areas, bonus stages, save games<br>- rename and delete a profile right in the LOAD GAME list<br>- cheats per profile<br>- an on-screen keyboard for typing with a controller<br>- multiplayer: coming soon |
+| 🏠 | **Main menu and profiles** | - a main menu in the game's own look: PLAY, RECOMP OPTIONS<br>- a page per profile: areas, bonus stages, save games<br>- rename and delete a profile right in the LOAD GAME list<br>- cheats per profile<br>- an on-screen keyboard for typing with a controller |
 | 🧩 | **Mods** | - every folder in `mods/` is a mod<br>- graphics, maps, scripts, texts and sounds<br>- nothing in the game's own folder is changed<br>- switched on and off in RECOMP OPTIONS > MODS, with each mod's own options<br>- mods with their own code through the mod API |
 | 📻 | **Radio and MIXTAPE** | - hold L3 in a car: a car radio, pick the station from a list or turn the TUNE knob, with real noise in between<br>- REMEMBER RADIO STATION: your last station in every car<br>- TURN RADIO OFF: the radio off as a station of its own<br>- your own music as a radio station<br>- MP3, FLAC, Ogg Vorbis and WAV<br>- one album folder each<br>- all albums or one, in order or shuffled |
 | 📺 | **Shaders** | - RetroArch slang shader presets through librashader<br>- CRT, scanlines and the whole libretro collection<br>- one `.zip` into `shader/` and pick a preset |
@@ -115,7 +116,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 <details>
 <summary><b>Main menu and profiles</b></summary>
 
-- **Main menu** in the game's own look: PLAY (RESUME, NEW GAME, LOAD GAME, HIGH SCORES), MULTIPLAYER, RECOMP OPTIONS,
+- **Main menu** in the game's own look: PLAY (RESUME, NEW GAME, LOAD GAME, HIGH SCORES), RECOMP OPTIONS,
   EXIT GAME; every page shows its keys at the bottom right
 - **Profiles:** each profile has its own page with the areas and bonus stages reached and its save games; in the
   LOAD GAME list F2 / Y renames and Delete / Square deletes the profile under the cursor (it asks first). The game's
@@ -123,7 +124,6 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 - **Typing names:** real letters on the keyboard (WASD too), Backspace / Delete remove; with a controller an
   on-screen keyboard comes up (A types, Square deletes, Y finishes, B goes back)
 - **In-game questions** (exit game, back to the main menu, restart area) come as a box with YES / NO
-- **Multiplayer:** coming soon - the MULTIPLAYER page is a preview for now
 
 </details>
 
@@ -133,10 +133,15 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 - **Enhanced lighting** (ENHANCEMENTS > LIGHTING, on by default): the game's lights per pixel, headlight pools, brake
   lights, sirens, glowing neon signs, bloom, fire and muzzle flash light, burning cars with smoke and embers, heat haze,
   shadows of pedestrians; ORIGINAL keeps the game's own look. **Gore** (ENHANCEMENTS > GORE, each on its own):
-  blood on / off, bodies stay, bigger pools, longer-lasting blood, bloody tyre tracks from every car that runs
-  someone over (fresh from the first car, less from each one after) and bloody drift marks out of the pool - NPC
-  cars and your own car each with their own chance in 5 % steps, track length. Details:
-  [docs/re/lighting.md](docs/re/lighting.md)
+  blood on / off, bodies stay, bigger pools, longer-lasting blood, bloody tyre tracks from every car that drives through
+  a pool (two parallel tracks starting at the pool; fresh from the first car, less from each one after) and bloody
+  drift marks out of the pool - NPC cars and your own car each with their own chance in 5 % steps, track length;
+  FOOTPRINTS (OFF / PLAYER / NPC / ALL): whoever walks through a pool - a big one too - leaves a few bloody prints
+  that fade step by step and dry. **Explosions** (ENHANCEMENTS > EXPLOSIONS, pictures only): BLAST CLOUD (OFF /
+  ORIGINAL / MUSHROOM / PLUME / RANDOM) - some blasts raise a big cloud, a rising column, a mushroom whose cap grows
+  from the middle or one dark plume; SMOKE AFTER A BLAST; SCORCH MARKS on the ground that fade after a minute;
+  DEBRIS (OFF / FEW / MANY): pieces of the car, partly in its own paint, some glowing, of random size. In fog, a
+  blast pushes the fog away and fires light it orange. Details: [docs/re/lighting.md](docs/re/lighting.md)
 
 </details>
 
@@ -187,7 +192,7 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   behaves like real fog: it thickens and thins, a bank can roll in or clear at once. MODE RANDOM (default): fog forms
   by itself at night or at sunrise, slowly or suddenly, and lifts or burns off in the morning (with the day / night
   cycle off: it comes and goes every few minutes); ALWAYS; BY TIME OF DAY: clear or fog for each of day, sunset,
-  night and sunrise. FOG STRENGTH (LIGHT / MEDIUM / THICK) sets how thick it gets. Purely a picture: multiplayer is
+  night and sunrise. FOG STRENGTH (LIGHT / MEDIUM / THICK) sets how thick it gets. Purely a picture: the game itself is
   not affected
 - **Jump assist** (ENHANCEMENTS > JUMP ASSIST, off by default): every jump goes about 15 % further, so jumps
   between roofs and crates need not be pixel-exact; off, the jump is the game's own.
@@ -202,9 +207,9 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 <details>
 <summary><b>Controls</b></summary>
 
-- **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions, and damage - stronger the fewer hearts are
-  left), a classic and a modern pad layout plus your own mapping. MODERN (the default): gas and brake on the
-  triggers, aiming with the right stick, WEAPON WHEEL on L1, LOOK AROUND on R1 (with the right stick: CAMERA PAN),
+- **Controls:** any SDL3 gamepad with hot-plug and rumble (explosions, damage - stronger the fewer hearts are left -
+  and running someone over; each on its own switch under RUMBLE), a classic and a modern pad layout plus your own mapping. MODERN (the default): gas and brake on the
+  triggers, aiming with the right stick, WEAPON WHEEL on R1, LOOK AROUND on L1 (with the right stick: CAMERA PAN),
   RADIO WHEEL on L3, OPEN MAP on Select, steering with the stick or the d-pad. MODERN 2 (the Android default): MODERN on foot; in a car A gas, X brake / reverse, B handbrake, R2
   fires, Y out, L3 tap the next station / hold the radio. CUSTOM: every function on foot and
   in a car mapped apart, walking and steering too, and each function on up to two buttons (press a second button
@@ -212,14 +217,14 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
   three mapping profiles beside the stock one. Keyboard only or keyboard + mouse (KEYBOARD MODERN in a car: W gas, S brake / reverse, A / D steer,
   Space handbrake), and a keyboard mapping of your own in the same way; a picture of your own pad (DualShock, Xbox or
   Joy-Con) with every button's function, and a control overview
-- **Weapon wheel** (inspired by GTA V's): hold its button (MODERN: L1 / LB, keyboard T) and a wheel of the weapons
-  you carry comes up, the game in slow motion (single player); pick one with the right stick. A tap of L1 is still
-  the previous weapon. In a car, WEAPONS / VEHICLE on top switches to the car's own weapons
+- **Weapon wheel** (inspired by GTA V's): hold its button (MODERN: R1 / RB, keyboard T) and a wheel of the weapons
+  you carry comes up, the game in slow motion (single player); pick one with the right stick. In a car with MODERN 2
+  a tap of R1 is still the previous weapon. In a car, WEAPONS / VEHICLE on top switches to the car's own weapons
 - **Analogue controls** (by maverick-hunter), ENHANCEMENTS > ANALOGUE: steering with the stick (presets, dead zone,
   curve, smoothing), gas and brake on a stick or the triggers - the press sets the speed the car drives at (from each
   model's own top speed), the brake brakes as hard as you press - with their dead zone and full point, and walking
   with the stick (three presets, dead zone); all on by default. Turret aim with the right stick (fire truck, tank, ...)
-  always; in ENHANCEMENTS, PUNCH (with the weapon put away, X / Square; on by default) and CAMERA PAN (R1 + right stick; on by
+  always; in ENHANCEMENTS, PUNCH (with the weapon put away, X / Square; on by default) and CAMERA PAN (L1 + right stick; on by
   default)
 - **Button combinations** in CUSTOM MAPPING: hold one button and press another (e.g. LB + A), so every function fits
   on the controller; a button used first in a combination still does its own function - on a short tap, or held

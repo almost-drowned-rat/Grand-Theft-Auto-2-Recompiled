@@ -110,6 +110,16 @@ enum {
     OPT_JUMP_ASSIST,       /* OFF / ON: a jump goes a little further (+15 %), so platform jumps need less precision (Android #10) */
     OPT_CAR_CAMERA,        /* ORIGINAL / CENTRED / LOOK-AHEAD: where the car sits in the view while driving (issues #25, #30) */
     OPT_LOOKAHEAD,         /* SHORT / MEDIUM / FAR: how far LOOK-AHEAD looks at top speed (issue #25) */
+    OPT_RUMBLE_BLAST,      /* OFF / ON: explosions rumble (with RUMBLE on) */
+    OPT_RUMBLE_DAMAGE,     /* OFF / ON: losing health rumbles, stronger the fewer hearts are left */
+    OPT_RUMBLE_RUNOVER,    /* OFF / ON: a soft bump when the player runs someone over */
+    OPT_BUTTON_STYLE,     /* AUTO / XBOX / PLAYSTATION / NINTENDO: the pad symbols in the menus (maintainer 2026-12-18) */
+    /* ENHANCEMENTS > EXPLOSIONS (issue #30, gta2_blast.c; ENHANCED LIGHTING draws them) */
+    OPT_DEBRIS,            /* OFF / FEW / MANY: pieces of a blown-up car, partly in its own colour */
+    OPT_BLAST_SMOKE,       /* OFF / ON: a dark cloud after a blast */
+    OPT_BLAST_CLOUD,       /* OFF / ORIGINAL / MUSHROOM / PLUME / RANDOM: the big cloud some blasts raise (gta2_blast.c) */
+    OPT_SCORCH,            /* OFF / ON: a burnt patch on the ground where it blew up */
+    OPT_FOOTPRINTS,        /* OFF / PLAYER / NPC / ALL: who walking through a blood pool leaves bloody footprints (GORE, 2026-12-18) */
     OPT_COUNT
 };
 
