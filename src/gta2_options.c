@@ -360,8 +360,8 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_MINIMAP]        = { "MINIMAP", "minimap", 2, v_onoff, l_onoff, 1, apply_nothing },
     [OPT_MINIMAP_SIZE]   = { "SIZE", "minimap_size", 3, v_size, l_size, 0, apply_nothing },   /* SMALL (maintainer) */
     [OPT_MINIMAP_ZOOM]   = { "ZOOM", "minimap_zoom", 3, v_zoom, l_zoom, 0, apply_nothing },   /* NEAR */
-    /* ROUND by default (maintainer 2026-12-03: "rund für minimap ist eigentlich standard") */
-    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 3, v_shape, l_shape, 1, apply_nothing },
+    /* ROUND by default from 2026-12-03, WIDE from v1.4.0 (maintainer 2026-12-18: everyone should get to see it) */
+    [OPT_MINIMAP_SHAPE]  = { "SHAPE", "minimap_shape", 3, v_shape, l_shape, 2, apply_nothing },   /* WIDE (v1.4.0) */
     /* defaults = the maintainer's own settings (2026-11-27): 2.5 % from the left, 97.5 % down */
     [OPT_MINIMAP_X]      = { "POSITION X", "minimap_x", 41, v_pct, l_pct, 1, apply_nothing },
     [OPT_MINIMAP_Y]      = { "POSITION Y", "minimap_y", 41, v_pct, l_pct, 39, apply_nothing },
@@ -526,6 +526,14 @@ void opt_load_all(void)
         }
         wr_settings_set("settings_reset_131", "done");
         wr_log("options: controller, camera and RADIO reset once to the new defaults (v1.3.1)");
+    }
+    /* v1.4.0 (maintainer 2026-12-18: the WIDE minimap for everyone, so all get to see it): once, also for stored
+     * settings; switching back to ROUND or SQUARE stays */
+    if (!wr_settings_get("settings_reset_140", NULL)) {
+        g_val[OPT_MINIMAP_SHAPE] = g_def[OPT_MINIMAP_SHAPE].def;
+        wr_settings_set(g_def[OPT_MINIMAP_SHAPE].key, g_def[OPT_MINIMAP_SHAPE].values[g_val[OPT_MINIMAP_SHAPE]]);
+        wr_settings_set("settings_reset_140", "done");
+        wr_log("options: minimap SHAPE set once to WIDE (v1.4.0)");
     }
     /* DAY / NIGHT: the DAY LENGTH of before (24 / 48 / 96), and the PRESET "1" / "2" / "3" of v1.1.0 (the same three),
      * become the presets of those lengths (index 1 / 2 / 3; 0 = the new 12 minutes); a preset sets the four lengths */

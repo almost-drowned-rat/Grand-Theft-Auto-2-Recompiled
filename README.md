@@ -148,8 +148,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 <details>
 <summary><b>Minimap, map and pause menu</b></summary>
 
-- **Minimap and map:** a radar drawn from the game's own map files - size, zoom and position of your choice, round
-  (default), square or WIDE (a wide rounded box, the navigation arrows on its rim). Gang phones, tokens, weapons, power-ups and kill frenzies show the game's own pictures of
+- **Minimap and map:** a radar drawn from the game's own map files - size, zoom and position of your choice, WIDE
+  (default: a wide rounded box, the navigation arrows on its rim), round or square. Gang phones, tokens, weapons, power-ups and kill frenzies show the game's own pictures of
   them, police cars the HUD's wanted head; missions, churches, garages and police each on their own switch (all on
   by default). The pause menu's MAP page shows the whole district with a legend and the game's own progress list
   (score, each gang's jobs, missions, kill frenzies, tokens collected) - also straight from play with the OPEN MAP
