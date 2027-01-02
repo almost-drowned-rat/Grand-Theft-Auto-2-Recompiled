@@ -50,6 +50,7 @@ enum {
     OPT_BLIP_FRENZY,       /* OFF / ON: kill frenzies, also on cars */
     OPT_BLIP_POLICE,       /* OFF / ON: police / law cars (maintainer 2026-11-27) */
     OPT_DAY_NIGHT,         /* OFF / ON: the DAY / NIGHT cycle (gta2_daynight.c) */
+    OPT_DAY_TIME,          /* TIME OF DAY (issue #32): CYCLE / ALWAYS DAY / SUNSET / NIGHT / SUNRISE (DTIME_*) */
     /* ENHANCEMENTS > DAY / NIGHT page (maintainer 2026-11-28): PRESET 1 / 2 / 3 / 4 = 12 / 24 / 48 / 96 real minutes,
      * CUSTOM = the four phases' own lengths; the four are numeric: choice 0 = OFF (skipped), 1 = 0 s (that phase for
      * good, the others OFF), k = k-1 s (settings day_len / sunset_len / night_len / sunrise_len: off / 0 / <s>) */
@@ -66,6 +67,11 @@ enum {
     OPT_PEDAL_FULL,        /* 70 .. 100 % (default 95 %): the pull that gives full gas / brake */
     OPT_WALK_PRESET,       /* SMOOTH / SNAPPY / HEAVY (default HEAVY, as before): the on-foot feel of the PR */
     OPT_WALK_DEAD,         /* 0.10 .. 0.30 (default 0.22): the stick's push below which the player stands */
+    OPT_WANG_RESPAWN,      /* OFF / ON (issue #32): Residential's done Wang car bonuses come back after a load, as the
+                            * freeware did - the one patch 1.03 fix of gta2_scrfix.c left out (from the next level start) */
+    OPT_AIR_RESCUE,        /* ON / OFF (issue #32): the rescue of a player standing on air (gta2_saveany.c); OFF lets the
+                            * old flying tricks be */
+    OPT_CAR_AUTOFIRE,      /* OFF / ON (issue #32): in a car, ATTACK held 1 s keeps firing until it is pressed again */
     OPT_PUNCH,             /* OFF / ON: punch with the weapon put away (MODERN / KEYBOARD CUSTOM: X by default) */
     OPT_CAMERA_PAN,        /* OFF / ON: SPECIAL 2 held + the right stick pans the view */
     OPT_STEER_PRESET,      /* SMOOTH / SNAPPY / HEAVY / CUSTOM: sets the three numbers below; changing one of them makes it match or CUSTOM */
@@ -142,6 +148,8 @@ int         opt_is_numeric(int id);           /* choice = a number (DAY / NIGHT'
  * (ON FOOT / IN A CAR / CAMERA, the MODERN functions, PROFILE 1-3) and walks as MOVEMENT says (CLASSIC / MODERN).
  *   SCHEME_SLOTS()      the buttons work by function (MODERN's fixed layout or CUSTOM's own)
  *   SCHEME_MODERNISH()  the modern walking: the stick walks where it points, the right stick aims */
+/* DAY / NIGHT > TIME OF DAY (issue #32): CYCLE, then one phase for good, in the phases' order (gta2_daynight.c) */
+enum { DTIME_CYCLE, DTIME_DAY, DTIME_SUNSET, DTIME_NIGHT, DTIME_SUNRISE, DTIME_N };
 #define DPRESET_CUSTOM 4   /* DAY / NIGHT > PRESET: 0..3 = PRESET 1..4 (12 / 24 / 48 / 96 min), 4 = CUSTOM */
 /* MODERN 2 (maintainer 2026-12-05, his own layout; the Android default): MODERN on foot, in a car A gas, X brake, B
  * handbrake, R2 fires, the d-pad's up / down the radio (gta2_input.c modern2_ctl) */

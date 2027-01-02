@@ -40,6 +40,8 @@ uint32_t gta2_control_ped(void)
 }
 
 /* in a car the player steers (also a remote-controlled one: MODERN's car buttons, analogue steering, the minimap) */
+volatile int gta2_touch_driving;
+
 int gta2_player_driving(void)
 {
     uint32_t ped = gta2_control_ped();

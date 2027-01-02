@@ -181,7 +181,7 @@ static const mline l_sprintbar[] = {
 /* ENHANCEMENTS > DAY / NIGHT (maintainer 2026-11-28): the cycle on / off, PRESET 1 / 2 / 3 / CUSTOM, then each phase's
  * length in seconds: OFF skips it, 0 keeps the game in that phase (the others go OFF; gta2_options.c) */
 static const mline l_daynight[] = {
-    { NULL, L_OPT, OPT_DAY_NIGHT }, { NULL, L_OPT, OPT_DAY_PRESET },
+    { NULL, L_OPT, OPT_DAY_NIGHT }, { NULL, L_OPT, OPT_DAY_TIME }, { NULL, L_OPT, OPT_DAY_PRESET },
     { NULL, L_OPT, OPT_DAY_SECS }, { NULL, L_OPT, OPT_SUNSET_SECS }, { NULL, L_OPT, OPT_NIGHT_SECS },
     { NULL, L_OPT, OPT_SUNRISE_SECS },
 };
@@ -234,6 +234,9 @@ static const mline l_gameplay[] = { { "LANGUAGE", L_LANG, 0 }, { "MINIMAP", L_PA
                                     { NULL, L_OPT, OPT_SAVE_ANYWHERE },   /* SAVE GAME / LOAD GAME (issue #6) */
                                     { NULL, L_OPT, OPT_AUTOSAVE },        /* an autosave when a job starts */
                                     { NULL, L_OPT, OPT_PUNCH },           /* PR #7: X on foot, CUSTOM MAPPING */
+                                    { NULL, L_OPT, OPT_CAR_AUTOFIRE },    /* issue #32: hold ATTACK 1 s in a car */
+                                    { NULL, L_OPT, OPT_AIR_RESCUE },      /* issue #32: off for the flying tricks */
+                                    { NULL, L_OPT, OPT_WANG_RESPAWN },    /* issue #32: the freeware's Wang cars */
                                     { NULL, L_OPT, OPT_JUMP_ASSIST },     /* a jump a little further (Android #10) */
                                     };
 /* ENHANCEMENTS > CAMERA (maintainer 2026-12-03): MANUAL CAMERA (+ the fixed camera, issue #6), its distances on foot and

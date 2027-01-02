@@ -11,6 +11,7 @@ uint32_t gta2_player_ped(void);     /* the player's ped, or 0 */
  * "Taxi Traitor Test!", issue Android #8) the driver of that car - the game's own sub_004A5130 */
 uint32_t gta2_control_ped(void);
 int      gta2_player_driving(void); /* 1: driving a car (not a passenger, not a train) */
+extern volatile int gta2_touch_driving;   /* Android touch (issue #32): driving in play - read by libgta2_app (touchpad.c) */
 float    gta2_sprint_stamina(void); /* 0..1 sprint stamina (1 = full / INFINITE), for a HUD bar */
 void     gta2_punch_hold(void);            /* punch held: the current weapon's cooldown kept up so it can't fire */
 int      gta2_punch_swap(uint32_t ped);    /* before the ped's tick: punch held -> weapon put away; 1 = swapped */

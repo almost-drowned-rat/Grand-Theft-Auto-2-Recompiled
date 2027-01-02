@@ -14,7 +14,8 @@
  * The fixes (district files: wil = Downtown, ste = Residential, bil = Industrial):
  *  - ste.scr, the 8 bonus cars (thread "car n" at 1228 + 46 n): on the level's start a car whose bonus is done
  *    (save counter 348 + n == 1) is deleted, its thread stopped, its garage roof marked (block sides + a light);
- *    the freeware sets only the car's graphic, so done bonuses came back after loading a save.
+ *    the freeware sets only the car's graphic, so done bonuses came back after loading a save. Left out with
+ *    GAMEPLAY > WANG CARS RESPAWN (issue #32: players used the old behaviour for the car kill frenzies).
  *  - ste.scr, the second kill frenzy (1128 / 1129): the weapon given (28) and the weapon that counts (1) did not
  *    match, the frenzy could not be finished; both as the first frenzy (18 / 11).
  *  - ste_rm1 / bil_rm1: after the job its phone goes dead and the phone's thread stops.
@@ -22,6 +23,7 @@
  *  - Industrial-2P / 4P / 5P / 6P (multiplayer): two parked cars stood a level too high (z 3.0 -> 2.0).
  */
 #include "wr.h"
+#include "gta2_options.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -157,6 +159,10 @@ static int fix_ste(void)
     set_par16(1128, 8, 18);
     set_par16(1129, 18, 11);
 
+    if (opt_get(OPT_WANG_RESPAWN)) {   /* WANG CARS RESPAWN (issue #32): the freeware's bonus cars, as they were */
+        wr_log("scrfix: ste.scr - kill frenzy (patch 1.03); bonus cars left as the freeware (WANG CARS RESPAWN)");
+        return 1;
+    }
     /* the bonus cars: the 8 SET_CAR_GRAPHIC out of the generator chain, into IF blocks after DEATH_ARR_STATE:
      *   IF (counter n == 1) DISABLE_THREAD car n's thread; DELETE_ITEM the car; the garage roof x = 200 + n,
      *   y = 125, z = 2: lid tile 0x317 + n, side 3 flags 0x1000; CREATE_LIGHT at (200.5 + n, 125.5, 2.0)

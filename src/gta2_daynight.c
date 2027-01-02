@@ -94,6 +94,9 @@ static double secs_of_hour(double h, const double s[4])
 
 double gta2_daynight_hour(void)
 {
+    int fixed = opt_get(OPT_DAY_TIME);   /* TIME OF DAY (issue #32): one phase for good, its held look */
+    if (fixed > DTIME_CYCLE && fixed < DTIME_N)
+        return k_ph_hold[fixed - DTIME_DAY];
     int keep = phase_forever();
     if (keep >= 0)
         return k_ph_hold[keep];

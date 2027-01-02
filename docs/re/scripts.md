@@ -54,3 +54,11 @@ Downtown (wil) and its missions: nothing. Everything else that differs is compil
   8 counters forced to 1 the bonus cars are gone and the lights exist, without them the cars stand.
 - Dev: `GTA2_SCRFIX_DUMP=<folder>` writes the script memory after each load.
 - Multiplayer: the Industrial change reaches the world, so the network version went up (GTA2_MP_PROTO 2).
+
+## Wang Cars (issue #32) [V]
+
+Residential (ste.scr) only: the "WANG CAR BONUS!" text (e.gxt 6147) is used by the 8 bonus-car threads (1228 + 46 n).
+The 8 bonus cars (CAR_DECSET_2D 166 + n) stand across the district; the showroom's 8 bays are records 1244 + n
+(op 44) at (200.5 + n, 126.5, 2.0), the roofs / lights of the patch at (200 + n, 125). The minimap marks the
+showroom's middle (204.0, 126.5) as WANG CARS (gta2_radar.c). The freeware's "respawning" Wang cars are the bug
+patch 1.03 fixed (done bonuses came back after a load): GAMEPLAY > WANG CARS RESPAWN leaves that one fix out.

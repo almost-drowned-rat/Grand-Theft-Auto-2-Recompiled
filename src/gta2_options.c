@@ -155,6 +155,9 @@ static const char *const l_adist[] = { "0%", "5%", "10%", "15%", "20%", "25%", "
 static const char *const l_arrows[] = { "OFF", "AT PLAYER", "NEAR TARGET", "ON MINIMAP", "BOTH" };
 /* DAY / NIGHT > PRESET by length, the shortest first (maintainer 2026-12-04): 12 / 24 / 48 / 96 minutes (12 = issue
  * #21, the default for new players); a saved choice stays. Stored as the minutes; the "1" / "2" / "3" of before (24 / 48 / 96) are translated once in opt_load_all */
+/* TIME OF DAY (issue #32: always day / always night without the phase lengths' 0 rule) */
+static const char *const v_dtime[] = { "cycle", "day", "sunset", "night", "sunrise" };
+static const char *const l_dtime[] = { "CYCLE", "ALWAYS DAY", "ALWAYS SUNSET", "ALWAYS NIGHT", "ALWAYS SUNRISE" };
 static const char *const v_dpreset[] = { "12min", "24min", "48min", "96min", "custom" };
 static const char *const l_dpreset[] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "CUSTOM" };
 #define DN_SECS_MAX 7200   /* a phase: up to 7200 s */
@@ -279,6 +282,13 @@ static void apply_day_secs(int c)
             p = k;
     }
     opt_set(OPT_DAY_PRESET, p);
+}
+
+/* TIME OF DAY: a fixed time turns the DAY / NIGHT on (else it would do nothing) */
+static void apply_day_time(int c)
+{
+    if (c != DTIME_CYCLE && !opt_get(OPT_DAY_NIGHT))
+        opt_set(OPT_DAY_NIGHT, 1);
 }
 
 static void apply_perf(int c)
@@ -409,6 +419,7 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_BLIP_POLICE]    = { "POLICE", "minimap_police", 2, v_onoff, l_onoff, 1, apply_nothing },
     /* ENHANCEMENTS (maintainer 2026-11-27): off by default - the original picture */
     [OPT_DAY_NIGHT]      = { "CYCLE", "day_night", 2, v_onoff, l_onoff, 0, apply_nothing },   /* DAY / NIGHT page */
+    [OPT_DAY_TIME]       = { "TIME OF DAY", "day_time", DTIME_N, v_dtime, l_dtime, DTIME_CYCLE, apply_day_time },
     [OPT_DAY_PRESET]     = { "PRESET", "day_preset", DPRESET_CUSTOM + 1, v_dpreset, l_dpreset, 0, apply_day_preset },
     /* numeric (values NULL): the choice is the number of seconds, shown M:SS */
     [OPT_DAY_SECS]       = { "DAY", "day_len", DN_SECS_MAX + 2, NULL, NULL, DN_IDX(540), apply_day_secs },
@@ -431,6 +442,9 @@ static const optdef g_def[OPT_COUNT] = {
     [OPT_PEDAL_FULL]     = { "FULL AT", "pedal_full", 7, v_pfull, l_pfull, 5, apply_nothing },
     [OPT_WALK_PRESET]    = { "PRESET", "walk_preset", 3, v_wpreset, l_wpreset, 2, apply_nothing },
     [OPT_WALK_DEAD]      = { "DEAD ZONE", "walk_dead", 6, v_wdead, v_wdead, 3, apply_nothing },
+    [OPT_WANG_RESPAWN]   = { "WANG CARS RESPAWN", "wang_cars_respawn", 2, v_onoff, l_onoff, 0, apply_nothing },   /* issue #32 */
+    [OPT_AIR_RESCUE]     = { "AIR RESCUE", "air_rescue", 2, v_onoff, l_onoff, 1, apply_nothing },   /* issue #32 */
+    [OPT_CAR_AUTOFIRE]   = { "CAR AUTO-FIRE", "car_autofire", 2, v_onoff, l_onoff, 0, apply_nothing },   /* issue #32; off: a long burst would not stop when let go */
     [OPT_PUNCH]          = { "PUNCH", "punch", 2, v_onoff, l_onoff, 1, apply_nothing },   /* on by default (maintainer 2026-12-05); X / Square on foot */
     /* off by default = the game's own jump; on: +15 % in the air (gta2_state.c gta2_sprint_factor; Android #10) */
     [OPT_JUMP_ASSIST]    = { "JUMP ASSIST", "jump_assist", 2, v_onoff, l_onoff, 0, apply_nothing },

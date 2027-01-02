@@ -1588,6 +1588,56 @@ static void kbpad_car_hook(uint8_t st[256])
     if (key_down(k, n, SDL_SCANCODE_D)) st[key_of(ACT_RIGHT)] = 0x80;
 }
 
+/* CAR AUTO-FIRE (issue #32; vehicle kill frenzies, touch controls): in a car, ATTACK held AUTOFIRE_MS latches - the
+ * game keeps seeing ATTACK after it is let go, until ATTACK is pressed again (that press only ends it, it is held back
+ * until let go), the player leaves the car or the pause menu opens. The game's car weapons fire while ATTACK is held,
+ * so nothing else is needed. */
+#define AUTOFIRE_MS 1000u
+static int g_af_on;
+int gta2_autofire_on(void) { return g_af_on; }
+static void autofire_keys(uint8_t st[256])
+{
+    static int let_go, swallow;
+    static uint32_t since;
+    uint8_t k = key_of(ACT_ATTACK);
+    int held = k && (st[k] & 0x80);
+    if (!opt_get(OPT_CAR_AUTOFIRE) || !gta2_player_driving() || gta2_pause_open() || !k) {
+        if (g_af_on)
+            wr_log("car auto-fire: off");
+        g_af_on = swallow = 0;
+        since = 0;
+        return;
+    }
+    uint32_t now = wr_time_ms();
+    if (swallow) {   /* the press that ended it: held back until let go */
+        if (held)
+            st[k] = 0;
+        else
+            swallow = 0;
+        return;
+    }
+    if (!g_af_on) {
+        if (!held)
+            since = 0;
+        else if (!since)
+            since = now | 1;
+        else if (now - since >= AUTOFIRE_MS) {
+            g_af_on = 1, let_go = 0;
+            wr_log("car auto-fire: on");
+        }
+        return;
+    }
+    if (!held)
+        let_go = 1;
+    else if (let_go) {   /* pressed again: stop */
+        g_af_on = 0, since = 0, swallow = 1;
+        st[k] = 0;
+        wr_log("car auto-fire: off");
+        return;
+    }
+    st[k] = 0x80;
+}
+
 static void dik_hook(uint8_t st[256])
 {
     if (g_key_hook)
@@ -1608,6 +1658,7 @@ static void dik_hook(uint8_t st[256])
     gta2_wheel_keys(st, key_of(ACT_NEXT), key_of(ACT_PREV), key_of(ACT_ATTACK));
     gta2_radio_keys(st, key_of(ACT_ATTACK));   /* RADIO: F2 held back while its button is down */
     gta2_typed_keys(st);
+    autofire_keys(st);   /* after the touch keys (Android's FIRE button) */
 }
 
 /* WEAPON WHEEL (gta2_wheel.c): its controller button of this situation held (MODERN / MODERN 2 / CUSTOM), and

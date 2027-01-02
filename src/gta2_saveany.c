@@ -499,7 +499,7 @@ void gta2_surface_debug_step(X86Ctx *ctx)
     debug_pos_file(ctx);
     if (!g_sink_pending) {
         uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
-        if (spr)
+        if (spr && opt_get(OPT_AIR_RESCUE))   /* AIR RESCUE off (issue #32): the flying tricks are left alone */
             rescue_check(ctx, ped, spr);
         return;
     }

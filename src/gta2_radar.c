@@ -304,6 +304,7 @@ static int shapes_ready(void)
 #define C_POWERUP RGB(70, 225, 255)
 #define C_FRENZY  RGB(230, 25, 25)
 #define C_POLICE  RGB(60, 110, 255)
+#define C_WANG    RGB(255, 150, 40)   /* WANG CARS (issue #32) */
 
 /* GANG PHONES TRANSPARENCY (issue #24): a gang mark's colour with its alpha x (100 - 5 x choice) % */
 static uint32_t gang_map_col(uint32_t c)
@@ -373,14 +374,15 @@ static int car_wrecked(uint32_t c)
 }
 
 /* keep_on_edge: 0 only in the map; 1 on the rim when outside (not on the minimap: its arrow shows); 2 only on the rim;
- * 3 only in the map (the level exit); 4 always, on the rim when outside (the own waypoint) */
+ * 3 only in the map (the level exit); 4 always, on the rim when outside; 5 the own waypoint: as 4, but outside the
+ * minimap an arrow on its rim towards it (issue #32) */
 /* kind: the legend's line it belongs to (K_*), so the FULL SCREEN MAP can hide a kind; -1 never hidden (waypoint) */
 typedef struct { float x, y, z; int shape; uint32_t colour; int keep_on_edge; float size; int frame; int kind; } blip;
 #define MAX_BLIPS 512
 static blip g_blips[MAX_BLIPS];
 static int g_nblips;
 /* the legend's lines (g_legend below, same order) */
-enum { K_YOU, K_MISSION, K_PHONE, K_CHURCH, K_GARAGE, K_CRANE, K_TOKEN, K_WEAPON, K_POWERUP, K_FRENZY, K_POLICE, K_N };
+enum { K_YOU, K_MISSION, K_PHONE, K_CHURCH, K_GARAGE, K_CRANE, K_WANG, K_TOKEN, K_WEAPON, K_POWERUP, K_FRENZY, K_POLICE, K_N };
 static int g_kind_now = -1;     /* the kind add_blip gives (set before each group) */
 static int g_collect_all;       /* FULL SCREEN MAP: every kind collected, the MINIMAP's ON / OFF per kind aside */
 static uint32_t g_hide_kinds;   /* FULL SCREEN MAP: kinds hidden in its panel (bit per K_*), only while it draws */
@@ -441,7 +443,7 @@ static void waypoint_blip(float pz)
     uint32_t c = (wr_time_ms() / 400u) % 2u ? C_WAYPOINT : C_WAYPOINT_DIM;
     /* 4: always shown, on the rim when outside (3 was that once; since issue #24 3 = the level exit's "only in the map",
      * and the waypoint vanished from the minimap whenever it lay outside it - Android #10, 2026-12-06) */
-    add_blip(g_wp_x, g_wp_y, pz, SH_CROSS, c, 4, 1.6f);   /* the church's cross (maintainer 2026-12-05), mint */
+    add_blip(g_wp_x, g_wp_y, pz, SH_CROSS, c, 5, 1.6f);   /* the church's cross (maintainer 2026-12-05), mint */
 }
 
 /* the MAP page opens: the cursor on the waypoint, else on the player */
@@ -477,6 +479,15 @@ int gta2_radar_waypoint_toggle(void)
     g_wp_x = g_cur_x, g_wp_y = g_cur_y;
     snprintf(g_wp_gmp, sizeof g_wp_gmp, "%s", g_gmp);
     wr_log("waypoint: set at %.1f,%.1f", g_wp_x, g_wp_y);
+    return 1;
+}
+
+/* the waypoint set in this district: its place (the arrow at the player, gta2_radar_draw) */
+static int waypoint_here(float *x, float *y)
+{
+    if (!g_wp_on || strcmp(g_wp_gmp, g_gmp))
+        return 0;
+    *x = g_wp_x, *y = g_wp_y;
     return 1;
 }
 
@@ -613,6 +624,16 @@ static void scan_churches(void)
     wr_log("radar: %d church(es), %d frenzy car(s) in the level script", g_nchurch, g_nkf_car);
 }
 
+/* WANG CARS (issue #32): only Residential (ste) has them - the showroom with the 8 bonus cars, record 1244 + n of
+ * ste.scr parks car n at (200.5 + n, 126.5, 2.0) (docs/re/scripts.md); its middle. 0 in the other districts. */
+int gta2_radar_wang_cars(float *x, float *y)
+{
+    if (!ends_with_ci(g_gmp, "\\ste.gmp") && !ends_with_ci(g_gmp, "/ste.gmp") && strcmp(g_gmp, "ste.gmp"))
+        return 0;
+    *x = 204.0f, *y = 126.5f;
+    return 1;
+}
+
 /* the arrow to the level's exit: a script arrow (no gang) whose target lies at one of the level's churches - the game
  * points there (flashing) once the score is reached, the exit being the church's other door (issue #24) */
 #define EXIT_NEAR 8.0f   /* blocks from the church's trigger */
@@ -742,6 +763,11 @@ static void collect_blips(float pz)
     if (places)
         for (int i = 0; i < g_nchurch; i++)
             add_blip(g_church[i][0], g_church[i][1], pz, SH_CROSS, C_CHURCH, 0, 1.2f);
+    /* WANG CARS (issue #32): the showroom of Residential's 8 bonus cars */
+    g_kind_now = K_WANG;
+    float wx, wy;
+    if (places && gta2_radar_wang_cars(&wx, &wy))
+        add_blip(wx, wy, pz, SH_SQUARE, C_WANG, 0, 1.3f);
     /* frenzy cars - not while a frenzy runs ([[0x6644BC]+0xC1E2D]): then the player is in it or past it */
     uint32_t s = wr_rd32(SCRIPT_PTR);
     g_kind_now = K_FRENZY;
@@ -828,6 +854,7 @@ static uint64_t g_mm_frame = ~0ull;
 #define ARROW_LONG 27.0f   /* (2026-12-03: 24 touched the rim, 30 too far in: half way) */
 #define ARROW_WIDE 10.0f
 #define RIM_GAP 3.0f
+#define WP_ARROW_SIZE 21.0f   /* the waypoint arrow's square (issue #32): its arrow as long as the game's */
 
 /* a target outside the minimap: the place for its arrow, on the line from the map's middle towards the target, the
  * arrow (turned that way) RIM_GAP pixels inside the rim; 0 = the target is on the map */
@@ -940,6 +967,7 @@ static int draw_official(int frame, float sx, float sy, float d, uint32_t alpha)
     return 1;
 }
 
+static void draw_turned_arrow(float sx, float sy, float angle, float d, uint32_t colour);
 static void draw_blips(X86Ctx *ctx, const view *v, float pz)
 {
     if (!g_nblips || !shapes_ready())
@@ -963,6 +991,13 @@ static void draw_blips(X86Ctx *ctx, const view *v, float pz)
             if (!in && b->keep_on_edge == 1 && v == &g_mm)
                 continue;   /* outside the minimap: its arrow is shown (on the rim or at the player) - no dot as
                              * well (maintainer 2026-12-06) */
+            if (!in && b->keep_on_edge == 5 && v == &g_mm) {   /* the waypoint: an arrow on the rim (issue #32) */
+                float ax, ay;
+                if (rim_point(v, b->x, b->y, &ax, &ay))
+                    draw_turned_arrow(ax, ay, atan2f(b->x - v->cx, -(b->y - v->cy)), WP_ARROW_SIZE * (float)g_gfx.h / 480.0f,
+                                      C_WAYPOINT);
+                continue;
+            }
             if (!in) {
                 if (!b->keep_on_edge)
                     continue;
@@ -1330,6 +1365,49 @@ static void draw_player(const view *v, float bx, float by, float angle)
     gbh_port_atlas_quad(g_arrow, sx - d / 2, sy - d / 2, d, d, u0, v0, u0 + 0.125f, v0 + 0.125f, 0xFFFFFFFFu, 0);
 }
 
+/* the player's arrow shape turned by angle (radians, clockwise from north), d wide, in a colour (the waypoint's arrow) */
+static void draw_turned_arrow(float sx, float sy, float angle, float d, uint32_t colour)
+{
+    if (!arrow_ready())
+        return;
+    float t = angle / 6.2831853f;
+    t -= floorf(t);
+    int n = (int)lroundf(t * ARROW_N) % ARROW_N;
+    float u0 = (float)(n % 8) / 8.0f, v0 = (float)(n / 8) / 8.0f;
+    gbh_port_atlas_quad(g_arrow, sx - d / 2, sy - d / 2, d, d, u0, v0, u0 + 0.125f, v0 + 0.125f, colour, 0);
+}
+
+/* WAYPOINT ARROW AT THE PLAYER (issue #32): with NAVIGATION ARROWS at the player (AT PLAYER / BOTH, or any but OFF
+ * with the minimap off), a mint arrow circles the player towards the own waypoint, as the game's arrows do; the player's
+ * screen place from the game's projection sub_004B90E0 (see gta2_radar_arrows_push). Not on the PAUSE MAP. */
+#define WP_ARROW_RING 46.0f   /* game pixels (480 lines) from the player */
+static void waypoint_arrow_at_player(X86Ctx *ctx, float px, float py, float pz)
+{
+    float wx, wy;
+    int m = nav_mode();
+    if (!waypoint_here(&wx, &wy) || m == NAV_OFF || !g_gfx.h)
+        return;
+    if (opt_get(OPT_MINIMAP) && m != NAV_PLAYER && m != NAV_BOTH)
+        return;   /* on the minimap's rim only */
+    float dx = wx - px, dy = wy - py;
+    if (dx * dx + dy * dy < 4.0f * 4.0f)
+        return;   /* almost there: the cross on the map says enough */
+    static uint32_t out;
+    uint32_t cam = wr_rd32(0x005E3CC4u);
+    if (!cam || !wr_mem_valid(cam, 0xB0) || (!out && !(out = wr_galloc(8))))
+        return;
+    uint32_t args[5] = { (uint32_t)(int32_t)lroundf(px * 16384.0f), (uint32_t)(int32_t)lroundf(py * 16384.0f),
+                         (uint32_t)(int32_t)lroundf(pz * 16384.0f), out, out + 4 };
+    uint32_t ecx = ctx->r_ecx, eax = ctx->r_eax;
+    ctx->r_ecx = cam;
+    wr_call_guest(ctx, 0x004B90E0u, 5, args);
+    ctx->r_ecx = ecx;
+    ctx->r_eax = eax;
+    float k = (float)g_gfx.h / 480.0f, sx = q14(wr_rd32(out)) * k, sy = q14(wr_rd32(out + 4)) * k;
+    float l = sqrtf(dx * dx + dy * dy), r = WP_ARROW_RING * k;
+    draw_turned_arrow(sx + dx / l * r, sy + dy / l * r, atan2f(dx, -dy), WP_ARROW_SIZE * k, C_WAYPOINT);
+}
+
 /* the player's ped and place (in a car: the car's sprite, docs/re/minimap.md 5); 0 = not in play */
 static uint32_t player_place(float *px, float *py, float *pz)
 {
@@ -1365,6 +1443,7 @@ static const legend_item g_legend[] = {
     { "CHURCH", OPT_BLIP_PLACES, SH_CROSS, C_CHURCH, -1 },
     { "GARAGE", OPT_BLIP_PLACES, SH_SQUARE, C_SPRAY, -1 },
     { "CRANE", OPT_BLIP_PLACES, SH_SQUARE, C_CRANE, -1 },
+    { "WANG CARS", OPT_BLIP_PLACES, SH_SQUARE, C_WANG, -4 },   /* -4: only in a district that has them */
     { "TOKEN", OPT_BLIP_TOKENS, SH_DIAMOND, C_TOKEN, M_TOKEN },
     { "WEAPON", OPT_BLIP_WEAPONS, SH_SQUARE, C_WEAPON, M_WEAPON0 },
     { "POWER-UP", OPT_BLIP_BONUSES, SH_CIRCLE, C_POWERUP, M_POWERUP0 },
@@ -1372,12 +1451,21 @@ static const legend_item g_legend[] = {
     { "POLICE", OPT_BLIP_POLICE, SH_CIRCLE, C_POLICE, -3 },
 };
 
+/* a legend line shown: its kind switched on, and WANG CARS only in a district that has them */
+static int legend_shown(const legend_item *it)
+{
+    float x, y;
+    if (it->opt >= 0 && !opt_get(it->opt))
+        return 0;
+    return it->model != -4 || gta2_radar_wang_cars(&x, &y);
+}
+
 /* how many lines the legend has (the switched-off kinds left out) */
 int gta2_radar_legend_count(void)
 {
     int n = 0;
     for (size_t i = 0; i < sizeof g_legend / sizeof g_legend[0]; i++)
-        if (g_legend[i].opt < 0 || opt_get(g_legend[i].opt))
+        if (legend_shown(&g_legend[i]))
             n++;
     return n;
 }
@@ -1386,7 +1474,7 @@ const char *gta2_radar_legend(X86Ctx *ctx, int n, float x, float y, float d)
 {
     for (size_t i = 0; i < sizeof g_legend / sizeof g_legend[0]; i++) {
         const legend_item *it = &g_legend[i];
-        if (it->opt >= 0 && !opt_get(it->opt))
+        if (!legend_shown(it))
             continue;
         if (n-- > 0)
             continue;
@@ -1529,11 +1617,11 @@ void gta2_radar_draw(X86Ctx *ctx)
     uint32_t hud0 = ctx->r_ecx;
     if (hud0 && wr_mem_valid(hud0 + 0xE4 + 0x6F8, 4) && wr_rd32(hud0 + 0xE4 + 0x6F8))
         g_gta2_subtitle_ms = wr_time_ms() | 1;
-    if (!opt_get(OPT_MINIMAP))
-        return;
     float px, py, pz;
     uint32_t ped = player_place(&px, &py, &pz);
-    if (!ped)
+    if (ped)
+        waypoint_arrow_at_player(ctx, px, py, pz);
+    if (!opt_get(OPT_MINIMAP) || !ped)
         return;
     static const float size[] = { 0.22f, 0.28f, 0.36f };     /* of the screen height */
     static const float half[] = { 10.0f, 16.0f, 26.0f };     /* blocks from the middle to the edge */

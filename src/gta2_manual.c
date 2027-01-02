@@ -287,6 +287,7 @@ uint32_t g_gta2_frontend_ms;   /* last frontend step: the menus are on screen */
 void sub_0045A320(RECOMP_PARAMS)
 {
     g_gta2_frontend_ms = wr_time_ms();
+    gta2_touch_driving = 0;   /* the frontend: no car keys on the touch screen */
     /* in the menus Esc belongs to the game again (play keeps it for the pause menu;
      * the game loop that sets it does not run here) */
     g_wr_key_hidden[0x01] = 0;
@@ -1050,6 +1051,8 @@ void sub_004CA440(RECOMP_PARAMS)   /* draws the HUD each frame (thiscall HUD) */
         gta2_surface_debug_step(ctx);        /* settings.ini debug_surface: SINK / BACK from CHEATS (issue #16) */
     gbh_daynight_world_end();       /* DAY / NIGHT: the world is drawn - the HUD's sprites carry the same light flag */
     int map_up = gta2_pause_map_open();   /* MAP open: no minimap, sprint bar, radio, pan arrows (maintainer 2026-12-05) */
+    /* Android's STEER LEFT / RIGHT touch keys (issue #32) show while this is 1: driving, not in the pause menu / map */
+    gta2_touch_driving = !map_up && !gta2_pause_open() && gta2_player_driving();
     if (!map_up)
         gta2_radar_draw(ctx);   /* MINIMAP: over the world, under all of the game's HUD (texts, bars, panels); reads the
                              * HUD (ecx) for the subtitle */
