@@ -824,6 +824,30 @@ static int lift_job(L *l, void *a)
     return rc;
 }
 
+/* setup_build.py named missing game files (issue #31): lift.log's last line, for the player; 0 = its exit 3 had another
+ * reason */
+static int missing_line(L *l, char *out, size_t n)
+{
+    static const char start[] = "Your GTA 2 copy is missing game files";
+    char p[LP], *text, *line;
+    size_t len;
+    int found;
+    join(p, sizeof p, l->build, "lift.log");
+    text = read_text(p);
+    if (!text)
+        return 0;
+    len = strlen(text);
+    while (len && (text[len - 1] == '\n' || text[len - 1] == '\r'))
+        text[--len] = 0;
+    line = strrchr(text, '\n');
+    line = line ? line + 1 : text;
+    found = !strncmp(line, start, sizeof start - 1);
+    if (found)
+        snprintf(out, n, "%s", line);
+    SDL_free(text);
+    return found;
+}
+
 /* ── compile + link: build.txt ─────────────────────────────────────────── */
 /*
  *   cc    <arg>...           the compile line's arguments (before -c <src> -o <obj>)
@@ -1662,14 +1686,18 @@ int gta_launcher_main(const GtaLauncherConfig *cfg, int argc, char **argv)
                 xr_setup_ui_message(l.ui, 1, "Setting up the game's files failed - see data/build/lift.log.");
                 goto out;
             }
-            lg(&l, "%s: %s", l.input, cfg->wrong_input);
-            if (xr_no_dialogs()) {
-                xr_setup_ui_message(l.ui, 1, cfg->wrong_input);
+            char miss[1024];
+            const int missing = missing_line(&l, miss, sizeof miss);   /* the right GTA 2, but not all of it */
+            const char *why = missing ? miss : cfg->wrong_input;
+            lg(&l, "%s: %s", l.input, why);
+            if (missing || xr_no_dialogs())
+                xr_setup_ui_message(l.ui, 1, why);   /* (the names are too long for the page's two lines) */
+            if (xr_no_dialogs())
                 goto out;
-            }
             plain_dir(l.root, target, sizeof target);
-            form = xr_setup_ui_form(l.ui, cfg->input, l.input, sizeof l.input, cfg->wrong_input, NULL, none, 0, target,
-                                    sizeof target, &copy);
+            form = xr_setup_ui_form(l.ui, cfg->input, l.input, sizeof l.input,
+                                    missing ? "Your GTA 2 copy is missing game files." : cfg->wrong_input, NULL, none, 0,
+                                    target, sizeof target, &copy);
             if (form <= 0)
                 goto out;
             found = is_input(l.input);

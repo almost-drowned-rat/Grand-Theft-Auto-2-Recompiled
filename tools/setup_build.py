@@ -16,6 +16,7 @@ player's gta2.exe / binkw32.dll and compiled by the caller.
       module prefixes tools/lift.sh applies (several modules link into one program)
 """
 import argparse
+import fnmatch
 import hashlib
 import os
 import re
@@ -123,14 +124,28 @@ def missing_files(game):
 
 
 def say_missing(miss):
-    say("your GTA 2 copy is missing game files - copy them from your original GTA 2 folder or installer, or use the "
-        "GTA 2 freeware installer (GTA2.exe):", ", ".join(miss))
+    """(the launcher shows this line to the player: launcher.c missing_line knows its first words)"""
+    say("Your GTA 2 copy is missing game files: %s. Copy them from your original GTA 2 folder or installer, or use the "
+        "GTA 2 freeware installer (GTA2.exe)." % ", ".join(miss))
 
 
-# the port's own folders: not game files (issue #31: the program put into the GTA 2 folder itself copied its own
-# game/ and data/build/ into game/); at the top and in data/
+# the port's own folders and files: not game files (issue #31: the program put into the GTA 2 folder itself copied its
+# own game/ and data/build/ into game/; on Windows the copy stopped at data/launcher.log, which the running launcher
+# holds open); at the top and in data/. The game has no .log, .ini, .exe, .dll or .png of its own in data/.
 OWN_TOP = ("game", "saves", "player", "media", "shader", "mods")
-OWN_DATA = ("build", "captures", "translations", "logs")
+OWN_DATA = ("build", "captures", "translations", "logs", "tools", "shaders")
+OWN_TOP_FILES = ("gta2_launcher*", "gta2_recomp*", "gta2-*", "recomplauncher.json")
+OWN_DATA_FILES = ("*.log", "*.ini", "*.exe", "*.dll", "*.png", "*.so*", "gta2_recomp*")
+
+
+def own_file(rel, name):
+    """a file of the port's in its own folder (rel: the folder below it, '.' = the top)"""
+    pats = OWN_TOP_FILES if rel == "." else OWN_DATA_FILES if rel.lower() == "data" else ()
+    return any(fnmatch.fnmatchcase(name.lower(), p) for p in pats)
+
+
+def same_dir(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def find_game_dir(top):
@@ -162,24 +177,31 @@ def cmd_folder(a):
         return WRONG
     say("copying the game files from", src)
     os.makedirs(a.game, exist_ok=True)
-    inside = os.path.realpath(os.path.dirname(a.game)) == os.path.realpath(src)   # the program in the GTA 2 folder
+    own = os.path.dirname(os.path.realpath(a.game))   # the program's folder
+    inside = same_dir(own, src)                       # the program in the GTA 2 folder itself
     for root, dirs, files in os.walk(src):
         rel = os.path.relpath(root, src)
         parts = rel.lower().split(os.sep)
         if rel != "." and parts[0] in ("saves", "player"):
             dirs[:] = []                    # the player's old saves stay where they are
             continue
-        if rel != "." and (os.path.realpath(root) == os.path.realpath(a.game) or
+        if rel != "." and (same_dir(root, a.game) or same_dir(root, own) or
                            (inside and (parts[0] in OWN_TOP or (len(parts) > 1 and parts[0] == "data" and
                                                                 parts[1] in OWN_DATA)))):
-            dirs[:] = []                    # the port's own folders (issue #31), never the game copy itself
-            continue
+            dirs[:] = []                    # the port's own folders (issue #31), never the game copy itself; the
+            continue                        # program's folder below the GTA 2 folder as a whole
         dst = os.path.join(a.game, rel) if rel != "." else a.game
         os.makedirs(dst, exist_ok=True)
         for f in files:
+            if inside and own_file(rel, f):
+                continue
             # the original spellings as the installer writes them (gta2.exe in lower case: the check reads it so)
             name = "gta2.exe" if rel == "." and f.lower() == "gta2.exe" else f
-            shutil.copyfile(os.path.join(root, f), os.path.join(dst, name))
+            try:
+                shutil.copyfile(os.path.join(root, f), os.path.join(dst, name))
+            except OSError as e:
+                say("cannot copy", os.path.join(root, f), "-", e)
+                return 1
     miss = missing_files(a.game)
     if miss:
         say_missing(miss)
