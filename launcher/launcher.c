@@ -1313,6 +1313,17 @@ static int find_installer(L *l, const char *arg, int prefill)
     f.name = l->cfg->input_file;
     SDL_EnumerateDirectory(l->root, find_cb, &f);
     if (f.found[0]) {
+        /* issue #31: the program put into an installed GTA 2 - its gta2.exe (with data/ beside it) is the game, not
+         * the installer: that folder is the copy (setup_build.py leaves the port's own folders out) */
+        char gm[LP];
+        join(p, sizeof p, l->root, "data");
+        join(gm, sizeof gm, p, "wil.gmp");   /* the game's data, not only the program's own data/ */
+        if (file_size(f.found) < 100 * 1024 * 1024 && (is_file(gm) || (join(gm, sizeof gm, p, "e.gxt"), is_file(gm)))) {
+            lg(l, "%s has the game's data folder beside it: an installed GTA 2, not the installer - the folder is "
+                  "the copy", f.found);
+            snprintf(l->input, sizeof l->input, "%s", l->root);
+            return 1;
+        }
         snprintf(l->input, sizeof l->input, "%s", f.found);
         return 1;
     }

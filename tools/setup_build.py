@@ -98,6 +98,41 @@ def split_overlay(installer, out):
             n += 1
 
 
+# the game files the freeware needs to start and play the three districts (issue #31: a copy without data/attract
+# started, then closed at once with "Couldn't find attract mode file"); any case
+NEEDED = ["gta2.exe", "binkw32.dll", "data/attract/attr1.rep", "data/attract/attr2.rep", "data/attract/attr3.rep",
+          "data/e.gxt", "data/fstyle.sty", "data/wil.gmp", "data/wil.sty", "data/wil.scr", "data/ste.gmp",
+          "data/ste.sty", "data/ste.scr", "data/bil.gmp", "data/bil.sty", "data/bil.scr"]
+
+
+def missing_files(game):
+    """the NEEDED files not in the game folder (matched without case, as Windows does)"""
+    out = []
+    for rel in NEEDED:
+        d = game
+        for part in rel.split("/"):
+            try:
+                names = {n.lower(): n for n in os.listdir(d)}
+            except OSError:
+                names = {}
+            if part.lower() not in names:
+                out.append(rel.replace("/", os.sep))
+                break
+            d = os.path.join(d, names[part.lower()])
+    return out
+
+
+def say_missing(miss):
+    say("your GTA 2 copy is missing game files - copy them from your original GTA 2 folder or installer, or use the "
+        "GTA 2 freeware installer (GTA2.exe):", ", ".join(miss))
+
+
+# the port's own folders: not game files (issue #31: the program put into the GTA 2 folder itself copied its own
+# game/ and data/build/ into game/); at the top and in data/
+OWN_TOP = ("game", "saves", "player", "media", "shader", "mods")
+OWN_DATA = ("build", "captures", "translations", "logs")
+
+
 def find_game_dir(top):
     """the folder holding gta2.exe (case-insensitive): top itself or one below it (not deeper than 3)"""
     base = top.rstrip(os.sep).count(os.sep)
@@ -121,12 +156,23 @@ def cmd_folder(a):
         return WRONG
     if os.path.realpath(src) == os.path.realpath(a.game):
         return 0
+    miss = missing_files(src)
+    if miss:
+        say_missing(miss)
+        return WRONG
     say("copying the game files from", src)
     os.makedirs(a.game, exist_ok=True)
+    inside = os.path.realpath(os.path.dirname(a.game)) == os.path.realpath(src)   # the program in the GTA 2 folder
     for root, dirs, files in os.walk(src):
         rel = os.path.relpath(root, src)
-        if rel != "." and rel.split(os.sep)[0].lower() in ("saves", "player"):
+        parts = rel.lower().split(os.sep)
+        if rel != "." and parts[0] in ("saves", "player"):
             dirs[:] = []                    # the player's old saves stay where they are
+            continue
+        if rel != "." and (os.path.realpath(root) == os.path.realpath(a.game) or
+                           (inside and (parts[0] in OWN_TOP or (len(parts) > 1 and parts[0] == "data" and
+                                                                parts[1] in OWN_DATA)))):
+            dirs[:] = []                    # the port's own folders (issue #31), never the game copy itself
             continue
         dst = os.path.join(a.game, rel) if rel != "." else a.game
         os.makedirs(dst, exist_ok=True)
@@ -134,6 +180,10 @@ def cmd_folder(a):
             # the original spellings as the installer writes them (gta2.exe in lower case: the check reads it so)
             name = "gta2.exe" if rel == "." and f.lower() == "gta2.exe" else f
             shutil.copyfile(os.path.join(root, f), os.path.join(dst, name))
+    miss = missing_files(a.game)
+    if miss:
+        say_missing(miss)
+        return WRONG
     say("game files in", a.game)
     return 0
 
@@ -172,6 +222,10 @@ def cmd_extract(a):
     if sha1(os.path.join(src, "gta2.exe")) != GTA2_SHA1:
         say("gta2.exe is not the supported build (the 2004 freeware release)")
         return WRONG
+    miss = missing_files(src)
+    if miss:
+        say_missing(miss)
+        return WRONG
     os.makedirs(a.game, exist_ok=True)
     for name in os.listdir(src):   # into the game folder (a move: no second copy of 386 MB)
         d = os.path.join(a.game, name)
@@ -190,6 +244,10 @@ def cmd_check(a):
     exe = os.path.join(a.game, "gta2.exe")
     if not os.path.isfile(exe) or sha1(exe) != GTA2_SHA1:
         say("gta2.exe missing or not the supported build")
+        return WRONG
+    miss = missing_files(a.game)
+    if miss:
+        say_missing(miss)
         return WRONG
     return 0
 
