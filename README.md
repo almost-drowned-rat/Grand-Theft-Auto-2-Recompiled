@@ -202,7 +202,8 @@ Every addition has its own switch in RECOMP OPTIONS - turn off what you do not w
 - **Car auto-fire** (CAR AUTO-FIRE, off by default): in a vehicle, ATTACK held for a second keeps firing after you
   let go, until you press it again or leave the vehicle. **WANG CARS RESPAWN** (off) brings back the old game's
   respawning Wang cars (the one patch 1.03 fix it leaves out), **AIR RESCUE** (on) can be turned off for the old
-  flying tricks.
+  flying tricks: in the open air over the city you are then left alone. Under the city or inside a wall you are
+  always put back on the ground.
 - **Jump assist** (ENHANCEMENTS > JUMP ASSIST, off by default): every jump goes about 15 % further, so jumps
   between roofs and crates need not be pixel-exact; off, the jump is the game's own.
 - **Save anywhere** (on by default): SAVE GAME in the pause menu (free; not on a job, while wanted, in a car, in

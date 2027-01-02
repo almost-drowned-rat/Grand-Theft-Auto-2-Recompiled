@@ -70,7 +70,7 @@ enum {
     OPT_WANG_RESPAWN,      /* OFF / ON (issue #32): Residential's done Wang car bonuses come back after a load, as the
                             * freeware did - the one patch 1.03 fix of gta2_scrfix.c left out (from the next level start) */
     OPT_AIR_RESCUE,        /* ON / OFF (issue #32): the rescue of a player standing on air (gta2_saveany.c); OFF lets the
-                            * old flying tricks be */
+                            * old flying tricks be, in the open air only - under the city (issue #16) always rescued */
     OPT_CAR_AUTOFIRE,      /* OFF / ON (issue #32): in a car, ATTACK held 1 s keeps firing until it is pressed again */
     OPT_PUNCH,             /* OFF / ON: punch with the weapon put away (MODERN / KEYBOARD CUSTOM: X by default) */
     OPT_CAMERA_PAN,        /* OFF / ON: SPECIAL 2 held + the right stick pans the view */

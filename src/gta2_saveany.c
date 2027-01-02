@@ -311,6 +311,26 @@ static int inside_block(X86Ctx *ctx, int x, int y, int lz)
     return slope == 0 || slope >= 45;
 }
 
+/* a block one can stand on: a lid with a ground type (wires, tree tops and the like are lids of type 0 = air) */
+static int is_ground(uint32_t b) { return b && wr_rd16(b + 8) && (wr_rd8(b + 11) & 3); }
+
+/* in the open air over the city: nothing in his own cell, no roof or street on any level above it, and ground somewhere
+ * below. 0 = under the city (issue #16), in a house front's hole, beside the map */
+static int open_air(X86Ctx *ctx, int x, int y, int32_t z)
+{
+    int lz = z >> 14;
+    uint32_t c = map_block(ctx, x, y, lz);
+    if (z < 0 || (c && (wr_rd16(c) | wr_rd16(c + 2) | wr_rd16(c + 4) | wr_rd16(c + 6) | wr_rd16(c + 8))))
+        return 0;
+    for (int k = lz + 1; k <= 7; k++)
+        if (is_ground(map_block(ctx, x, y, k)))
+            return 0;
+    for (int k = lz - 1; k >= 0; k--)
+        if (is_ground(map_block(ctx, x, y, k)))
+            return 1;
+    return 0;
+}
+
 /* the level asked for first (the player's own), then 2, 3, 1, 4 */
 static int nearest_ground_from(X86Ctx *ctx, int32_t x, int32_t y, int first, int32_t out[3])
 {
@@ -343,8 +363,9 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
 {
     uint32_t surf = wr_rd32(ped + 0x254);
     int32_t x = (int32_t)wr_rd32(spr + 0x14), y = (int32_t)wr_rd32(spr + 0x18), z = (int32_t)wr_rd32(spr + 0x1C);
+    static int left_alone;   /* AIR RESCUE off: this time in the open air is in the log */
     if (surf != 0) {
-        g_air_ticks = 0;
+        g_air_ticks = left_alone = 0;
         /* real ground (not water), height still - by the ped's own height too: right after a debug sink / LEVEL the
          * sprite is already down while ped+0x1B4 and the surface still say the old spot (12-01: a rescue loop put the
          * player back on air every second) */
@@ -429,6 +450,15 @@ static int rescue_check(X86Ctx *ctx, uint32_t ped, uint32_t spr)
         g_air_ticks++;
     if (!(z < 0 || (g_zstable >= 60 && g_air_ticks >= 60)))
         return 0;   /* a normal fall or jump */
+    /* GAMEPLAY > AIR RESCUE off (issue #32, the old flying tricks): only the open air over the city is left alone -
+     * under the city and in a wall the rescue always works (maintainer 2027-01-02: else issue #16 comes back) */
+    if (!opt_get(OPT_AIR_RESCUE) && open_air(ctx, x >> 14, y >> 14, z)) {
+        static int logged;
+        if (!left_alone && logged++ < 20)
+            wr_log("air rescue: off - left in the open air at %.2f,%.2f,%.2f", x / 16384.0, y / 16384.0, z / 16384.0);
+        left_alone = 1;
+        return 0;
+    }
     /* maintainer 2026-12-05: FIRST the nearest ground by the map, beside the fall; the safe spot (last 1 s standstill
      * or the last LOAD GAME spot) only when there is none within 3 blocks, or when the player fell again within 10 s
      * of a rescue (the ground beside did not hold) */
@@ -499,7 +529,7 @@ void gta2_surface_debug_step(X86Ctx *ctx)
     debug_pos_file(ctx);
     if (!g_sink_pending) {
         uint32_t ped = gta2_player_ped(), spr = ped && wr_mem_valid(ped, 0x2A0) ? ped_sprite(ped) : 0;
-        if (spr && opt_get(OPT_AIR_RESCUE))   /* AIR RESCUE off (issue #32): the flying tricks are left alone */
+        if (spr)
             rescue_check(ctx, ped, spr);
         return;
     }
